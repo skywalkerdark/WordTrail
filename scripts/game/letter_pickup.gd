@@ -4,6 +4,7 @@ signal touched(pickup: Area3D)
 
 const LETTER_COLOR := Color("7b38e8")
 const GLOW_COLOR := Color("a56bff")
+const MESH_LIBRARY = preload("res://assets/letters/ukrainian_letters.res")
 
 var glyph := "А"
 var wave_id := 0
@@ -15,7 +16,8 @@ var _flash := 0.0
 var _visual: Node3D
 var _material: StandardMaterial3D
 var _halo: Sprite3D
-static var _meshes: Dictionary = {}
+static var _ring_mesh: TorusMesh
+static var _outline_material: StandardMaterial3D
 static var _halo_texture: GradientTexture2D
 
 
@@ -32,16 +34,6 @@ func _ready() -> void:
 	_visual = Node3D.new()
 	_visual.name = "LetterVisual"
 	add_child(_visual)
-	if not _meshes.has(glyph):
-		var mesh := TextMesh.new()
-		mesh.text = glyph
-		mesh.font = ThemeDB.fallback_font
-		mesh.font_size = 96
-		mesh.pixel_size = 0.012
-		mesh.depth = 0.18
-		mesh.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mesh.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_meshes[glyph] = mesh
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = LETTER_COLOR
 	_material.metallic = 0.0
@@ -51,35 +43,56 @@ func _ready() -> void:
 	_material.emission_energy_multiplier = 0.25
 	var letter := MeshInstance3D.new()
 	letter.name = "Glyph"
-	letter.mesh = _meshes[glyph]
+	letter.mesh = MESH_LIBRARY.get_item_mesh(MESH_LIBRARY.find_item_by_name(glyph))
 	letter.material_override = _material
 	_visual.add_child(letter)
 	# An expanded back-face shell keeps the glyph readable against light foliage.
 	# It uses the same extruded mesh and works with Android's Compatibility renderer.
-	var outline_material := StandardMaterial3D.new()
-	outline_material.albedo_color = Color("20113d")
-	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outline_material.cull_mode = BaseMaterial3D.CULL_FRONT
-	outline_material.grow = true
-	outline_material.grow_amount = 0.022
+	if _outline_material == null:
+		_outline_material = StandardMaterial3D.new()
+		_outline_material.albedo_color = Color("20113d")
+		_outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_outline_material.cull_mode = BaseMaterial3D.CULL_FRONT
+		_outline_material.grow = true
+		_outline_material.grow_amount = 0.022
 	var outline := MeshInstance3D.new()
 	outline.name = "Outline"
-	outline.mesh = _meshes[glyph]
-	outline.material_override = outline_material
+	outline.mesh = letter.mesh
+	outline.material_override = _outline_material
 	_visual.add_child(outline)
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.34
-	torus.outer_radius = 0.39
-	torus.rings = 24
-	torus.ring_segments = 8
-	ring.mesh = torus
+	if _ring_mesh == null:
+		_ring_mesh = TorusMesh.new()
+		_ring_mesh.inner_radius = 0.34
+		_ring_mesh.outer_radius = 0.39
+		_ring_mesh.rings = 24
+		_ring_mesh.ring_segments = 8
+	ring.mesh = _ring_mesh
 	ring.material_override = _material
 	ring.position.y = -0.54
 	_visual.add_child(ring)
 	_create_halo()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
+
+
+func reset_for_wave(next_glyph: String, next_wave: int, at: Vector3) -> void:
+	glyph = next_glyph
+	wave_id = next_wave
+	position = at
+	active = true
+	_inside = false
+	_flash = 0.0
+	if is_node_ready():
+		var mesh: Mesh = MESH_LIBRARY.get_item_mesh(MESH_LIBRARY.find_item_by_name(glyph))
+		_visual.get_node("Glyph").mesh = mesh
+		_visual.get_node("Outline").mesh = mesh
+		_material.albedo_color = LETTER_COLOR
+		_material.emission = GLOW_COLOR
+		_halo.modulate = Color.WHITE
+		_visual.scale = Vector3.ONE
+	set_process(true)
+	set_deferred("monitoring", true)
 
 
 func _create_halo() -> void:

@@ -9,6 +9,7 @@ const RULES = preload("res://scripts/game/word_game.gd")
 var _wave_id := 0
 var _rebuilding_wave := true
 var _contact_shadow: Sprite3D
+var _letter_storage: Node3D
 
 @onready var world = $World
 @onready var player: CharacterBody3D = $Fox
@@ -17,6 +18,10 @@ var _contact_shadow: Sprite3D
 
 
 func _ready() -> void:
+	_letter_storage = Node3D.new()
+	_letter_storage.name = "LetterPool"
+	_letter_storage.visible = false
+	add_child(_letter_storage)
 	_configure_graphics()
 	world.generate()
 	player.position = world.get_spawn_position()
@@ -26,9 +31,9 @@ func _ready() -> void:
 	lesson.changed.connect(func(): hud.update_lesson(lesson))
 	lesson.word_finished.connect(_on_word_finished)
 	lesson.timer_changed.connect(func(): hud.update_timer(lesson))
-	lesson.letter_scored.connect(func(points: int, seconds: float): hud.show_points(points, seconds, lesson.total_score, lesson.search_limit, lesson.score_multiplier()))
+	lesson.letter_scored.connect(_on_letter_scored)
 	lesson.letter_timed_out.connect(_on_letter_timed_out)
-	lesson.score_penalized.connect(func(amount: int): hud.show_penalty(amount, lesson.total_score, lesson.next_penalty()))
+	lesson.score_penalized.connect(_on_score_penalized)
 	lesson.game_over.connect(_on_word_finished)
 	lesson.penalty_warning.connect(func(): hud.show_penalty_warning())
 	hud.next_word_requested.connect(_on_next_word_requested)
@@ -95,7 +100,6 @@ func _on_word_started() -> void:
 
 
 func _replace_wave() -> void:
-	_clear_letters()
 	if lesson.state != RULES.State.PLAYING:
 		return
 	var choices: Array[String] = lesson.make_letter_choices()
@@ -103,17 +107,41 @@ func _replace_wave() -> void:
 	if positions.size() != choices.size():
 		push_error("Cannot create a complete letter wave with these world settings.")
 		return
+	# Keep the ten bodies, collision shapes and visuals alive between waves.
+	# Geometry is baked offline; switching a glyph only assigns a shared mesh.
+	var pickups := $Letters.get_children()
 	for i in range(choices.size()):
-		var pickup = LETTER.new()
-		pickup.name = "Letter_%02d" % i
-		pickup.glyph = choices[i]
-		pickup.wave_id = _wave_id
-		pickup.collector = player
-		pickup.position = positions[i]
-		pickup.touched.connect(_on_letter_touched)
-		$Letters.add_child(pickup)
+		var pickup: Area3D
+		if i < pickups.size():
+			pickup = pickups[i]
+		elif _letter_storage.get_child_count() > 0:
+			pickup = _letter_storage.get_child(0)
+			pickup.reparent($Letters, false)
+		else:
+			pickup = LETTER.new()
+			pickup.name = "Letter_%02d" % i
+			pickup.collector = player
+			pickup.touched.connect(_on_letter_touched)
+		pickup.reset_for_wave(choices[i], _wave_id, positions[i])
+		if pickup.get_parent() == null:
+			$Letters.add_child(pickup)
 	_rebuilding_wave = false
 	lesson.begin_search()
+
+
+func _on_letter_scored(points: int, seconds: float) -> void:
+	if lesson.letter_index == lesson.current_word.length():
+		# The modal appears immediately, so do not start an effect underneath it.
+		hud.finish_score(lesson.total_score)
+	else:
+		hud.show_points(points, seconds, lesson.total_score, lesson.search_limit, lesson.score_multiplier())
+
+
+func _on_score_penalized(amount: int) -> void:
+	if lesson.total_score < 0:
+		hud.finish_score(lesson.total_score)
+	else:
+		hud.show_penalty(amount, lesson.total_score, lesson.next_penalty())
 
 
 func _on_letter_timed_out() -> void:
@@ -131,8 +159,9 @@ func _deactivate_letters() -> void:
 
 func _clear_letters() -> void:
 	for pickup in $Letters.get_children():
-		$Letters.remove_child(pickup)
-		pickup.queue_free()
+		pickup.deactivate()
+		pickup.set_process(false)
+		pickup.reparent(_letter_storage, false)
 
 
 func _on_letter_touched(pickup: Area3D) -> void:

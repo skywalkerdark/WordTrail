@@ -201,7 +201,7 @@ func _scene() -> void:
 	_find(game, true)._on_body_entered(game.player)
 	await _frames()
 	_check(game.lesson.total_score == 29 and game.lesson.letter_index == 1, "A real pickup must convert remaining time once.")
-	_check(game.hud._reward_layer.get_child_count() > 2, "A correct pickup must produce animated reward particles.")
+	_check(game.hud._reward_layer.visible and game.hud._reward_sparks.filter(func(spark): return spark.visible).size() > 2, "A correct pickup must produce animated reward particles.")
 	game.get_node("PauseMenu").set_paused(true)
 	seconds_before = game.lesson.seconds_left
 	var displayed_before: int = game.hud._displayed_score
@@ -214,7 +214,7 @@ func _scene() -> void:
 		await _frames()
 	game.hud._next_button.pressed.emit()
 	_check(game.lesson.state == RULES.State.PENALTY_WARNING and game.hud._result.visible and not game.player.controls_enabled, "Warning must block play before the second word.")
-	_check(game.hud._reward_layer.get_child_count() == 0, "Reward particles must not obscure the penalty warning.")
+	_check(not game.hud._reward_layer.visible, "Reward particles must not obscure the penalty warning.")
 	seconds_before = game.lesson.seconds_left
 	await _frames(40)
 	_check(game.lesson.seconds_left == seconds_before, "The live warning must freeze the search clock.")

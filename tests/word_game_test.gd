@@ -113,8 +113,8 @@ func _check_wave(game: Node3D) -> void:
 		_check(game.world._reachable_points.has(pickup.position), "Every letter must lie in the start-connected walking region.")
 		_check(game.world._is_open(Vector2(pickup.position.x, pickup.position.z), 0.8, 0.25), "Letters must clear trees, shrubs and rocks.")
 		_check(absf(pickup.position.y - game.world.get_height_at(pickup.position.x, pickup.position.z) - 1.0) < 0.001, "Letter pickup height must follow the actual terrain.")
-		var mesh: TextMesh = pickup.get_node("LetterVisual/Glyph").mesh
-		_check(mesh.text == pickup.glyph and mesh.depth > 0.1 and mesh.get_aabb().size.x > 0.01, "Letters must be visible extruded glyph meshes.")
+		var mesh: Mesh = pickup.get_node("LetterVisual/Glyph").mesh
+		_check(mesh is ArrayMesh and mesh.resource_name == pickup.glyph and mesh.get_aabb().size.z > 0.1 and mesh.get_aabb().size.x > 0.01, "Letters must be visible extruded glyph meshes.")
 		_check(pickup._material.emission_enabled, "Letter material must glow.")
 	_check(matches == 1 and seen.size() == 10, "Scene must contain one correct letter and nine distinct distractors.")
 	for i in range(letters.size()):
@@ -180,7 +180,7 @@ func _check_scene() -> void:
 	await _frames()
 	_check_wave(game)
 	for pickup in game.get_node("Letters").get_children():
-		_check(not old_ids.has(pickup.get_instance_id()), "Correct choice must replace every letter instance.")
+		_check(old_ids.has(pickup.get_instance_id()), "Correct choices must reuse pickup bodies while replacing the whole wave.")
 	var next_right := _find_letter(game, true)
 	game.player.position = next_right.position - Vector3.UP * 0.95
 	game.player.velocity = Vector3.ZERO

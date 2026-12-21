@@ -30,6 +30,12 @@ var _timer_points := -1
 var _multiplier_label: Label
 var _penalty_label: Label
 var _reward_total := 0
+var _reward_popup: PanelContainer
+var _reward_amount: Label
+var _reward_detail: Label
+var _reward_style: StyleBoxFlat
+var _reward_sparks: Array[Label] = []
+var _shown_word := ""
 
 
 func _ready() -> void:
@@ -140,6 +146,7 @@ func _build() -> void:
 	root.add_child(_reward_layer)
 	_reward_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_reward_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_reward()
 
 
 func _build_score_and_timer(root: Control) -> void:
@@ -230,27 +237,33 @@ func update_lesson(lesson: Node) -> void:
 	if _reward_tween == null or not _reward_tween.is_running():
 		_set_score(lesson.total_score)
 	update_timer(lesson)
-	for child in _word_row.get_children():
-		_word_row.remove_child(child)
-		child.queue_free()
-	for index in range(lesson.current_word.length()):
+	if _shown_word != lesson.current_word:
+		_shown_word = lesson.current_word
+		for child in _word_row.get_children():
+			_word_row.remove_child(child)
+			child.queue_free()
+		for glyph in _shown_word:
+			var tile := PanelContainer.new()
+			tile.custom_minimum_size = Vector2(52, 58)
+			var style := _style(Color("294d46"), Color("466b5b"), 10)
+			style.content_margin_left = 3
+			style.content_margin_right = 3
+			style.content_margin_top = 3
+			style.content_margin_bottom = 3
+			tile.add_theme_stylebox_override("panel", style)
+			var text := _label(glyph, 34)
+			text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tile.add_child(text)
+			_word_row.add_child(tile)
+			_pass_through(tile)
+	for index in range(_word_row.get_child_count()):
 		var collected: bool = index < lesson.letter_index
 		var current: bool = index == lesson.letter_index
-		var tile := PanelContainer.new()
-		tile.custom_minimum_size = Vector2(52, 58)
-		var background := Color("466b5b") if collected else Color("294d46")
-		var border := Color("d9bc77") if current else Color("7da88b") if collected else Color("466b5b")
-		var style := _style(background, border, 10)
-		style.content_margin_left = 3
-		style.content_margin_right = 3
-		style.content_margin_top = 3
-		style.content_margin_bottom = 3
-		tile.add_theme_stylebox_override("panel", style)
-		var text := _label(lesson.current_word.substr(index, 1), 34, Color("e2f3cd") if collected else Color("ffe2a2") if current else Color("b9caba"))
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tile.add_child(text)
-		_word_row.add_child(tile)
-		_pass_through(tile)
+		var tile: PanelContainer = _word_row.get_child(index)
+		var style: StyleBoxFlat = tile.get_theme_stylebox("panel")
+		style.bg_color = Color("466b5b") if collected else Color("294d46")
+		style.border_color = Color("d9bc77") if current else Color("7da88b") if collected else Color("466b5b")
+		tile.get_child(0).add_theme_color_override("font_color", Color("e2f3cd") if collected else Color("ffe2a2") if current else Color("b9caba"))
 	if lesson.state == lesson.State.GAME_OVER:
 		_progress.text = "Зібрано букв: %d / %d" % [lesson.letter_index, lesson.current_word.length()]
 	elif lesson.expected_letter().is_empty():
@@ -328,55 +341,72 @@ func _set_score(value: int) -> void:
 	_score_value.add_theme_color_override("font_color", Color("ffc2af") if value < 0 else Color("ffe6a4"))
 
 
+func _build_reward() -> void:
+	_reward_popup = PanelContainer.new()
+	_reward_style = _style(Color(0.13, 0.21, 0.26, 0.96), Color("ffda7c"), 22)
+	_reward_popup.add_theme_stylebox_override("panel", _reward_style)
+	_reward_popup.custom_minimum_size = Vector2(340, 95)
+	var column := VBoxContainer.new()
+	_reward_popup.add_child(column)
+	_reward_amount = _label("", 36)
+	_reward_amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_reward_amount)
+	_reward_detail = _label("", 17, Color("f2e9d1"))
+	_reward_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reward_detail.custom_minimum_size.x = 300
+	_reward_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_reward_detail)
+	_pass_through(_reward_popup)
+	for i in range(10):
+		var spark := _label("★", 22, Color("ffda7c"))
+		spark.add_theme_color_override("font_outline_color", Color("5c391c"))
+		spark.add_theme_constant_override("outline_size", 3)
+		_reward_layer.add_child(spark)
+		_reward_sparks.append(spark)
+	_reward_layer.add_child(_reward_popup)
+	_reward_layer.hide()
+
+
 func _start_reward(total: int, points: int, caption: String, headline: String = "") -> void:
 	_reward_total = total
 	if _reward_tween != null:
 		_reward_tween.kill()
-	for child in _reward_layer.get_children():
-		_reward_layer.remove_child(child)
-		child.queue_free()
 	_reward_tween = create_tween().set_parallel(true)
 	var gold := Color("ffda7c") if points >= 0 else Color("ffac96")
-	var popup := PanelContainer.new()
-	popup.add_theme_stylebox_override("panel", _style(Color(0.13, 0.21, 0.26, 0.96), gold, 22))
-	_reward_layer.add_child(popup)
-	popup.position = Vector2(_root.size.x * 0.5 - 170.0, 280)
-	popup.custom_minimum_size = Vector2(340, 95)
-	popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var column := VBoxContainer.new()
-	popup.add_child(column)
-	var amount := _label(headline if not headline.is_empty() else "★  +%d" % points if points >= 0 else "−%d очок" % absi(points), 36, gold)
-	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(amount)
-	var detail := _label(caption, 17, Color("f2e9d1"))
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.custom_minimum_size.x = 300
-	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(detail)
-	_pass_through(popup)
-	popup.modulate.a = 0.0
-	_reward_tween.tween_property(popup, "modulate:a", 1.0, 0.15)
-	_reward_tween.tween_property(popup, "position:y", 265.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_reward_tween.tween_property(popup, "modulate:a", 0.0, 0.3).set_delay(1.1)
+	_reward_style.border_color = gold
+	_reward_amount.text = headline if not headline.is_empty() else "★  +%d" % points if points >= 0 else "−%d очок" % absi(points)
+	_reward_amount.add_theme_color_override("font_color", gold)
+	_reward_detail.text = caption
+	_reward_popup.position = Vector2(_root.size.x * 0.5 - 170.0, 280)
+	_reward_popup.modulate = Color(1, 1, 1, 0)
+	_reward_layer.show()
+	_reward_tween.tween_property(_reward_popup, "modulate:a", 1.0, 0.15)
+	_reward_tween.tween_property(_reward_popup, "position:y", 265.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_reward_tween.tween_property(_reward_popup, "modulate:a", 0.0, 0.3).set_delay(1.1)
 	var target := _score_value.get_global_rect().get_center()
-	if points > 0:
-		for i in range(mini(points, 10)):
-			var spark := _label("★", 22, gold)
-			spark.add_theme_color_override("font_outline_color", Color("5c391c"))
-			spark.add_theme_constant_override("outline_size", 3)
-			_reward_layer.add_child(spark)
-			spark.position = Vector2(_root.size.x * 0.5 - 80.0 + i * 16.0, 390 + sin(i * 1.7) * 20)
-			_reward_tween.tween_property(spark, "position", target, 0.7).set_delay(0.2 + i * 0.035).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-			_reward_tween.tween_property(spark, "modulate:a", 0.0, 0.16).set_delay(0.75 + i * 0.035)
-	_reward_layer.move_child(popup, -1)
+	for i in range(_reward_sparks.size()):
+		var spark := _reward_sparks[i]
+		spark.visible = i < mini(points, 10)
+		spark.modulate = Color.WHITE
+		if not spark.visible:
+			continue
+		spark.position = Vector2(_root.size.x * 0.5 - 80.0 + i * 16.0, 390 + sin(i * 1.7) * 20)
+		_reward_tween.tween_property(spark, "position", target, 0.7).set_delay(0.2 + i * 0.035).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		_reward_tween.tween_property(spark, "modulate:a", 0.0, 0.16).set_delay(0.75 + i * 0.035)
+	_score_value.modulate = Color.WHITE
 	_reward_tween.tween_method(_set_score, _displayed_score, total, 0.55).set_delay(0.4)
 	_reward_tween.tween_property(_score_value, "modulate", gold.lightened(0.35), 0.2).set_delay(0.65)
 	_reward_tween.tween_property(_score_value, "modulate", Color.WHITE, 0.35).set_delay(0.85)
 	_reward_tween.tween_callback(func():
 		_set_score(total)
-		for child in _reward_layer.get_children():
-			child.queue_free()
+		_reward_layer.hide()
 	).set_delay(1.45)
+
+
+func finish_score(total: int) -> void:
+	_reward_total = total
+	_settle_reward()
+	_set_score(total)
 
 
 func show_points(points: int, seconds_left: float, total: int, search_limit: float, multiplier: float) -> void:
@@ -410,6 +440,4 @@ func _settle_reward() -> void:
 		_reward_tween = null
 		_set_score(_reward_total)
 	_score_value.modulate = Color.WHITE
-	for child in _reward_layer.get_children():
-		_reward_layer.remove_child(child)
-		child.queue_free()
+	_reward_layer.hide()

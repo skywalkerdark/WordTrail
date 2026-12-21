@@ -212,19 +212,20 @@ func _build_walkable_points() -> void:
 func get_letter_positions(count: int, avoid_position: Vector3, max_radius: float = 0.0) -> Array[Vector3]:
 	if count <= 0:
 		return []
-	var candidates: Array[Vector3] = _reachable_points.duplicate()
-	for i in range(candidates.size() - 1, 0, -1):
-		var j := _rng.randi_range(0, i)
-		var candidate := candidates[i]
-		candidates[i] = candidates[j]
-		candidates[j] = candidate
 	var positions: Array[Vector3] = []
 	# If a crowded corner cannot fit a nearby wave, widen the search instead
 	# of dropping the required letter or spawning overlapping pickups.
 	for settings in [Vector2(max_radius, 3.5), Vector2(max_radius, 2.2), Vector2(0.0, 2.2)]:
 		var search_radius: float = settings.x
 		var spacing: float = settings.y
-		for point in candidates:
+		# Lazy Fisher-Yates: stop as soon as ten valid positions are found.
+		# Do not copy/shuffle the entire map after each collected letter.
+		var swaps: Dictionary = {}
+		for i in range(_reachable_points.size()):
+			var j := _rng.randi_range(i, _reachable_points.size() - 1)
+			var index: int = swaps.get(j, j)
+			swaps[j] = swaps.get(i, i)
+			var point := _reachable_points[index]
 			var distance := Vector2(point.x - avoid_position.x, point.z - avoid_position.z).length()
 			if distance < 2.5 or (search_radius > 0.0 and distance > maxf(search_radius, 12.0)):
 				continue
