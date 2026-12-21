@@ -11,7 +11,7 @@ signal score_penalized(amount: int)
 signal game_over
 signal penalty_warning
 
-const BANK = preload("res://word_bank.gd")
+const BANK = preload("res://data/words/word_bank.gd")
 const LETTERS_PER_WAVE := 10
 const INITIAL_SEARCH_SECONDS := 300.0
 const WORD_TIME_DECREASE := 10.0

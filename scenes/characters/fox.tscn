@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://dnyvkmr50idb5"]
 
-[ext_resource type="Script" uid="uid://b5p4xggfw84q8" path="res://player.gd" id="1_ck5gu"]
-[ext_resource type="PackedScene" uid="uid://cy3ccommc32jv" path="res://models/bake3d-fox-animated.glb" id="1_kpwxs"]
-[ext_resource type="Script" path="res://fox_animator.gd" id="3_animator"]
+[ext_resource type="Script" uid="uid://b5p4xggfw84q8" path="res://scripts/characters/player.gd" id="1_ck5gu"]
+[ext_resource type="PackedScene" uid="uid://cy3ccommc32jv" path="res://assets/models/fox/bake3d-fox-animated.glb" id="1_kpwxs"]
+[ext_resource type="Script" path="res://scripts/characters/fox_animator.gd" id="3_animator"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_c0hob"]
 radius = 0.3

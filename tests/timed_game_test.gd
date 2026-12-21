@@ -1,7 +1,7 @@
 extends SceneTree
 
-const RULES = preload("res://word_game.gd")
-const WORLD = preload("res://world_generator.gd")
+const RULES = preload("res://scripts/game/word_game.gd")
+const WORLD = preload("res://scripts/world/world_generator.gd")
 var _checks := 0
 var _failures := 0
 
@@ -188,7 +188,7 @@ func _find(game: Node, correct: bool) -> Area3D:
 
 
 func _scene() -> void:
-	var game = load("res://main.tscn").instantiate()
+	var game = load("res://scenes/main.tscn").instantiate()
 	game.get_node("World").generation_seed = 42
 	game.get_node("World").simple_tree_shadows = true
 	game.get_node("DirectionalLight3D").shadow_enabled = false

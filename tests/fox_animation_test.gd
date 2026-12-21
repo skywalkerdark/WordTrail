@@ -26,7 +26,7 @@ func _frames(count: int) -> void:
 
 
 func _run() -> void:
-	_game = load("res://main.tscn").instantiate()
+	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42
 	_game.get_node("WordGame").lesson_seed = 42
 	root.add_child(_game)

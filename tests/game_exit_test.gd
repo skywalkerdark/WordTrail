@@ -7,7 +7,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var game = load("res://main.tscn").instantiate()
+	var game = load("res://scenes/main.tscn").instantiate()
 	game.get_node("World").generation_seed = 42
 	root.add_child(game)
 	current_scene = game

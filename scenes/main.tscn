@@ -1,13 +1,13 @@
 [gd_scene format=3 uid="uid://u48rtmr64gpv"]
 
-[ext_resource type="Script" uid="uid://uypx8smkn6yt" path="res://main.gd" id="1_1bvp3"]
-[ext_resource type="Script" uid="uid://dkvfdiwwa5adf" path="res://joystick.gd" id="3_h2yge"]
-[ext_resource type="PackedScene" uid="uid://dnyvkmr50idb5" path="res://models/fox.tscn" id="3_lquwl"]
-[ext_resource type="Script" uid="uid://da1uw5kiqggei" path="res://jump_button.gd" id="4_1bvp3"]
-[ext_resource type="Script" path="res://world_generator.gd" id="6_world"]
-[ext_resource type="Script" path="res://pause_menu.gd" id="7_menu"]
-[ext_resource type="Script" path="res://word_game.gd" id="8_words"]
-[ext_resource type="Script" path="res://word_hud.gd" id="9_hud"]
+[ext_resource type="Script" uid="uid://uypx8smkn6yt" path="res://scripts/game/main.gd" id="1_1bvp3"]
+[ext_resource type="Script" uid="uid://dkvfdiwwa5adf" path="res://scripts/ui/controls/joystick.gd" id="3_h2yge"]
+[ext_resource type="PackedScene" uid="uid://dnyvkmr50idb5" path="res://scenes/characters/fox.tscn" id="3_lquwl"]
+[ext_resource type="Script" uid="uid://da1uw5kiqggei" path="res://scripts/ui/controls/jump_button.gd" id="4_1bvp3"]
+[ext_resource type="Script" path="res://scripts/world/world_generator.gd" id="6_world"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="7_menu"]
+[ext_resource type="Script" path="res://scripts/game/word_game.gd" id="8_words"]
+[ext_resource type="Script" path="res://scripts/ui/word_hud.gd" id="9_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_meadow"]
 sky_top_color = Color(0.32, 0.67, 0.9, 1)

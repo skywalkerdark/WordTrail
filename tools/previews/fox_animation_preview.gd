@@ -1,6 +1,6 @@
 extends SceneTree
 ## Visual review with a real renderer. Contact sheets go into .godot/previews/.
-## Godot --fixed-fps 60 --path . --script res://tests/fox_animation_preview.gd
+## Godot --fixed-fps 60 --path . --script res://tools/previews/fox_animation_preview.gd
 
 var _game: Node3D
 var _camera: Camera3D
@@ -39,7 +39,7 @@ func _sheet(filename: String) -> void:
 func _preview() -> void:
 	DirAccess.make_dir_recursive_absolute("res://.godot/previews")
 	root.size = Vector2i(640, 360)
-	_game = load("res://main.tscn").instantiate()
+	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42
 	root.add_child(_game)
 	current_scene = _game

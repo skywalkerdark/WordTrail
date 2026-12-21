@@ -16,7 +16,7 @@ func _capture(filename: String) -> void:
 func _preview() -> void:
 	DirAccess.make_dir_recursive_absolute("res://.godot/previews")
 	root.size = Vector2i(1280, 720)
-	var game = load("res://main.tscn").instantiate()
+	var game = load("res://scenes/main.tscn").instantiate()
 	game.get_node("World").generation_seed = 42
 	root.add_child(game)
 	current_scene = game

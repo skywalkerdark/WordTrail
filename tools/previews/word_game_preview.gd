@@ -30,7 +30,7 @@ func _find(correct: bool) -> Area3D:
 func _preview() -> void:
 	DirAccess.make_dir_recursive_absolute("res://.godot/previews")
 	root.size = Vector2i(1280, 720)
-	_game = load("res://main.tscn").instantiate()
+	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42
 	_game.get_node("WordGame").lesson_seed = 2026
 	root.add_child(_game)

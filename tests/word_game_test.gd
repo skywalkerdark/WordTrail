@@ -1,8 +1,8 @@
 extends SceneTree
 ## Godot --headless --fixed-fps 60 --path . --script res://tests/word_game_test.gd
 
-const BANK = preload("res://word_bank.gd")
-const RULES = preload("res://word_game.gd")
+const BANK = preload("res://data/words/word_bank.gd")
+const RULES = preload("res://scripts/game/word_game.gd")
 var _checks := 0
 var _failures := 0
 
@@ -135,7 +135,7 @@ func _finish_word(game: Node3D) -> void:
 
 
 func _check_scene() -> void:
-	var game = load("res://main.tscn").instantiate()
+	var game = load("res://scenes/main.tscn").instantiate()
 	game.get_node("World").generation_seed = 42
 	game.get_node("WordGame").lesson_seed = 2026
 	root.add_child(game)

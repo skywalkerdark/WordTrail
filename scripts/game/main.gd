@@ -1,7 +1,7 @@
 extends Node3D
 
-const LETTER = preload("res://letter_pickup.gd")
-const RULES = preload("res://word_game.gd")
+const LETTER = preload("res://scripts/game/letter_pickup.gd")
+const RULES = preload("res://scripts/game/word_game.gd")
 
 ## Zero scatters letters across the entire location; the default keeps the hunt nearby.
 @export var letter_spawn_radius := 24.0

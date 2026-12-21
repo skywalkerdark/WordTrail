@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ck4dlr15d1ka1"]
 
-[ext_resource type="PackedScene" uid="uid://cy3ccommc32jv" path="res://models/bake3d-fox-animated.glb" id="1_1diii"]
+[ext_resource type="PackedScene" uid="uid://cy3ccommc32jv" path="res://assets/models/fox/bake3d-fox-animated.glb" id="1_1diii"]
 
 [node name="bake3d-fox-animated" unique_id=1823524228 instance=ExtResource("1_1diii")]
 

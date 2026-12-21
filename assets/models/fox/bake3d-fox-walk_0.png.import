@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b1l2jrib0orab"
-path.s3tc="res://.godot/imported/bake3d-fox-walk_0.png-af11bac1894e2da8fa2f18478b7124b0.s3tc.ctex"
-path.etc2="res://.godot/imported/bake3d-fox-walk_0.png-af11bac1894e2da8fa2f18478b7124b0.etc2.ctex"
+path.s3tc="res://.godot/imported/bake3d-fox-walk_0.png-77d789799b6134711ea0dd88b287b0d2.s3tc.ctex"
+path.etc2="res://.godot/imported/bake3d-fox-walk_0.png-77d789799b6134711ea0dd88b287b0d2.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -15,8 +15,8 @@ generator_parameters={
 
 [deps]
 
-source_file="res://models/bake3d-fox-walk_0.png"
-dest_files=["res://.godot/imported/bake3d-fox-walk_0.png-af11bac1894e2da8fa2f18478b7124b0.s3tc.ctex", "res://.godot/imported/bake3d-fox-walk_0.png-af11bac1894e2da8fa2f18478b7124b0.etc2.ctex"]
+source_file="res://assets/models/fox/bake3d-fox-walk_0.png"
+dest_files=["res://.godot/imported/bake3d-fox-walk_0.png-77d789799b6134711ea0dd88b287b0d2.s3tc.ctex", "res://.godot/imported/bake3d-fox-walk_0.png-77d789799b6134711ea0dd88b287b0d2.etc2.ctex"]
 
 [params]
 

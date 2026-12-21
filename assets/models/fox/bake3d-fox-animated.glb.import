@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cy3ccommc32jv"
-path="res://.godot/imported/bake3d-fox-animated.glb-22b9a1c2c02138e2ea2bbc56aa3ce171.scn"
+path="res://.godot/imported/bake3d-fox-animated.glb-28e6aa26224d65402c6fc66f043a1a64.scn"
 
 [deps]
 
-source_file="res://models/bake3d-fox-animated.glb"
-dest_files=["res://.godot/imported/bake3d-fox-animated.glb-22b9a1c2c02138e2ea2bbc56aa3ce171.scn"]
+source_file="res://assets/models/fox/bake3d-fox-animated.glb"
+dest_files=["res://.godot/imported/bake3d-fox-animated.glb-28e6aa26224d65402c6fc66f043a1a64.scn"]
 
 [params]
 
@@ -43,7 +43,7 @@ _subresources={
 "animations": {
 "Walk": {
 "save_to_file/enabled": true,
-"save_to_file/fallback_path": "res://models/fox_walk.tres",
+"save_to_file/fallback_path": "res://assets/models/fox/fox_walk.tres",
 "save_to_file/keep_custom_tracks": "",
 "save_to_file/path": "uid://c6512y6byxuyd",
 "settings/loop_mode": 0,

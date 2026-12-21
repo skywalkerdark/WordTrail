@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cgsu06wp7p6f6"
-path="res://.godot/imported/bake3d-fox-walk.fbx-820f60a8776e0bccf07826c07ff514a6.scn"
+path="res://.godot/imported/bake3d-fox-walk.fbx-d16a1b95bd8ad6c473d8259dd8cfd3dd.scn"
 
 [deps]
 
-source_file="res://models/bake3d-fox-walk.fbx"
-dest_files=["res://.godot/imported/bake3d-fox-walk.fbx-820f60a8776e0bccf07826c07ff514a6.scn"]
+source_file="res://assets/models/fox/bake3d-fox-walk.fbx"
+dest_files=["res://.godot/imported/bake3d-fox-walk.fbx-d16a1b95bd8ad6c473d8259dd8cfd3dd.scn"]
 
 [params]
 

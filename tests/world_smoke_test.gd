@@ -17,7 +17,7 @@ func _check(condition: bool, message: String) -> void:
 
 
 func _run() -> void:
-	var generator_script = load("res://world_generator.gd")
+	var generator_script = load("res://scripts/world/world_generator.gd")
 	for map_seed in [42, 2026, 73019]:
 		var world = generator_script.new()
 		root.add_child(world)
@@ -111,7 +111,7 @@ func _check_ground_collision(world: Node3D) -> void:
 
 
 func _check_game() -> void:
-	var game = load("res://main.tscn").instantiate()
+	var game = load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
 	for frame in range(90):

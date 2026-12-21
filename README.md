@@ -3,6 +3,24 @@
 WordTrail — прототип 3D-игры для изучения языков на Godot 4.7.2: процедурная сказочная локация
 «Зачарована галявина», анимированная лиса, сбор украинских слов и меню паузы.
 
+## Структура проекта
+
+- `scenes/` — главная сцена и сцена персонажа.
+- `scripts/game/` — игровой цикл, правила и сбор букв.
+- `scripts/world/` — генерация рельефа и окружения.
+- `scripts/characters/` — движение и анимация персонажа.
+- `scripts/ui/` — интерфейс, меню и экранные элементы управления.
+- `data/words/` — словари; сейчас украинский язык.
+- `assets/models/fox/` — исходные модели, текстуры и клипы лисы.
+- `assets/branding/` — исходники иконки и готовые Android-ресурсы.
+- `tests/` — автоматические проверки.
+- `tools/` — генерация иконок и визуальные проверки.
+- `archive/` — старые звёздочки и экспериментальная сцена позы лисы.
+- `builds/android/` — локальные APK; сборки исключены из Git.
+
+В корне остаются настройки Godot, экспорта, Git и этот README.
+Архив и сборки скрыты от импорта Godot; проверки и инструменты исключены из APK.
+
 ## Запуск и управление
 
 Открыть `project.godot` в Godot и нажать **F5**.
@@ -21,7 +39,7 @@ WordTrail — прототип 3D-игры для изучения языков 
 
 В начале игры появляется случайное украинское слово из списка 70 знакомых
 детям слов. Например: «ВЕСЕЛКА», «КОШЕНЯ», «ЇЖАЧОК», «ҐУДЗИК». Полный список
-находится в `word_bank.gd`; там же задан украинский алфавит из 33 букв.
+находится в `data/words/word_bank.gd`; там же задан украинский алфавит из 33 букв.
 
 На поле появляются **10 разных объёмных букв**. Ровно одна из них совпадает
 со следующей буквой слова. Буквы светятся, парят и плавно поворачиваются
@@ -41,8 +59,8 @@ WordTrail — прототип 3D-игры для изучения языков 
 - После всех 70 слов кнопка **«Грати ще»** начинает новую игру с новой локацией.
   Перезапуск через меню также сбрасывает весь прогресс и ошибки.
 
-Правила находятся в `word_game.gd`, сбор и отрисовка предмета — в
-`letter_pickup.gd`, интерфейс — в `word_hud.gd`, связь с локацией — в `main.gd`.
+Правила находятся в `scripts/game/word_game.gd`, сбор и отрисовка предмета — в
+`scripts/game/letter_pickup.gd`, интерфейс — в `scripts/ui/word_hud.gd`, связь с локацией — в `scripts/game/main.gd`.
 `lesson_seed` у узла **WordGame** позволяет воспроизводить порядок слов и букв
 при тестировании; `0` означает случайный порядок.
 
@@ -103,8 +121,8 @@ WordTrail — прототип 3D-игры для изучения языков 
 
 ## Настройка генератора
 
-Параметры находятся в начале `world_generator.gd`. Их также можно переопределить
-в Inspector у узла **Main → World** в `main.tscn`.
+Параметры находятся в начале `scripts/world/world_generator.gd`. Их также можно переопределить
+в Inspector у узла **Main → World** в `scenes/main.tscn`.
 
 | Параметр | По умолчанию | Значение |
 |---|---|---|
@@ -143,7 +161,7 @@ WordTrail — прототип 3D-игры для изучения языков 
 
 ## Анимация лисы
 
-`fox_animator.gd` управляет существующим скелетом лисы. Исходные модель, текстуры
+`scripts/characters/fox_animator.gd` управляет существующим скелетом лисы. Исходные модель, текстуры
 и импортированные клипы сохранены. При запуске берётся исходная поза, после чего
 новый контроллер полностью управляет костями, чтобы импортированный `Walk` не
 перезаписывал движения.
@@ -163,9 +181,9 @@ WordTrail — прототип 3D-игры для изучения языков 
   пауза останавливает и анимацию, и таймер.
 
 Параметры `walk_speed`, `acceleration`, `deceleration` и `jump_anticipation`
-находятся в `player.gd` и в Inspector у корня `models/fox.tscn`.
+находятся в `scripts/characters/player.gd` и в Inspector у корня `scenes/characters/fox.tscn`.
 По умолчанию от нажатия прыжка до отталкивания проходит 0.09 секунды.
-`walk_stride`, `walk_step_height` и `idle_delay` настраиваются в `fox_animator.gd`
+`walk_stride`, `walk_step_height` и `idle_delay` настраиваются в `scripts/characters/fox_animator.gd`
 или в Inspector у узла **FoxAnimator** этой сцены.
 
 Подготовлен более быстрый аллюр для бега. Обычная игра пока использует ходьбу.
@@ -188,7 +206,7 @@ godot --headless --path . --script res://tests/world_smoke_test.gd
 Для визуальной проверки с настоящим рендерером:
 
 ```powershell
-godot --path . --script res://tests/render_preview.gd
+godot --path . --script res://tools/previews/render_preview.gd
 ```
 
 Скриншоты игрового вида, общего вида и меню сохраняются в `.godot/previews/`.
@@ -203,7 +221,7 @@ godot --headless --fixed-fps 60 --path . --script res://tests/word_game_test.gd
 Скриншоты начала слова, неверного выбора, прогресса и результата:
 
 ```powershell
-godot --fixed-fps 60 --path . --script res://tests/word_game_preview.gd
+godot --fixed-fps 60 --path . --script res://tools/previews/word_game_preview.gd
 ```
 
 Изображения сохраняются в `.godot/previews/word_game*.png`.
@@ -214,7 +232,7 @@ godot --fixed-fps 60 --path . --script res://tests/word_game_preview.gd
 ```powershell
 godot --headless --fixed-fps 60 --path . --script res://tests/timed_game_test.gd
 godot --headless --fixed-fps 60 --path . --script res://tests/game_exit_test.gd
-godot --fixed-fps 60 --path . --script res://tests/timed_game_preview.gd
+godot --fixed-fps 60 --path . --script res://tools/previews/timed_game_preview.gd
 ```
 
 Последняя команда сохраняет кадры интерфейса, награды, короткого остатка
@@ -232,28 +250,45 @@ godot --headless --fixed-fps 60 --path . --script res://tests/fox_animation_test
 Визуальная последовательность кадров ходьбы, прыжка и скучания:
 
 ```powershell
-godot --fixed-fps 60 --path . --script res://tests/fox_animation_preview.gd
+godot --fixed-fps 60 --path . --script res://tools/previews/fox_animation_preview.gd
 ```
 
 Эти изображения сохраняются в `.godot/previews/fox_walk.png`, `fox_jump.png`
 и `fox_bored.png`.
 
+## Иконка приложения
+
+![Иконка WordTrail](assets/branding/android/icon_192.png)
+
+Лисичка, тропинка и плитка с буквой W нарисованы в SVG:
+`assets/branding/icon.svg`. Это также иконка проекта и окна игры.
+Для Android подготовлены обычная иконка 192 × 192, отдельные адаптивные
+слои 432 × 432 и монохромный вариант для тематических иконок.
+Все они подключены в `export_presets.cfg`.
+
+После изменения SVG-исходников пересоздать PNG и обновить импорт:
+
+```powershell
+godot --headless --path . --script res://tools/branding/generate_icons.gd
+godot --headless --editor --path . --import
+```
+
 ## Цвета и Android-сборка
 
-Цвет букв и свечения задают `LETTER_COLOR` и `GLOW_COLOR` в `letter_pickup.gd`.
+Цвет букв и свечения задают `LETTER_COLOR` и `GLOW_COLOR` в `scripts/game/letter_pickup.gd`.
 Тёмная объёмная обводка сохраняет читаемость на светлом фоне; при ошибке буква
 по-прежнему вспыхивает красным. Палитры травы, крон, кустов и цветов находятся
-в `world_generator.gd`, освещение и небо — в `main.tscn`.
+в `scripts/world/world_generator.gd`, освещение и небо — в `scenes/main.tscn`.
 
 Текущий Android-экспорт — **1.3.1**, код версии **5**, ARM64, Android 7.0+
 (API 24). Имя приложения — **WordTrail**, пакет —
 `com.pussycode.wordtrail`. Проверочные скрипты исключены из APK.
 С новым Android-идентификатором WordTrail устанавливается как отдельное
-приложение. Готовая подписанная сборка находится в `WordTrail.apk`.
+приложение. Готовая подписанная сборка находится в `builds/android/WordTrail.apk`.
 
 ```powershell
-godot --headless --path . --export-debug "WordTrail" "WordTrail.apk"
-adb install -r "WordTrail.apk"
+godot --headless --path . --export-debug "WordTrail" "builds/android/WordTrail.apk"
+adb install -r "builds/android/WordTrail.apk"
 adb shell am start -n com.pussycode.wordtrail/com.godot.game.GodotAppLauncher
 ```
 
