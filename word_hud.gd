@@ -1,0 +1,415 @@
+extends CanvasLayer
+
+signal next_word_requested
+signal exit_requested
+
+var _word_row: HBoxContainer
+var _progress: Label
+var _words_count: Label
+var _errors: Label
+var _word_errors: Label
+var _notice: PanelContainer
+var _notice_text: Label
+var _notice_timer: Timer
+var _result: ColorRect
+var _result_title: Label
+var _result_word: Label
+var _result_summary: Label
+var _next_button: Button
+var _exit_button: Button
+var _root: Control
+var _score_value: Label
+var _time_label: Label
+var _time_bar: ProgressBar
+var _potential_points: Label
+var _reward_layer: Control
+var _reward_tween: Tween
+var _displayed_score := 0
+var _timer_second := -1
+var _timer_points := -1
+var _multiplier_label: Label
+var _penalty_label: Label
+var _reward_total := 0
+
+
+func _ready() -> void:
+	layer = 10
+	_build()
+
+
+func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = background
+	box.border_color = border
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(radius)
+	box.content_margin_left = 18
+	box.content_margin_right = 18
+	box.content_margin_top = 12
+	box.content_margin_bottom = 12
+	return box
+
+
+func _label(text_value: String, size_value: int, color: Color = Color("f8eed5")) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", size_value)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _panel(parent: Control, preset: Control.LayoutPreset, offsets: Rect2) -> PanelContainer:
+	var panel := PanelContainer.new()
+	parent.add_child(panel)
+	panel.set_anchors_and_offsets_preset(preset)
+	panel.offset_left = offsets.position.x
+	panel.offset_top = offsets.position.y
+	panel.offset_right = offsets.end.x
+	panel.offset_bottom = offsets.end.y
+	panel.add_theme_stylebox_override("panel", _style(Color(0.12, 0.24, 0.22, 0.94), Color("799b81")))
+	return panel
+
+
+func _pass_through(control: Control) -> void:
+	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in control.get_children():
+		if child is Control:
+			_pass_through(child)
+
+
+func _build() -> void:
+	var root := Control.new()
+	_root = root
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stats := _panel(root, Control.PRESET_TOP_LEFT, Rect2(24, 20, 264, 139))
+	var stats_column := VBoxContainer.new()
+	stats_column.add_theme_constant_override("separation", 4)
+	stats.add_child(stats_column)
+	stats_column.add_child(_label("WordTrail", 17, Color("c0d2b8")))
+	_words_count = _label("", 22)
+	stats_column.add_child(_words_count)
+	_errors = _label("Помилки: 0", 22)
+	stats_column.add_child(_errors)
+	_word_errors = _label("У цьому слові: 0", 17, Color("c0d2b8"))
+	stats_column.add_child(_word_errors)
+	_pass_through(stats)
+	var word_panel := _panel(root, Control.PRESET_CENTER_TOP, Rect2(-295, 20, 590, 164))
+	var word_column := VBoxContainer.new()
+	word_column.add_theme_constant_override("separation", 8)
+	word_panel.add_child(word_column)
+	var title := _label("Збери слово", 19, Color("c0d2b8"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word_column.add_child(title)
+	_word_row = HBoxContainer.new()
+	_word_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_word_row.add_theme_constant_override("separation", 6)
+	word_column.add_child(_word_row)
+	_progress = _label("", 20)
+	_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	word_column.add_child(_progress)
+	_pass_through(word_panel)
+	_build_score_and_timer(root)
+	_notice = _panel(root, Control.PRESET_CENTER_TOP, Rect2(-340, 202, 680, 60))
+	_notice_text = _label("", 23)
+	_notice_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_notice_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice.add_child(_notice_text)
+	_pass_through(_notice)
+	_notice.hide()
+	_notice_timer = Timer.new()
+	_notice_timer.one_shot = true
+	_notice_timer.wait_time = 2.0
+	_notice_timer.timeout.connect(func(): _notice.hide())
+	add_child(_notice_timer)
+	var hint := _label("Підійди до потрібної букви, щоб зібрати її", 20)
+	root.add_child(hint)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hint.offset_left = -360
+	hint.offset_right = 360
+	hint.offset_top = -65
+	hint.offset_bottom = -25
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_shadow_color", Color("213b31"))
+	hint.add_theme_constant_override("shadow_offset_x", 1)
+	hint.add_theme_constant_override("shadow_offset_y", 2)
+	_build_result(root)
+	_reward_layer = Control.new()
+	root.add_child(_reward_layer)
+	_reward_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_reward_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _build_score_and_timer(root: Control) -> void:
+	var score_panel := _panel(root, Control.PRESET_TOP_LEFT, Rect2(24, 180, 264, 83))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	score_panel.add_child(row)
+	row.add_child(_label("★  Очки", 25, Color("f5d89c")))
+	_score_value = _label("0", 38, Color("ffe6a4"))
+	_score_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_score_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(_score_value)
+	_pass_through(score_panel)
+	var clock_panel := _panel(root, Control.PRESET_TOP_RIGHT, Rect2(-264, 102, 240, 194))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	clock_panel.add_child(column)
+	column.add_child(_label("Час на букву", 18, Color("c0d2b8")))
+	_time_label = _label("5:00", 37, Color("aee9d0"))
+	column.add_child(_time_label)
+	_time_bar = ProgressBar.new()
+	_time_bar.custom_minimum_size.y = 10
+	_time_bar.show_percentage = false
+	_time_bar.add_theme_stylebox_override("background", _style(Color("132c29"), Color("132c29"), 5))
+	_time_bar.add_theme_stylebox_override("fill", _style(Color("85d9b0"), Color("85d9b0"), 5))
+	column.add_child(_time_bar)
+	_potential_points = _label("Нагорода зараз: +30", 16, Color("f5d89c"))
+	column.add_child(_potential_points)
+	_multiplier_label = _label("Множник: ×1,00", 16, Color("dbcbff"))
+	column.add_child(_multiplier_label)
+	_penalty_label = _label("Перше слово: без штрафів", 15, Color("aee9d0"))
+	column.add_child(_penalty_label)
+	_pass_through(clock_panel)
+
+
+func _build_result(root: Control) -> void:
+	_result = ColorRect.new()
+	_result.color = Color(0.04, 0.09, 0.08, 0.7)
+	root.add_child(_result)
+	_result.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_result.hide()
+	var center := CenterContainer.new()
+	_result.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(540, 0)
+	panel.add_theme_stylebox_override("panel", _style(Color("233f3c"), Color("d8c491"), 26))
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 20)
+	panel.add_child(column)
+	_result_title = _label("Чудово!", 34, Color("f5d89c"))
+	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_result_title)
+	_result_word = _label("", 42)
+	_result_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_result_word)
+	_result_summary = _label("", 23, Color("c8dcc5"))
+	_result_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_result_summary)
+	_next_button = _result_button("Наступне слово")
+	column.add_child(_next_button)
+	_next_button.pressed.connect(func(): next_word_requested.emit())
+	_exit_button = _result_button("Вийти з гри")
+	column.add_child(_exit_button)
+	_exit_button.pressed.connect(func(): exit_requested.emit())
+	_exit_button.hide()
+
+
+func _result_button(caption: String) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size.y = 68
+	button.add_theme_font_size_override("font_size", 25)
+	button.add_theme_color_override("font_color", Color("fff1d3"))
+	button.add_theme_stylebox_override("normal", _style(Color("3b655b"), Color("8fae8a")))
+	button.add_theme_stylebox_override("hover", _style(Color("4e7b69"), Color("ead39a")))
+	button.add_theme_stylebox_override("pressed", _style(Color("294b45"), Color("ead39a")))
+	button.add_theme_stylebox_override("focus", _style(Color(0, 0, 0, 0), Color("f5d89c")))
+	return button
+
+
+func update_lesson(lesson: Node) -> void:
+	_words_count.text = "Зібрано слів: %d / %d" % [lesson.completed_words.size(), lesson.BANK.WORDS.size()]
+	_errors.text = "Помилки: %d" % lesson.total_errors
+	_word_errors.text = "У цьому слові: %d" % lesson.word_errors
+	_errors.add_theme_color_override("font_color", Color("ffc2af") if lesson.total_errors > 0 else Color("f8eed5"))
+	if _reward_tween == null or not _reward_tween.is_running():
+		_set_score(lesson.total_score)
+	update_timer(lesson)
+	for child in _word_row.get_children():
+		_word_row.remove_child(child)
+		child.queue_free()
+	for index in range(lesson.current_word.length()):
+		var collected: bool = index < lesson.letter_index
+		var current: bool = index == lesson.letter_index
+		var tile := PanelContainer.new()
+		tile.custom_minimum_size = Vector2(52, 58)
+		var background := Color("466b5b") if collected else Color("294d46")
+		var border := Color("d9bc77") if current else Color("7da88b") if collected else Color("466b5b")
+		var style := _style(background, border, 10)
+		style.content_margin_left = 3
+		style.content_margin_right = 3
+		style.content_margin_top = 3
+		style.content_margin_bottom = 3
+		tile.add_theme_stylebox_override("panel", style)
+		var text := _label(lesson.current_word.substr(index, 1), 34, Color("e2f3cd") if collected else Color("ffe2a2") if current else Color("b9caba"))
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tile.add_child(text)
+		_word_row.add_child(tile)
+		_pass_through(tile)
+	if lesson.state == lesson.State.GAME_OVER:
+		_progress.text = "Зібрано букв: %d / %d" % [lesson.letter_index, lesson.current_word.length()]
+	elif lesson.expected_letter().is_empty():
+		_progress.text = "Усі букви зібрано!"
+	else:
+		_progress.text = "Знайди «%s»  ·  Букви: %d / %d" % [lesson.expected_letter(), lesson.letter_index, lesson.current_word.length()]
+
+
+func show_feedback(glyph: String, expected: String, correct: bool) -> void:
+	_notice_text.text = "Так! Буква «%s»" % glyph if correct else "Це «%s». Зараз шукаємо «%s»." % [glyph, expected]
+	_notice_text.add_theme_color_override("font_color", Color("d7f0b6") if correct else Color("ffc2af"))
+	_notice.show()
+	_notice_timer.start()
+
+
+func show_result(lesson: Node) -> void:
+	_notice.hide()
+	_settle_reward()
+	var lost: bool = lesson.state == lesson.State.GAME_OVER
+	_result_title.text = "Гру завершено" if lost else "Усі %d слів зібрано!" % lesson.BANK.WORDS.size() if lesson.state == lesson.State.SESSION_COMPLETE else "Чудово! Слово зібрано!"
+	_result_word.text = lesson.current_word
+	_result_summary.text = "Очки за слово: %d  ·  Усього: %d\nЗібрано слів: %d / %d\nПомилок у слові: %d  ·  Усього: %d" % [lesson.word_score, lesson.total_score, lesson.completed_words.size(), lesson.BANK.WORDS.size(), lesson.word_errors, lesson.total_errors]
+	if lost:
+		_result_summary.text = "Рахунок: %d\nОчки закінчилися. Спробуємо ще раз!\nЗібрано слів: %d / %d  ·  Помилок: %d" % [lesson.total_score, lesson.completed_words.size(), lesson.BANK.WORDS.size(), lesson.total_errors]
+	_next_button.text = "Почати заново" if lost else "Грати ще" if lesson.state == lesson.State.SESSION_COMPLETE else "Наступне слово"
+	_exit_button.visible = lost or lesson.state == lesson.State.SESSION_COMPLETE
+	_result.show()
+	_next_button.grab_focus()
+
+
+func close_result() -> void:
+	_result.hide()
+	_notice.hide()
+	_next_button.release_focus()
+
+
+func focus_result() -> void:
+	if _result.visible:
+		_next_button.grab_focus()
+
+
+func update_timer(lesson: Node) -> void:
+	var seconds := ceili(lesson.seconds_left)
+	_time_bar.max_value = lesson.search_limit
+	_time_bar.value = lesson.seconds_left
+	_multiplier_label.text = "Множник: ×%s" % ("%.2f" % lesson.score_multiplier()).replace(".", ",")
+	var penalty: int = lesson.next_penalty()
+	_penalty_label.text = "Перше слово: без штрафів" if penalty == 0 else "Наступний штраф: −%d" % penalty
+	_penalty_label.add_theme_color_override("font_color", Color("aee9d0") if penalty == 0 else Color("ffc2af"))
+	var potential: int = lesson.available_points()
+	if seconds == _timer_second and potential == _timer_points:
+		return
+	_timer_second = seconds
+	_timer_points = potential
+	_time_label.text = "%d:%02d" % [seconds / 60, seconds % 60]
+	var urgent: bool = lesson.seconds_left <= minf(30.0, lesson.search_limit * 0.25)
+	_time_label.add_theme_color_override("font_color", Color("ffac96") if urgent else Color("aee9d0"))
+	var fill: StyleBoxFlat = _time_bar.get_theme_stylebox("fill")
+	fill.bg_color = Color("ffac96") if urgent else Color("85d9b0")
+	fill.border_color = fill.bg_color
+	_potential_points.text = "Нагорода зараз: +%d" % potential
+
+
+func show_timeout(glyph: String, penalty: int) -> void:
+	_notice_text.text = "Час вийшов: −%d очок. Знову шукаємо «%s»." % [penalty, glyph] if penalty > 0 else "Час вийшов, але штрафу немає. Знову шукаємо «%s»." % glyph
+	_notice_text.add_theme_color_override("font_color", Color("ffc2af"))
+	_notice.show()
+	_notice_timer.start()
+
+
+func _set_score(value: int) -> void:
+	_displayed_score = value
+	_score_value.text = str(value)
+	_score_value.add_theme_font_size_override("font_size", clampi(44 - str(value).length() * 3, 20, 38))
+	_score_value.add_theme_color_override("font_color", Color("ffc2af") if value < 0 else Color("ffe6a4"))
+
+
+func _start_reward(total: int, points: int, caption: String, headline: String = "") -> void:
+	_reward_total = total
+	if _reward_tween != null:
+		_reward_tween.kill()
+	for child in _reward_layer.get_children():
+		_reward_layer.remove_child(child)
+		child.queue_free()
+	_reward_tween = create_tween().set_parallel(true)
+	var gold := Color("ffda7c") if points >= 0 else Color("ffac96")
+	var popup := PanelContainer.new()
+	popup.add_theme_stylebox_override("panel", _style(Color(0.13, 0.21, 0.26, 0.96), gold, 22))
+	_reward_layer.add_child(popup)
+	popup.position = Vector2(_root.size.x * 0.5 - 170.0, 280)
+	popup.custom_minimum_size = Vector2(340, 95)
+	popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var column := VBoxContainer.new()
+	popup.add_child(column)
+	var amount := _label(headline if not headline.is_empty() else "★  +%d" % points if points >= 0 else "−%d очок" % absi(points), 36, gold)
+	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(amount)
+	var detail := _label(caption, 17, Color("f2e9d1"))
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.custom_minimum_size.x = 300
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(detail)
+	_pass_through(popup)
+	popup.modulate.a = 0.0
+	_reward_tween.tween_property(popup, "modulate:a", 1.0, 0.15)
+	_reward_tween.tween_property(popup, "position:y", 265.0, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_reward_tween.tween_property(popup, "modulate:a", 0.0, 0.3).set_delay(1.1)
+	var target := _score_value.get_global_rect().get_center()
+	if points > 0:
+		for i in range(mini(points, 10)):
+			var spark := _label("★", 22, gold)
+			spark.add_theme_color_override("font_outline_color", Color("5c391c"))
+			spark.add_theme_constant_override("outline_size", 3)
+			_reward_layer.add_child(spark)
+			spark.position = Vector2(_root.size.x * 0.5 - 80.0 + i * 16.0, 390 + sin(i * 1.7) * 20)
+			_reward_tween.tween_property(spark, "position", target, 0.7).set_delay(0.2 + i * 0.035).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			_reward_tween.tween_property(spark, "modulate:a", 0.0, 0.16).set_delay(0.75 + i * 0.035)
+	_reward_layer.move_child(popup, -1)
+	_reward_tween.tween_method(_set_score, _displayed_score, total, 0.55).set_delay(0.4)
+	_reward_tween.tween_property(_score_value, "modulate", gold.lightened(0.35), 0.2).set_delay(0.65)
+	_reward_tween.tween_property(_score_value, "modulate", Color.WHITE, 0.35).set_delay(0.85)
+	_reward_tween.tween_callback(func():
+		_set_score(total)
+		for child in _reward_layer.get_children():
+			child.queue_free()
+	).set_delay(1.45)
+
+
+func show_points(points: int, seconds_left: float, total: int, search_limit: float, multiplier: float) -> void:
+	var seconds := floori(search_limit - seconds_left)
+	_start_reward(total, points, "Пошук %d:%02d  ·  ×%s" % [seconds / 60, seconds % 60, ("%.2f" % multiplier).replace(".", ",")])
+
+
+func show_penalty(amount: int, total: int, upcoming: int) -> void:
+	if amount == 0:
+		_start_reward(total, 0, "На першому слові можна тренуватися", "Без штрафу")
+	else:
+		_start_reward(total, -amount, "Наступна помилка в цьому слові: −%d" % upcoming)
+
+
+func show_penalty_warning() -> void:
+	_notice.hide()
+	_settle_reward()
+	_result_title.text = "З другого слова діють штрафи"
+	_result_word.text = "Будь уважною!"
+	_result_summary.text = "Перший штраф: −6 очок.\nКожен наступний зростає:\nна 2 в тому самому слові, на 1 — в іншому.\nРахунок нижче нуля — гра завершується."
+	_next_button.text = "Зрозуміло, почати!"
+	_exit_button.hide()
+	_result.show()
+	_next_button.grab_focus()
+
+
+func _settle_reward() -> void:
+	# Modal text must stay clear even if Next is pressed during the star flight.
+	if _reward_tween != null:
+		_reward_tween.kill()
+		_reward_tween = null
+		_set_score(_reward_total)
+	_score_value.modulate = Color.WHITE
+	for child in _reward_layer.get_children():
+		_reward_layer.remove_child(child)
+		child.queue_free()

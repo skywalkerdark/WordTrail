@@ -1,0 +1,28 @@
+[gd_scene format=3 uid="uid://dnyvkmr50idb5"]
+
+[ext_resource type="Script" uid="uid://b5p4xggfw84q8" path="res://player.gd" id="1_ck5gu"]
+[ext_resource type="PackedScene" uid="uid://cy3ccommc32jv" path="res://models/bake3d-fox-animated.glb" id="1_kpwxs"]
+[ext_resource type="Script" path="res://fox_animator.gd" id="3_animator"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_c0hob"]
+radius = 0.3
+height = 0.9
+
+[node name="Fox" type="CharacterBody3D" unique_id=901810231]
+script = ExtResource("1_ck5gu")
+
+[node name="bake3d-fox-animated" parent="." unique_id=1823524228 instance=ExtResource("1_kpwxs")]
+transform = Transform3D(-3, 0, -2.6226832e-07, 0, 3, 0, 2.6226832e-07, 0, -3, 0, 0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=52530456]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+shape = SubResource("CapsuleShape3D_c0hob")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="." unique_id=316617352]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+spring_length = 5.0
+
+[node name="Camera3D" type="Camera3D" parent="SpringArm3D" unique_id=159580435]
+
+[node name="FoxAnimator" type="Node" parent="."]
+script = ExtResource("3_animator")

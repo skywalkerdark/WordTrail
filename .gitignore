@@ -1,0 +1,16 @@
+# Godot caches and generated Android build files
+.godot/
+/android/
+
+# Exported application packages and signing data
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+
+# Local environment settings
+.env
+.env.*
+!.env.example
+!.env.sample

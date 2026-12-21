@@ -1,0 +1,155 @@
+[gd_scene format=3 uid="uid://u48rtmr64gpv"]
+
+[ext_resource type="Script" uid="uid://uypx8smkn6yt" path="res://main.gd" id="1_1bvp3"]
+[ext_resource type="Script" uid="uid://dkvfdiwwa5adf" path="res://joystick.gd" id="3_h2yge"]
+[ext_resource type="PackedScene" uid="uid://dnyvkmr50idb5" path="res://models/fox.tscn" id="3_lquwl"]
+[ext_resource type="Script" uid="uid://da1uw5kiqggei" path="res://jump_button.gd" id="4_1bvp3"]
+[ext_resource type="Script" path="res://world_generator.gd" id="6_world"]
+[ext_resource type="Script" path="res://pause_menu.gd" id="7_menu"]
+[ext_resource type="Script" path="res://word_game.gd" id="8_words"]
+[ext_resource type="Script" path="res://word_hud.gd" id="9_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_meadow"]
+sky_top_color = Color(0.32, 0.67, 0.9, 1)
+sky_horizon_color = Color(0.8, 0.9, 0.94, 1)
+ground_bottom_color = Color(0.47, 0.57, 0.43, 1)
+ground_horizon_color = Color(0.8, 0.9, 0.94, 1)
+
+[sub_resource type="Sky" id="Sky_meadow"]
+sky_material = SubResource("SkyMaterial_meadow")
+
+[sub_resource type="Environment" id="Environment_c0hob"]
+background_mode = 2
+sky = SubResource("Sky_meadow")
+ambient_light_source = 2
+ambient_light_sky_contribution = 0.0
+ambient_light_color = Color(0.83, 0.88, 1, 1)
+ambient_light_energy = 0.34
+reflected_light_source = 1
+tonemap_mode = 0
+fog_enabled = true
+fog_light_color = Color(0.8, 0.9, 0.94, 1)
+fog_density = 0.0018
+fog_sky_affect = 0.25
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_c0hob"]
+bg_color = Color(0.6, 0.6, 0.6, 0.47058824)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 80
+corner_radius_top_right = 80
+corner_radius_bottom_right = 80
+corner_radius_bottom_left = 80
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_4ahto"]
+bg_color = Color(1, 1, 1, 0.7607843)
+corner_radius_top_left = 30
+corner_radius_top_right = 30
+corner_radius_bottom_right = 30
+corner_radius_bottom_left = 30
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_a3xdd"]
+bg_color = Color(1, 1, 1, 0.7529412)
+corner_radius_top_left = 50
+corner_radius_top_right = 50
+corner_radius_bottom_right = 50
+corner_radius_bottom_left = 50
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_1bvp3"]
+bg_color = Color(0.6666667, 0.6666667, 0.6666667, 0.7529412)
+corner_radius_top_left = 50
+corner_radius_top_right = 50
+corner_radius_bottom_right = 50
+corner_radius_bottom_left = 50
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lquwl"]
+bg_color = Color(1, 1, 1, 0.7529412)
+corner_radius_top_left = 50
+corner_radius_top_right = 50
+corner_radius_bottom_right = 50
+corner_radius_bottom_left = 50
+
+[node name="Main" type="Node3D" unique_id=663025629]
+script = ExtResource("1_1bvp3")
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("6_world")
+
+[node name="Fox" parent="." unique_id=901810231 instance=ExtResource("3_lquwl")]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1518365528]
+transform = Transform3D(0.8660254, 0.3535534, -0.3535534, 0, 0.7071068, 0.7071068, 0.5, -0.61237246, 0.61237246, 0, 0, 0)
+shadow_enabled = true
+light_color = Color(1, 0.91, 0.75, 1)
+light_energy = 0.85
+directional_shadow_max_distance = 80.0
+shadow_blur = 1.5
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=132608111]
+environment = SubResource("Environment_c0hob")
+
+[node name="MobileControls" type="CanvasLayer" parent="." unique_id=105336187]
+
+[node name="Joystick" type="Control" parent="MobileControls" unique_id=1361945585]
+layout_mode = 3
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 100.0
+offset_top = -248.0
+offset_right = 260.0
+offset_bottom = -88.0
+grow_vertical = 0
+script = ExtResource("3_h2yge")
+
+[node name="Base" type="Panel" parent="MobileControls/Joystick" unique_id=1347202030]
+layout_mode = 0
+offset_right = 160.0
+offset_bottom = 160.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_c0hob")
+
+[node name="Knob" type="Panel" parent="MobileControls/Joystick" unique_id=944527337]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 50.0
+offset_right = 110.0
+offset_bottom = 110.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_4ahto")
+
+[node name="JumpButton" type="Button" parent="MobileControls" unique_id=544859668]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -202.0
+offset_top = -208.0
+offset_right = -102.0
+offset_bottom = -108.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+theme_override_colors/font_color = Color(0, 0, 1, 1)
+theme_override_font_sizes/font_size = 72
+theme_override_styles/normal = SubResource("StyleBoxFlat_a3xdd")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_1bvp3")
+theme_override_styles/hover = SubResource("StyleBoxFlat_lquwl")
+action_mode = 0
+text = "↑"
+script = ExtResource("4_1bvp3")
+
+[node name="WordGame" type="Node" parent="."]
+script = ExtResource("8_words")
+
+[node name="Letters" type="Node3D" parent="."]
+
+[node name="WordHUD" type="CanvasLayer" parent="."]
+script = ExtResource("9_hud")
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+script = ExtResource("7_menu")
