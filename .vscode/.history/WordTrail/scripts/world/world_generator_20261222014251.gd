@@ -1,0 +1,539 @@
+extends Node3D
+## Procedural meadow. Counts are totals for the whole location, not per square metre.
+## All distances are in Godot metres. Settings are also exposed in the Inspector.
+
+@export_group("Location")
+@export var world_size := Vector2(100.0, 100.0)
+@export_range(0.5, 4.0) var terrain_cell_size := 1.5
+@export_range(0.0, 6.0) var hill_height := 3.5
+## Zero creates a new random location; a nonzero seed reproduces the same location.
+@export var generation_seed: int = 0
+
+@export_group("Object counts — whole location")
+@export_range(0, 10000) var tree_count: int = 100
+@export_range(0, 10000) var bush_count: int = 140
+@export_range(0, 10000) var rock_count: int = 90
+@export_range(0, 50000) var grass_count: int = 2400
+@export_range(0, 20000) var flower_count: int = 500
+
+@export_group("Walkable space")
+@export var start_clearing_radius := 5.0
+## Extra open space between the collision shapes of large objects.
+@export var obstacle_gap := 2.0
+
+@export_group("Compatibility shadows")
+@export var simple_tree_shadows := false
+@export_range(0.0, 0.6) var tree_shadow_strength := 0.3
+
+var active_seed: int
+var placed_counts: Dictionary = {}
+var _rng := RandomNumberGenerator.new()
+var _noise := FastNoiseLite.new()
+var _detail_noise := FastNoiseLite.new()
+var _obstacles: Array[Vector3] = [] # x, z, collision radius
+var _batches: Dictionary = {}
+var _heights := PackedFloat32Array()
+var _columns: int
+var _rows: int
+var _step := Vector2.ZERO
+var _terrain_body: StaticBody3D
+var _reachable_points: Array[Vector3] = []
+
+
+func generate() -> void:
+	for child in get_children():
+		remove_child(child)
+		child.free()
+	_obstacles.clear()
+	_batches.clear()
+	placed_counts.clear()
+	world_size.x = maxf(world_size.x, 20.0)
+	world_size.y = maxf(world_size.y, 20.0)
+	if generation_seed == 0:
+		_rng.randomize()
+	else:
+		_rng.seed = generation_seed
+	active_seed = _rng.seed
+	_noise.seed = _rng.randi()
+	_noise.frequency = 0.025
+	_noise.fractal_octaves = 2
+	_detail_noise.seed = _rng.randi()
+	_detail_noise.frequency = 0.065
+	_detail_noise.fractal_octaves = 1
+	_create_terrain()
+	_create_trees()
+	_create_bushes()
+	_create_rocks()
+	_create_grass()
+	_create_flowers()
+	_create_fence()
+	_flush_batches()
+	_bake_tree_shadows()
+	_build_walkable_points()
+	print("Meadow seed: ", active_seed, " | objects: ", placed_counts)
+
+
+func _height_function(x: float, z: float) -> float:
+	# Flatten the starting glade; low-frequency hills remain gentle enough to walk.
+	var clearing := smoothstep(2.0, start_clearing_radius + 4.0, Vector2(x, z).length())
+	return (_noise.get_noise_2d(x, z) * hill_height
+		+ _detail_noise.get_noise_2d(x, z) * hill_height * 0.1) * clearing
+
+
+func _bake_tree_shadows() -> void:
+	if not simple_tree_shadows:
+		return
+	# Bake broad, feathered crown silhouettes into terrain vertex colours.
+	# This follows every hill and costs no extra draw calls or shadow maps.
+	var shade := PackedFloat32Array()
+	shade.resize(_heights.size())
+	for transform: Transform3D in _batches["TreeTrunks"]["transforms"]:
+		var scale_factor := transform.basis.get_scale().x
+		var center := Vector2(transform.origin.x, transform.origin.z) + Vector2(-0.75, 0.35) * scale_factor
+		var radius := Vector2(2.7, 2.2) * scale_factor
+		var grid_min := (center - radius + world_size * 0.5) / _step
+		var grid_max := (center + radius + world_size * 0.5) / _step
+		for z in range(maxi(0, floori(grid_min.y)), mini(_rows, ceili(grid_max.y)) + 1):
+			for x in range(maxi(0, floori(grid_min.x)), mini(_columns, ceili(grid_max.x)) + 1):
+				var point := Vector2(x * _step.x, z * _step.y) - world_size * 0.5
+				var distance := ((point - center) / radius).length_squared()
+				var strength := pow(maxf(0.0, 1.0 - distance), 1.3) * tree_shadow_strength
+				var index := z * (_columns + 1) + x
+				shade[index] = maxf(shade[index], strength)
+	var ground: MeshInstance3D = get_node("MeadowTerrain")
+	var arrays: Array = ground.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i in range(vertices.size()):
+		var grid := (Vector2(vertices[i].x, vertices[i].z) + world_size * 0.5) / _step
+		var index := clampi(roundi(grid.y), 0, _rows) * (_columns + 1) + clampi(roundi(grid.x), 0, _columns)
+		colors[i] = colors[i].darkened(shade[index])
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var baked := ArrayMesh.new()
+	baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	ground.mesh = baked
+
+
+func get_height_at(x: float, z: float) -> float:
+	# Interpolate the actual mesh triangles, so objects do not float above the ground.
+	var gx := clampf((x + world_size.x * 0.5) / _step.x, 0.0, float(_columns))
+	var gz := clampf((z + world_size.y * 0.5) / _step.y, 0.0, float(_rows))
+	var ix := mini(int(gx), _columns - 1)
+	var iz := mini(int(gz), _rows - 1)
+	var u := gx - ix
+	var v := gz - iz
+	var a := _heights[iz * (_columns + 1) + ix]
+	var b := _heights[iz * (_columns + 1) + ix + 1]
+	var c := _heights[(iz + 1) * (_columns + 1) + ix]
+	var d := _heights[(iz + 1) * (_columns + 1) + ix + 1]
+	if u + v <= 1.0:
+		return a + (b - a) * u + (c - a) * v
+	return d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
+
+
+func get_spawn_position() -> Vector3:
+	return Vector3(0.0, get_height_at(0.0, 0.0) + 0.25, 0.0)
+
+
+func get_collectible_position() -> Vector3:
+	# All terrain is walkable. Reserve clearance from trunks, shrubs, rocks and fence.
+	for attempt in range(500):
+		var point := _random_point(3.0)
+		if point.length() > 3.0 and _is_open(point, 1.0, 0.5):
+			return Vector3(point.x, get_height_at(point.x, point.y) + 1.0, point.y)
+	# The start glade is always kept free, even with excessive requested counts.
+	return Vector3(2.0, get_height_at(2.0, 0.0) + 1.0, 0.0)
+
+
+func _build_walkable_points() -> void:
+	# Flood-fill terrain vertices from the starting glade. Only connected,
+	# gently sloped ground with clearance for the fox can host a letter.
+	_reachable_points.clear()
+	var width := _columns + 1
+	var open := PackedByteArray()
+	open.resize(_heights.size())
+	open.fill(1)
+	for z in range(_rows + 1):
+		for x in range(_columns + 1):
+			var point := Vector2(x * _step.x, z * _step.y) - world_size * 0.5
+			if absf(point.x) > world_size.x * 0.5 - 2.0 or absf(point.y) > world_size.y * 0.5 - 2.0:
+				open[z * width + x] = 0
+	var max_gradient := tan(deg_to_rad(38.0))
+	for z in range(_rows):
+		for x in range(_columns):
+			var a := z * width + x
+			var b := a + 1
+			var c := a + width
+			var d := c + 1
+			var slope_a := Vector2((_heights[b] - _heights[a]) / _step.x, (_heights[c] - _heights[a]) / _step.y).length()
+			var slope_b := Vector2((_heights[d] - _heights[c]) / _step.x, (_heights[d] - _heights[b]) / _step.y).length()
+			if maxf(slope_a, slope_b) > max_gradient:
+				for index in [a, b, c, d]:
+					open[index] = 0
+	for obstacle in _obstacles:
+		# This inflation protects the whole straight edge between neighbouring
+		# vertices, not just its endpoints, even with a coarser terrain grid.
+		var radius := sqrt(pow(obstacle.z + 0.65, 2) + pow(maxf(_step.x, _step.y) * 0.5, 2))
+		var center := Vector2(obstacle.x, obstacle.y) + world_size * 0.5
+		var min_x := maxi(0, floori((center.x - radius) / _step.x))
+		var max_x := mini(_columns, ceili((center.x + radius) / _step.x))
+		var min_z := maxi(0, floori((center.y - radius) / _step.y))
+		var max_z := mini(_rows, ceili((center.y + radius) / _step.y))
+		for z in range(min_z, max_z + 1):
+			for x in range(min_x, max_x + 1):
+				if Vector2(x * _step.x, z * _step.y).distance_to(center) < radius:
+					open[z * width + x] = 0
+	var start_x := clampi(roundi(_columns * 0.5), 1, _columns - 1)
+	var start_z := clampi(roundi(_rows * 0.5), 1, _rows - 1)
+	var start := start_z * width + start_x
+	if open[start] == 0:
+		push_error("The starting glade is blocked; increase its radius or terrain detail.")
+		return
+	var queue := PackedInt32Array([start])
+	open[start] = 0
+	var cursor := 0
+	while cursor < queue.size():
+		var index := queue[cursor]
+		cursor += 1
+		var x := index % width
+		var z := index / width
+		_reachable_points.append(Vector3(x * _step.x - world_size.x * 0.5, _heights[index] + 1.0, z * _step.y - world_size.y * 0.5))
+		for offset in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+			var nx: int = x + offset.x
+			var nz: int = z + offset.y
+			if nx < 0 or nx > _columns or nz < 0 or nz > _rows:
+				continue
+			var neighbour := nz * width + nx
+			if open[neighbour] == 1:
+				open[neighbour] = 0
+				queue.append(neighbour)
+
+
+func get_letter_positions(count: int, avoid_position: Vector3, max_radius: float = 0.0) -> Array[Vector3]:
+	if count <= 0:
+		return []
+	var positions: Array[Vector3] = []
+	# If a crowded corner cannot fit a nearby wave, widen the search instead
+	# of dropping the required letter or spawning overlapping pickups.
+	for settings in [Vector2(max_radius, 3.5), Vector2(max_radius, 2.2), Vector2(0.0, 2.2)]:
+		var search_radius: float = settings.x
+		var spacing: float = settings.y
+		# Lazy Fisher-Yates: stop as soon as ten valid positions are found.
+		# Do not copy/shuffle the entire map after each collected letter.
+		var swaps: Dictionary = {}
+		for i in range(_reachable_points.size()):
+			var j := _rng.randi_range(i, _reachable_points.size() - 1)
+			var index: int = swaps.get(j, j)
+			swaps[j] = swaps.get(i, i)
+			var point := _reachable_points[index]
+			var distance := Vector2(point.x - avoid_position.x, point.z - avoid_position.z).length()
+			if distance < 2.5 or (search_radius > 0.0 and distance > maxf(search_radius, 12.0)):
+				continue
+			if not _is_open(Vector2(point.x, point.z), 0.8, 0.25):
+				continue
+			var separate := true
+			for previous in positions:
+				if Vector2(point.x - previous.x, point.z - previous.z).length() < spacing:
+					separate = false
+					break
+			if separate:
+				positions.append(point)
+				if positions.size() == count:
+					return positions
+	push_error("Not enough reachable space for %d letters; found %d." % [count, positions.size()])
+	return positions
+
+
+func _create_terrain() -> void:
+	_columns = maxi(2, ceili(world_size.x / maxf(terrain_cell_size, 0.5)))
+	_rows = maxi(2, ceili(world_size.y / maxf(terrain_cell_size, 0.5)))
+	_step = world_size / Vector2(_columns, _rows)
+	_heights.resize((_columns + 1) * (_rows + 1))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z in range(_rows + 1):
+		for x in range(_columns + 1):
+			var px := x * _step.x - world_size.x * 0.5
+			var pz := z * _step.y - world_size.y * 0.5
+			var height := _height_function(px, pz)
+			_heights[z * (_columns + 1) + x] = height
+			var blend := clampf((_detail_noise.get_noise_2d(px, pz) + 1.0) * 0.5, 0.0, 1.0)
+			var color := Color("54ad57").lerp(Color("a5d85c"), blend)
+			# A lighter, winding meadow path through the glade.
+			var path_distance := absf(px - sin(pz * 0.08) * 4.0)
+			color = color.lerp(Color("dfce81"), (1.0 - smoothstep(1.2, 2.6, path_distance)) * 0.6)
+			surface.set_color(color)
+			surface.add_vertex(Vector3(px, height, pz))
+	for z in range(_rows):
+		for x in range(_columns):
+			var a := z * (_columns + 1) + x
+			var b := a + 1
+			var c := a + _columns + 1
+			var d := c + 1
+			for index in [a, b, c, b, d, c]:
+				surface.add_index(index)
+	surface.generate_normals()
+	var mesh := surface.commit()
+	var material := _material(Color.WHITE)
+	material.vertex_color_use_as_albedo = true
+	var ground := MeshInstance3D.new()
+	ground.name = "MeadowTerrain"
+	ground.mesh = mesh
+	ground.material_override = material
+	add_child(ground)
+	_terrain_body = StaticBody3D.new()
+	_terrain_body.name = "TerrainCollision"
+	add_child(_terrain_body)
+	var collision := CollisionShape3D.new()
+	collision.shape = mesh.create_trimesh_shape()
+	_terrain_body.add_child(collision)
+
+
+func _random_point(margin: float) -> Vector2:
+	return Vector2(
+		_rng.randf_range(-world_size.x * 0.5 + margin, world_size.x * 0.5 - margin),
+		_rng.randf_range(-world_size.y * 0.5 + margin, world_size.y * 0.5 - margin))
+
+
+func _is_open(point: Vector2, radius: float, gap: float) -> bool:
+	for obstacle in _obstacles:
+		if point.distance_to(Vector2(obstacle.x, obstacle.y)) < radius + obstacle.z + gap:
+			return false
+	return true
+
+
+func _find_obstacle_position(radius: float) -> Vector3:
+	for attempt in range(250):
+		var point := _random_point(3.0)
+		if point.length() < start_clearing_radius + radius:
+			continue
+		# Keep the winding central path open along the full length of the location.
+		if absf(point.x - sin(point.y * 0.08) * 4.0) < 2.0 + radius:
+			continue
+		if _is_open(point, radius, maxf(obstacle_gap, 1.5)):
+			_obstacles.append(Vector3(point.x, point.y, radius))
+			return Vector3(point.x, get_height_at(point.x, point.y), point.y)
+	return Vector3(INF, INF, INF)
+
+
+func _record_count(kind: String, actual: int, requested: int) -> void:
+	placed_counts[kind] = actual
+	if actual < requested:
+		push_warning("%s: placed %d of %d; remaining space is reserved for walking." % [kind, actual, requested])
+
+
+func _material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.9
+	return material
+
+
+func _sphere() -> SphereMesh:
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	mesh.radial_segments = 10
+	mesh.rings = 4
+	return mesh
+
+
+func _cylinder(top: float, bottom: float, height: float) -> CylinderMesh:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top
+	mesh.bottom_radius = bottom
+	mesh.height = height
+	mesh.radial_segments = 8
+	return mesh
+
+
+func _batch(key: String, mesh: Mesh, material: Material) -> void:
+	_batches[key] = {"mesh": mesh, "material": material, "transforms": [], "colors": []}
+
+
+func _instance(key: String, at: Vector3, size: Vector3, color: Color, yaw: float = 0.0) -> void:
+	var transform := Transform3D(Basis(Vector3.UP, yaw).scaled(size), at)
+	_batches[key]["transforms"].append(transform)
+	_batches[key]["colors"].append(color)
+
+
+func _flush_batches() -> void:
+	# A few draw calls for thousands of plants; geometry and materials are shared.
+	for key in _batches:
+		var batch: Dictionary = _batches[key]
+		batch["material"].vertex_color_use_as_albedo = true
+		var transforms: Array = batch["transforms"]
+		if transforms.is_empty():
+			continue
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = batch["mesh"]
+		multimesh.instance_count = transforms.size()
+		for i in range(transforms.size()):
+			multimesh.set_instance_transform(i, transforms[i])
+			multimesh.set_instance_color(i, batch["colors"][i])
+		var node := MultiMeshInstance3D.new()
+		node.name = key
+		node.multimesh = multimesh
+		node.material_override = batch["material"]
+		if key in ["Grass", "FlowerStems", "FlowerPetals", "FlowerCenters"]:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+
+
+func _add_round_collision(at: Vector3, radius: float, height: float) -> void:
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	collision.position = at + Vector3(0.0, height * 0.5 - 0.15, 0.0)
+	_terrain_body.add_child(collision)
+
+
+func _create_trees() -> void:
+	_batch("TreeTrunks", _cylinder(0.19, 0.3, 3.0), _material(Color.WHITE))
+	_batch("TreeCrowns", _sphere(), _material(Color.WHITE))
+	var palette := [Color("48c79a"), Color("87ce59"), Color("a18ae2"), Color("e28ebd")]
+	var actual := 0
+	for i in range(maxi(tree_count, 0)):
+		var scale_factor := _rng.randf_range(0.85, 1.3)
+		var at := _find_obstacle_position(0.32 * scale_factor)
+		if not at.is_finite():
+			break
+		_instance("TreeTrunks", at + Vector3.UP * 1.4 * scale_factor,
+			Vector3.ONE * scale_factor, Color("a27b56"))
+		var tint: Color = palette[_rng.randi_range(0, palette.size() - 1)]
+		for offset in [Vector3(-0.7, 3.1, 0.0), Vector3(0.7, 3.5, 0.2), Vector3(0.0, 4.2, -0.1)]:
+			_instance("TreeCrowns", at + offset * scale_factor,
+				Vector3(1.35, 1.2, 1.2) * scale_factor, tint.lightened(_rng.randf_range(0.0, 0.12)))
+		_add_round_collision(at, 0.32 * scale_factor, 2.9 * scale_factor)
+		actual += 1
+	_record_count("trees", actual, tree_count)
+
+
+func _create_bushes() -> void:
+	_batch("BushLeaves", _sphere(), _material(Color.WHITE))
+	_batch("BushBerries", _sphere(), _material(Color.WHITE))
+	var actual := 0
+	for i in range(maxi(bush_count, 0)):
+		var scale_factor := _rng.randf_range(0.65, 1.0)
+		var at := _find_obstacle_position(0.75 * scale_factor)
+		if not at.is_finite():
+			break
+		for offset in [Vector3(-0.3, 0.45, 0.0), Vector3(0.3, 0.5, 0.1), Vector3(0.0, 0.75, 0.0)]:
+			_instance("BushLeaves", at + offset * scale_factor,
+				Vector3(0.65, 0.6, 0.6) * scale_factor, Color("339c72").lightened(_rng.randf_range(0.0, 0.15)))
+		for berry in range(4):
+			var offset := Vector3(_rng.randf_range(-0.5, 0.5), _rng.randf_range(0.7, 1.1), -0.4)
+			_instance("BushBerries", at + offset * scale_factor, Vector3.ONE * 0.065, Color("f26b9f"))
+		_add_round_collision(at, 0.75 * scale_factor, 0.9 * scale_factor)
+		actual += 1
+	_record_count("bushes", actual, bush_count)
+
+
+func _create_rocks() -> void:
+	_batch("Rocks", _sphere(), _material(Color.WHITE))
+	var actual := 0
+	for i in range(maxi(rock_count, 0)):
+		var radius := _rng.randf_range(0.35, 0.8)
+		var at := _find_obstacle_position(radius)
+		if not at.is_finite():
+			break
+		var height := _rng.randf_range(0.3, 0.65)
+		_instance("Rocks", at + Vector3.UP * height * 0.35, Vector3(radius, height, radius * 0.85),
+			Color("a4b5b2").lightened(_rng.randf_range(0.0, 0.2)), _rng.randf_range(0.0, TAU))
+		_add_round_collision(at, radius, height * 1.35)
+		actual += 1
+	_record_count("rocks", actual, rock_count)
+
+
+func _decoration_position() -> Vector3:
+	for attempt in range(60):
+		var point := _random_point(1.5)
+		if _is_open(point, 0.15, 0.05):
+			return Vector3(point.x, get_height_at(point.x, point.y) - 0.02, point.y)
+	return Vector3(INF, INF, INF)
+
+
+func _create_grass() -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for blade in range(3):
+		var basis := Basis(Vector3.UP, blade * PI / 3.0)
+		surface.add_vertex(basis * Vector3(-0.13, 0.0, 0.0))
+		surface.add_vertex(basis * Vector3(0.08, 0.55, 0.04))
+		surface.add_vertex(basis * Vector3(0.13, 0.0, 0.0))
+	surface.generate_normals()
+	var material := _material(Color.WHITE)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_batch("Grass", surface.commit(), material)
+	var actual := 0
+	for i in range(maxi(grass_count, 0)):
+		var at := _decoration_position()
+		if not at.is_finite():
+			continue
+		_instance("Grass", at, Vector3.ONE * _rng.randf_range(0.55, 1.15),
+			Color("46a451").lerp(Color("a0cb57"), _rng.randf()), _rng.randf_range(0.0, TAU))
+		actual += 1
+	_record_count("grass", actual, grass_count)
+
+
+func _create_flowers() -> void:
+	_batch("FlowerStems", _cylinder(0.018, 0.023, 0.4), _material(Color("54885d")))
+	_batch("FlowerPetals", _sphere(), _material(Color.WHITE))
+	_batch("FlowerCenters", _sphere(), _material(Color("ffe29b")))
+	var palette := [Color("ff78b5"), Color("b48aff"), Color("ffdb59"), Color("63d5ee")]
+	var actual := 0
+	for i in range(maxi(flower_count, 0)):
+		var at := _decoration_position()
+		if not at.is_finite():
+			continue
+		var scale_factor := _rng.randf_range(0.7, 1.3)
+		_instance("FlowerStems", at + Vector3.UP * 0.2 * scale_factor, Vector3.ONE * scale_factor, Color.WHITE)
+		var tint: Color = palette[_rng.randi_range(0, palette.size() - 1)]
+		for petal in range(5):
+			var angle := petal * TAU / 5.0
+			var offset := Vector3(cos(angle) * 0.12, 0.42, sin(angle) * 0.12) * scale_factor
+			_instance("FlowerPetals", at + offset, Vector3(0.12, 0.045, 0.08) * scale_factor, tint, -angle)
+		_instance("FlowerCenters", at + Vector3.UP * 0.45 * scale_factor,
+			Vector3(0.07, 0.045, 0.07) * scale_factor, Color.WHITE)
+		actual += 1
+	_record_count("flowers", actual, flower_count)
+
+
+func _create_fence() -> void:
+	# A visible garden fence marks the edge; tall collision keeps jumps inside.
+	_batch("FencePosts", _cylinder(0.09, 0.12, 1.15), _material(Color("c7ac86")))
+	var rail := BoxMesh.new()
+	rail.size = Vector3(1.0, 0.12, 0.1)
+	_batch("FenceRails", rail, _material(Color("dec39a")))
+	for side in range(4):
+		var along_x := side < 2
+		var length := world_size.x if along_x else world_size.y
+		var across := world_size.y if along_x else world_size.x
+		var sign_value := -1.0 if side % 2 == 0 else 1.0
+		var segment_count := ceili(length / 2.5)
+		var spacing := length / segment_count
+		for i in range(segment_count + 1):
+			var t := -length * 0.5 + i * spacing
+			var point := Vector2(t, sign_value * across * 0.5) if along_x else Vector2(sign_value * across * 0.5, t)
+			var at := Vector3(point.x, get_height_at(point.x, point.y), point.y)
+			_instance("FencePosts", at + Vector3.UP * 0.5, Vector3.ONE, Color.WHITE)
+			if i < segment_count:
+				var next := point + (Vector2(spacing, 0.0) if along_x else Vector2(0.0, spacing))
+				var end := Vector3(next.x, get_height_at(next.x, next.y), next.y)
+				var direction := end - at
+				var x_axis := direction.normalized()
+				var z_axis := x_axis.cross(Vector3.UP).normalized()
+				var rail_basis := Basis(x_axis, z_axis.cross(x_axis), z_axis).scaled(Vector3(direction.length(), 1.0, 1.0))
+				for height in [0.4, 0.85]:
+					_batches["FenceRails"]["transforms"].append(Transform3D(rail_basis, (at + end) * 0.5 + Vector3.UP * height))
+					_batches["FenceRails"]["colors"].append(Color.WHITE)
+		var wall := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(length + 0.5, 30.0, 0.4) if along_x else Vector3(0.4, 30.0, length + 0.5)
+		wall.shape = shape
+		wall.position = Vector3(0.0, 8.0, sign_value * across * 0.5) if along_x else Vector3(sign_value * across * 0.5, 8.0, 0.0)
+		_terrain_body.add_child(wall)

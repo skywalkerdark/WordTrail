@@ -13,7 +13,7 @@ extends Node3D
 @export_range(0, 10000) var tree_count: int = 100
 @export_range(0, 10000) var bush_count: int = 140
 @export_range(0, 10000) var rock_count: int = 90
-@export_range(0, 50000) var grass_count: int = 2400
+@export_range(0, 50000) var grass_count: int = 6000
 @export_range(0, 20000) var flower_count: int = 500
 
 @export_group("Walkable space")
