@@ -177,8 +177,7 @@ func _set_controls(enabled: bool) -> void:
 	player.controls_enabled = enabled and not get_tree().paused
 	$MobileControls.visible = player.controls_enabled
 	$MobileControls/Joystick.reset()
-	player.camera_dragging = false
-	player.camera_returning = true
+	player.reset_camera_input()
 	if not player.controls_enabled:
 		player.velocity.x = 0.0
 		player.velocity.z = 0.0

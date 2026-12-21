@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://b5p4xggfw84q8" path="res://scripts/characters/player.gd" id="1_ck5gu"]
 [ext_resource type="PackedScene" uid="uid://cy3ccommc32jv" path="res://assets/models/fox/bake3d-fox-animated.glb" id="1_kpwxs"]
 [ext_resource type="Script" path="res://scripts/characters/fox_animator.gd" id="3_animator"]
+[ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="4_camera"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_c0hob"]
 radius = 0.3
@@ -21,6 +22,7 @@ shape = SubResource("CapsuleShape3D_c0hob")
 [node name="SpringArm3D" type="SpringArm3D" parent="." unique_id=316617352]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
 spring_length = 5.0
+script = ExtResource("4_camera")
 
 [node name="Camera3D" type="Camera3D" parent="SpringArm3D" unique_id=159580435]
 

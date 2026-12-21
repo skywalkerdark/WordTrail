@@ -5,9 +5,6 @@ signal running_mode_changed(is_running: bool)
 const JUMP_VELOCITY = 4.5
 const GRAVITY = 9.8
 const ROTATION_SPEED = 2.5
-const CAMERA_SENSITIVITY = 0.005
-const CAMERA_MIN_ANGLE = -60.0
-const CAMERA_MAX_ANGLE = 20.0
 
 @export_group("Movement")
 @export var walk_speed := 2.0
@@ -20,18 +17,15 @@ const CAMERA_MAX_ANGLE = 20.0
 
 var camera_dragging = false
 var controls_enabled := true
-var camera_home_rotation = Vector3.ZERO
-var camera_returning = false
 var _jump_charge := 0.0
 var _charging_jump := false
 
-@onready var spring_arm: SpringArm3D = $SpringArm3D
+@onready var spring_arm = $SpringArm3D
 @onready var joystick = $"../MobileControls/Joystick"
 @onready var animation_player: AnimationPlayer = $"bake3d-fox-animated/AnimationPlayer"
 @onready var fox_animator = $FoxAnimator
 
 func _ready():
-	camera_home_rotation = spring_arm.rotation
 	floor_snap_length = 0.5
 
 
@@ -93,6 +87,11 @@ func toggle_running_mode() -> void:
 	running_mode_changed.emit(running_enabled)
 
 
+func reset_camera_input() -> void:
+	camera_dragging = false
+	spring_arm.end_orbit()
+
+
 func _unhandled_input(event):
 	if not controls_enabled:
 		return
@@ -100,41 +99,11 @@ func _unhandled_input(event):
 		toggle_running_mode()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			camera_dragging = event.pressed
-			camera_returning = not event.pressed
-
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		camera_dragging = event.pressed
+		if camera_dragging:
+			spring_arm.begin_orbit()
+		else:
+			spring_arm.end_orbit()
 	if event is InputEventMouseMotion and camera_dragging:
-		spring_arm.rotation.y -= event.relative.x * CAMERA_SENSITIVITY
-
-		spring_arm.rotation.x -= event.relative.y * CAMERA_SENSITIVITY
-		spring_arm.rotation.x = clamp(
-			spring_arm.rotation.x,
-			deg_to_rad(CAMERA_MIN_ANGLE),
-			deg_to_rad(CAMERA_MAX_ANGLE)
-		)
-
-
-func _process(delta):
-	if camera_returning:
-		var speed = 5.0
-
-		spring_arm.rotation.x = lerp_angle(
-			spring_arm.rotation.x,
-			camera_home_rotation.x,
-			delta * speed
-		)
-
-		spring_arm.rotation.y = lerp_angle(
-			spring_arm.rotation.y,
-			camera_home_rotation.y,
-			delta * speed
-		)
-
-		if (
-			abs(angle_difference(spring_arm.rotation.x, camera_home_rotation.x)) < 0.001
-			and abs(angle_difference(spring_arm.rotation.y, camera_home_rotation.y)) < 0.001
-		):
-			spring_arm.rotation = camera_home_rotation
-			camera_returning = false
+		spring_arm.orbit(event.relative)
