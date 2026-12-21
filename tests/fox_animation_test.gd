@@ -34,6 +34,8 @@ func _run() -> void:
 	_fox = _game.get_node("Fox")
 	_animator = _fox.get_node("FoxAnimator")
 	await _frames(90)
+	_check(_fox.running_enabled, "New games must start in running mode.")
+	_fox.toggle_running_mode()
 	_check(_fox.is_on_floor() and _animator.state == &"idle", "Fox must settle into idle on the meadow.")
 	_check(not _fox.animation_player.active, "Imported playback must not overwrite the new skeletal animation.")
 	await _frames(350)
@@ -113,15 +115,14 @@ func _run() -> void:
 	_check(landing_crouch < standing_height - 0.005, "Landing must visibly absorb the impact.")
 	_check(_fox.is_on_floor() and _animator.state == &"idle", "Landing must recover to standing.")
 
-	# Running is prepared but remains disabled in ordinary gameplay.
-	_check(not _fox.running_enabled, "Running must remain opt-in for the future gameplay stage.")
-	_check(InputMap.action_get_events("run")[0].physical_keycode == KEY_SHIFT, "Prepared running control must use Shift.")
-	_fox.running_enabled = true
-	Input.action_press("run")
+	# Select running without holding a keyboard sprint action.
+	_check(not _fox.running_enabled, "Walking mode must persist throughout movement and jumping.")
+	_check(InputMap.action_get_events("run")[0].physical_keycode == KEY_SHIFT, "The movement mode shortcut must use Shift.")
+	_fox.toggle_running_mode()
 	Input.action_press("ui_up")
 	await _frames(50)
 	_check(_animator.state == &"run" and absf(_fox.velocity.z) > 3.5, "Enabling running must select a faster gait.")
-	Input.action_release("run")
+	await _check_gait("running")
 	Input.action_release("ui_up")
 	await _frames(35)
 	_check(_animator.state == &"idle", "Running must also recover to idle.")

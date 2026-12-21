@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal running_mode_changed(is_running: bool)
+
 const JUMP_VELOCITY = 4.5
 const GRAVITY = 9.8
 const ROTATION_SPEED = 2.5
@@ -10,8 +12,8 @@ const CAMERA_MAX_ANGLE = 20.0
 @export_group("Movement")
 @export var walk_speed := 2.0
 @export var run_speed := 4.0
-## Ready for a later gameplay stage; enable to sprint with Shift.
-@export var running_enabled := false
+## The selected movement mode; new games start with running enabled.
+@export var running_enabled := true
 @export var acceleration := 9.0
 @export var deceleration := 13.0
 @export_range(0.0, 0.2) var jump_anticipation := 0.09
@@ -66,7 +68,7 @@ func _physics_process(delta):
 
 	var direction: Vector3 = -global_transform.basis.z * move_input
 
-	var target_speed := run_speed if running_enabled and Input.is_action_pressed("run") and move_input > 0.0 else walk_speed
+	var target_speed := run_speed if running_enabled and move_input > 0.0 else walk_speed
 	var target_velocity := direction * target_speed
 	var rate := acceleration if absf(move_input) > 0.05 else deceleration
 	velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
@@ -83,8 +85,20 @@ func _physics_process(delta):
 	fox_animator.update_animation(delta, global_position - previous_position,
 		angle_difference(previous_yaw, rotation.y), preparation, landing_speed, input_active)
 
+
+func toggle_running_mode() -> void:
+	if not controls_enabled or get_tree().paused:
+		return
+	running_enabled = not running_enabled
+	running_mode_changed.emit(running_enabled)
+
+
 func _unhandled_input(event):
 	if not controls_enabled:
+		return
+	if event.is_action_pressed("run"):
+		toggle_running_mode()
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
