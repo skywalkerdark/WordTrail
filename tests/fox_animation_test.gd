@@ -166,7 +166,9 @@ func _check_gait(label: String) -> void:
 				worst_leg = "%s target=%s local=%s" % [_animator._skeleton.get_bone_name(leg["foot"]), leg["target"], _animator._skeleton.to_local(leg["target"])]
 			previous[i] = foot
 			previous_stance[i] = stance
-	_check(stance_samples > 100 and lifted_samples > 100, "%s: all legs must alternate stance and swing." % label)
+	# Gallop has shorter contacts and a real suspension period, unlike walking.
+	var minimum_stance_samples := 60 if label == "running" else 100
+	_check(stance_samples > minimum_stance_samples and lifted_samples > 100, "%s: legs must alternate support and recovery." % label)
 	_check(max_slip < 0.01, "%s: planted feet must not slide (maximum %.3fm/frame)." % [label, max_slip])
 	_check(max_error < 0.06, "%s: foot targets must remain within natural leg reach (maximum %.3fm)." % [label, max_error])
 	print("Gait ", label, ": max planted slip=", max_slip, "m, max reach error=", max_error, "m")

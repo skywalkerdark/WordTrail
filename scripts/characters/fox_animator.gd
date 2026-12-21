@@ -2,11 +2,20 @@ extends Node
 ## Distance-driven quadruped animation for this fox's existing skeleton.
 ## Feet stay planted during stance; two-bone IK bends elbows/knees toward poles.
 
+const GALLOP_HEIGHT_KEYS: Array[Vector2] = [
+	Vector2(0.0, 0.008), Vector2(0.15, -0.008), Vector2(0.36, 0.012),
+	Vector2(0.48, -0.005), Vector2(0.64, 0.002), Vector2(0.74, 0.010),
+	Vector2(0.86, 0.035),
+	Vector2(1.0, 0.008),
+]
+
 @export_group("Gait — distances in world metres")
 @export var walk_stride := 0.9
-@export var run_stride := 1.3
+@export var run_stride := 2.0
 @export var walk_step_height := 0.1
-@export var run_step_height := 0.19
+@export var run_step_height := 0.24
+## Short contacts leave both gathered and extended suspension phases.
+@export_range(0.18, 0.3) var run_contact_ratio := 0.24
 @export var idle_delay := 6.0
 
 var state: StringName = &"idle"
@@ -27,6 +36,9 @@ var _turn_weight := 0.0
 var _landing := 0.0
 var _body_height := 0.0
 var _body_pitch := 0.0
+var _body_lean := 0.0
+var _turn_rate := 0.0
+var _spine_flex := 0.0
 var _look_yaw := 0.0
 var _look_pitch := 0.0
 var _bored_weight := 0.0
@@ -64,7 +76,8 @@ func _ready() -> void:
 		neutral.y = 0.014 if front else 0.105
 		neutral.z = 0.142 if front else -0.057
 		var offsets := {"L0": 0.0, "R0": 0.5, "L1": 0.75, "R1": 0.25}
-		var run_offsets := {"L0": 0.0, "R0": 0.08, "L1": 0.5, "R1": 0.58}
+		# Forefeet land in sequence, followed by hindfeet under the body.
+		var run_offsets := {"L0": 0.0, "R0": 0.9, "L1": 0.6, "R1": 0.5}
 		_legs.append({
 			"upper": upper, "lower": lower, "foot": foot, "front": front,
 			"fidget": suffix == "L0",
@@ -73,7 +86,9 @@ func _ready() -> void:
 			"lower_length": _skeleton.get_bone_pose_position(foot).length(),
 			"pole": Vector3(side * (0.08 if front else 0.25), 0.0, -1.0 if front else 1.0),
 			"foot_basis": foot_pose.basis.orthonormalized(),
-			"anchor": Vector3.ZERO, "swing_start": Vector3.ZERO,
+			"anchor": Vector3.ZERO,
+			"swing_relative_start": Vector3.ZERO,
+			"phase": 0.0, "last_gait_phase": 0.0, "duty": 0.62,
 			"normal": Vector3.UP, "was_swinging": false, "initialized": false,
 			"target": Vector3.ZERO, "reach_error": 0.0,
 		})
@@ -103,7 +118,8 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	if horizontal.length() > 0.0001:
 		_travel_direction = horizontal.normalized()
 	var stride := lerpf(walk_stride, run_stride, _run_weight)
-	var distance := horizontal.length() + absf(yaw_delta) * 0.32
+	var distance := horizontal.length() + absf(yaw_delta) * 0.32 * (0.2 if moving else 1.0)
+	_turn_rate = yaw_delta / maxf(delta, 0.0001)
 	if grounded:
 		gait_phase = fposmod(gait_phase + distance / maxf(stride, 0.1), 1.0)
 	if _actor.global_position.distance_to(_last_position) > 2.0 or landing_speed > 0.0:
@@ -140,6 +156,15 @@ func _reset_pose() -> void:
 		_skeleton.set_bone_pose(bone, _base_poses[bone])
 
 
+func _gallop_height(phase: float) -> float:
+	# Foreleg load -> gathered flight -> hindleg push -> extended flight.
+	for i in range(1, GALLOP_HEIGHT_KEYS.size()):
+		if phase <= GALLOP_HEIGHT_KEYS[i].x:
+			var weight := smoothstep(GALLOP_HEIGHT_KEYS[i - 1].x, GALLOP_HEIGHT_KEYS[i].x, phase)
+			return lerpf(GALLOP_HEIGHT_KEYS[i - 1].y, GALLOP_HEIGHT_KEYS[i].y, weight)
+	return GALLOP_HEIGHT_KEYS[0].y
+
+
 func _animate_body(delta: float, preparation: float, grounded: bool) -> void:
 	var normal := Vector3.UP
 	if grounded:
@@ -148,22 +173,30 @@ func _animate_body(delta: float, preparation: float, grounded: bool) -> void:
 	_surface_rotation = _surface_rotation.slerp(Quaternion.IDENTITY.slerp(surface_target, 0.65), 1.0 - exp(-9.0 * delta))
 	_skeleton.set_bone_pose_rotation(_bones["motion_root"], _surface_rotation)
 	var phase := gait_phase * TAU
+	var gallop := _run_weight * movement_weight if grounded else 0.0
 	var breathing := sin(_clock * 2.3) * 0.0014
-	var bob := cos(phase * 2.0) * lerpf(0.0025, 0.009, _run_weight) * movement_weight
+	var walk_bob := cos(phase * 2.0) * 0.0025 * movement_weight
+	var bob := lerpf(walk_bob, _gallop_height(gait_phase), gallop)
 	var height := lerpf(-0.008, -0.02, movement_weight) + breathing + bob
 	height -= preparation * 0.026 + _landing * 0.03
-	_body_height = lerpf(_body_height, height, 1.0 - exp(-20.0 * delta))
+	_body_height = lerpf(_body_height, height, 1.0 - exp(-lerpf(20.0, 40.0, gallop) * delta))
 	var hips: int = _bones["hips"]
 	_skeleton.set_bone_pose_position(hips, _base_poses[hips].origin + Vector3.UP * _body_height)
 	var pitch := 0.0
 	if not grounded:
 		pitch = clampf(-_actor.velocity.y * 0.025, -0.11, 0.08)
 	else:
-		pitch = sin(phase) * 0.014 * movement_weight + preparation * 0.04
-	_body_pitch = lerpf(_body_pitch, pitch, 1.0 - exp(-12.0 * delta))
-	var sway := sin(phase) * 0.012 * movement_weight * (1.0 - _run_weight)
+		pitch = lerpf(sin(phase) * 0.014 * movement_weight, cos(phase - 0.1 * TAU) * 0.065, gallop)
+		pitch += preparation * 0.04
+	_body_pitch = lerpf(_body_pitch, pitch, 1.0 - exp(-lerpf(12.0, 20.0, gallop) * delta))
+	_body_lean = lerpf(_body_lean, clampf(_turn_rate * 0.035, -0.09, 0.09) * gallop, 1.0 - exp(-9.0 * delta))
+	var sway := sin(phase) * 0.012 * movement_weight * (1.0 - _run_weight) + _body_lean
 	_rotate_global(hips, Quaternion(Vector3.RIGHT, _body_pitch) * Quaternion(Vector3.FORWARD, sway))
-
+	# Flex during hindleg recovery, then open the back for the extended flight.
+	_spine_flex = cos(phase - 0.2 * TAU) * gallop
+	_rotate_global(_bones["spine0"], Quaternion(Vector3.RIGHT, _spine_flex * 0.10))
+	_rotate_global(_bones["spine1"], Quaternion(Vector3.RIGHT, -_spine_flex * 0.045))
+	_rotate_global(_bones["chest"], Quaternion(Vector3.RIGHT, -_spine_flex * 0.025))
 
 func _pulse(time_value: float, start: float, duration: float) -> float:
 	var t := clampf((time_value - start) / duration, 0.0, 1.0)
@@ -175,17 +208,20 @@ func _animate_expression(delta: float) -> void:
 	var look := (_pulse(t, 0.3, 2.0) - _pulse(t, 2.6, 2.0)) * 0.48 * _bored_weight
 	var sniff := _pulse(t, 4.8, 2.0) * _bored_weight
 	var curious := _pulse(t, 0.0, 1.4) * _bored_weight
+	var gallop := _run_weight * movement_weight * (1.0 - _air_weight)
+	var head_balance := -(_body_pitch + _spine_flex * 0.03) * gallop * 0.7
 	_look_yaw = lerpf(_look_yaw, look, 1.0 - exp(-7.0 * delta))
 	_look_pitch = lerpf(_look_pitch, sniff * 0.42, 1.0 - exp(-7.0 * delta))
-	_rotate_global(_bones["neck"], Quaternion(Vector3.UP, _look_yaw * 0.4) * Quaternion(Vector3.RIGHT, _look_pitch * 0.55))
+	_rotate_global(_bones["neck"], Quaternion(Vector3.UP, _look_yaw * 0.4) * Quaternion(Vector3.RIGHT, _look_pitch * 0.55 + head_balance))
 	_rotate_global(_bones["head"], Quaternion(Vector3.UP, _look_yaw * 0.6)
 		* Quaternion(Vector3.RIGHT, _look_pitch * 0.45 + sin(_clock * 2.3) * 0.008)
 		* Quaternion(Vector3.FORWARD, curious * 0.1))
 	var tail_amplitude := lerpf(0.045, 0.08, movement_weight) + _bored_weight * _pulse(t, 6.8, 2.4) * 0.23
 	for index in range(4):
-		var wag := sin(_clock * (3.3 + _bored_weight * 1.8) - index * 0.45) * tail_amplitude
+		var wag := sin(_clock * (3.3 + _bored_weight * 1.8) - index * 0.45) * tail_amplitude * (1.0 - gallop * 0.75)
+		var tail_balance := sin(gait_phase * TAU - index * 0.45 + 0.9) * 0.035 * gallop
 		_rotate_global(_bones["tail" + str(index)], Quaternion(Vector3.UP, wag * 0.55)
-			* Quaternion(Vector3.RIGHT, -_air_weight * 0.04 + sin(_clock * 2.0 - index * 0.3) * 0.012))
+			* Quaternion(Vector3.RIGHT, -_air_weight * 0.04 + sin(_clock * 2.0 - index * 0.3) * 0.012 + tail_balance))
 	var ear_twitch := pow(maxf(sin(_clock * 2.0), 0.0), 18.0) * _bored_weight * 0.12
 	_rotate_global(_bones["earL"], Quaternion(Vector3.FORWARD, ear_twitch + curious * 0.06))
 	_rotate_global(_bones["earR"], Quaternion(Vector3.FORWARD, -ear_twitch * 0.6 - curious * 0.04))
@@ -208,34 +244,61 @@ func _animate_leg(leg: Dictionary, stride: float, turn_rate: float, _delta: floa
 	var neutral_world := _skeleton.to_global(neutral)
 	var ground := _ground_foot(neutral_world, neutral.y * _model_scale)
 	neutral_world = ground["position"]
+	var desired_duty := lerpf(0.62, run_contact_ratio, _run_weight)
+	var desired_offset := lerp_angle(leg["offset"] * TAU, leg["run_offset"] * TAU, _run_weight) / TAU
+	var desired_phase := fposmod(gait_phase + desired_offset, 1.0)
 	if not leg["initialized"]:
+		leg["phase"] = desired_phase
+		leg["last_gait_phase"] = gait_phase
+		leg["duty"] = desired_duty
 		leg["anchor"] = neutral_world
-		leg["swing_start"] = neutral_world
 		leg["normal"] = ground["normal"]
 		leg["initialized"] = true
 		leg["was_swinging"] = false
-	var duty := lerpf(0.62, 0.44, _run_weight)
-	var offset := lerpf(leg["offset"], leg["run_offset"], _run_weight)
-	var phase := fposmod(gait_phase + offset, 1.0)
+	# Retiming a gait may speed up or slow down a paw's phase, never reverse it.
+	var phase_step := fposmod(gait_phase - (leg["last_gait_phase"] as float), 1.0)
+	var previous_phase: float = leg["phase"]
+	var predicted := fposmod(previous_phase + phase_step, 1.0)
+	var correction := wrapf(desired_phase - predicted, -0.5, 0.5)
+	var phase := fposmod(predicted + clampf(correction, -phase_step * 0.5, phase_step * 0.5), 1.0)
+	# An airborne paw must finish its recovery instead of suddenly becoming planted
+	# when a walk/run blend increases the nominal contact duration.
+	if phase < previous_phase or not leg["was_swinging"]:
+		leg["duty"] = desired_duty
+	var duty: float = leg["duty"]
+	leg["phase"] = phase
+	leg["last_gait_phase"] = gait_phase
 	var swinging := phase >= duty
 	var target: Vector3 = leg["anchor"]
 	var foot_pitch := 0.0
 	if movement_weight > 0.001 and _air_weight < 0.5:
-		var lead := _travel_direction * stride * duty * 0.5 * (1.0 - _turn_weight)
+		var lead := _travel_direction * stride * desired_duty * 0.5 * (1.0 - _turn_weight)
 		lead += Vector3.UP.cross(neutral_world - _actor.global_position) * clampf(turn_rate, -2.5, 2.5) * 0.16
+		# During acceleration or retiming, end support before a planted paw is
+		# dragged beyond its natural stride behind the moving shoulder or hip.
+		var trailing := (neutral_world - (leg["anchor"] as Vector3)).dot(_travel_direction)
+		if not swinging and not leg["was_swinging"] and trailing > lead.length() + 0.04:
+			phase = duty
+			leg["phase"] = phase
+			swinging = true
 		var touchdown := _ground_foot(neutral_world + lead, neutral.y * _model_scale)
 		if swinging:
 			if not leg["was_swinging"]:
-				leg["swing_start"] = leg["anchor"]
+				leg["swing_relative_start"] = (leg["anchor"] as Vector3) - neutral_world
 			var swing := (phase - duty) / (1.0 - duty)
-			target = (leg["swing_start"] as Vector3).lerp(touchdown["position"], smoothstep(0.0, 1.0, swing))
+			var progress := smoothstep(0.0, 1.0, swing)
+			# Carry recovering paws with the body, in either gait; only support paws
+			# remain locked to the ground. This also keeps blends within leg reach.
+			target = neutral_world + (leg["swing_relative_start"] as Vector3).lerp(
+				touchdown["position"] - neutral_world, progress)
 			target.y += sin(swing * PI) * lerpf(walk_step_height, run_step_height, _run_weight)
-			foot_pitch = sin(swing * TAU) * 0.15
+			foot_pitch = lerpf(sin(swing * TAU) * 0.15, -sin(swing * PI) * (0.55 if leg["front"] else 0.3), _run_weight)
 		else:
 			if leg["was_swinging"]:
 				leg["anchor"] = leg["last_swing_end"]
 				leg["normal"] = ground["normal"]
 			target = leg["anchor"]
+			foot_pitch = pow(phase / duty, 3.0) * 0.3 * _run_weight
 		leg["last_swing_end"] = touchdown["position"]
 		leg["was_swinging"] = swinging
 		target = neutral_world.lerp(target, movement_weight)
