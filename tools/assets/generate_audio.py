@@ -1,4 +1,4 @@
-"""Generate original music and stylized meadow foley (Python standard library)."""
+"""Generate game effects and ambience; preserve the separately prepared music."""
 from array import array
 from math import exp, pi, sin
 from pathlib import Path
@@ -68,25 +68,6 @@ def movement(name, seed, duration, weight=1.0, airy=False):
     save(name, data)
 
 
-def music():
-    data = [0.0] * (RATE*24)
-    melody = [659.25,783.99,880,783.99,659.25,587.33,523.25,587.33,
-              659.25,783.99,1046.5,880,783.99,659.25,587.33,523.25,
-              880,1046.5,1174.66,1046.5,880,783.99,659.25,783.99,
-              659.25,587.33,523.25,587.33,659.25,587.33,523.25,523.25]
-    for i, pitch in enumerate(melody):
-        note(data, i*0.75, pitch, 0.56 if i%4 != 3 else 0.68, 0.18, "flute")
-        if i % 2 == 0:
-            note(data, i*0.75+0.18, pitch*2, 0.5, 0.045)
-    for index, chord in enumerate([(130.81,196.0,261.63),(110.0,164.81,220.0),
-                                  (87.31,130.81,174.61),(98.0,146.83,196.0)]):
-        for pitch in chord:
-            note(data, index*6.0, pitch, 5.9, 0.065, "pad")
-        for beat in range(8):
-            note(data, index*6+beat*0.75, chord[beat%3]*2, 0.7, 0.07)
-    save("meadow", data, 0.65)
-
-
 def ambience():
     rng = Random(781)
     data = [0.0] * (RATE*24)
@@ -122,6 +103,5 @@ if __name__ == "__main__":
         movement("step_%d" % (variant+1), 310+variant, 0.14, 0.8+variant*0.06)
     movement("jump", 512, 0.24, 0.9, airy=True)
     movement("land", 711, 0.28, 1.6)
-    music()
     ambience()
-    print("Generated 15 original music and foley assets in", OUT)
+    print("Generated 14 effects and ambience assets; music preserved in", OUT)
