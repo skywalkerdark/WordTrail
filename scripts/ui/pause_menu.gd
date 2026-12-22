@@ -91,6 +91,7 @@ func _button(text_value: String) -> Button:
 	button.add_theme_stylebox_override("hover", _style(Color("4e7b69"), Color("c7d7a3")))
 	button.add_theme_stylebox_override("pressed", _style(Color("294b45"), Color("e2cf9b")))
 	button.add_theme_stylebox_override("focus", _style(Color(0, 0, 0, 0), Color("f4d59a")))
+	button.pressed.connect(GameAudio.play_click)
 	return button
 
 

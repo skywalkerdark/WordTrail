@@ -1,35 +1,63 @@
 extends Node
-## Preloaded streams and a fixed voice pool avoid creating players during pickups.
+## Imported streams and separate fixed pools keep movement from stealing rewards.
+signal sound_requested(kind: StringName, stream: AudioStream)
 const MUSIC = preload("res://assets/audio/meadow.wav")
+const AMBIENCE = preload("res://assets/audio/ambience.wav")
 const CLICK = preload("res://assets/audio/click.wav")
 const CORRECT = preload("res://assets/audio/correct.wav")
 const WRONG = preload("res://assets/audio/wrong.wav")
 const COMPLETE = preload("res://assets/audio/complete.wav")
+const TIMEOUT = preload("res://assets/audio/timeout.wav")
+const GAME_OVER = preload("res://assets/audio/game_over.wav")
+const TICK = preload("res://assets/audio/tick.wav")
+const JUMP = preload("res://assets/audio/jump.wav")
+const LAND = preload("res://assets/audio/land.wav")
+const STEPS: Array[AudioStream] = [preload("res://assets/audio/step_1.wav"), preload("res://assets/audio/step_2.wav"), preload("res://assets/audio/step_3.wav"), preload("res://assets/audio/step_4.wav")]
 var _music: AudioStreamPlayer
+var _ambience: AudioStreamPlayer
 var _voices: Array[AudioStreamPlayer] = []
+var _footsteps: Array[AudioStreamPlayer] = []
+var _motion: Array[AudioStreamPlayer] = []
+var _voice_gameplay: Array[bool] = [false, false, false, false]
 var _voice_index := 0
+var _step_voice := 0
+var _motion_voice := 0
+var _last_step := -1
 var _backgrounded := false
+var _in_game := false
+var _was_paused := false
+var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_rng.randomize()
 	for bus_name in ["WordTrailMusic", "WordTrailEffects"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus_name)
-	_music = AudioStreamPlayer.new()
+	_music = _player("WordTrailMusic")
 	_music.stream = MUSIC
-	_music.bus = "WordTrailMusic"
-	add_child(_music)
+	_ambience = _player("WordTrailEffects")
+	_ambience.stream = AMBIENCE
+	_ambience.volume_db = -8.0
 	for i in range(4):
-		var voice := AudioStreamPlayer.new()
-		voice.bus = "WordTrailEffects"
-		add_child(voice)
-		_voices.append(voice)
+		_voices.append(_player("WordTrailEffects"))
+	for i in range(2):
+		_footsteps.append(_player("WordTrailEffects"))
+		_motion.append(_player("WordTrailEffects"))
 	GameSettings.changed.connect(_apply_levels)
 	_apply_levels()
 	if DisplayServer.get_name() != "headless":
 		_music.play()
+		_ambience.play()
+
+
+func _player(bus_name: String) -> AudioStreamPlayer:
+	var voice := AudioStreamPlayer.new()
+	voice.bus = bus_name
+	add_child(voice)
+	return voice
 
 
 func _apply_levels() -> void:
@@ -39,17 +67,91 @@ func _apply_levels() -> void:
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(item[1], 0.0001)))
 
 
-func play_click() -> void:
-	play_effect(CLICK)
+func _process(delta: float) -> void:
+	var is_paused := get_tree().paused
+	if is_paused != _was_paused:
+		_was_paused = is_paused
+		_sync_pause()
+	var music_target := -7.0 if is_paused else -2.0 if _in_game else 0.0
+	_music.volume_db = move_toward(_music.volume_db, music_target, delta * 16.0)
+	var ambient_target := -7.0 if _in_game else -11.0
+	_ambience.volume_db = move_toward(_ambience.volume_db, ambient_target, delta * 16.0)
 
 
-func play_effect(stream: AudioStream) -> void:
-	if DisplayServer.get_name() == "headless" or _backgrounded or _voices.is_empty():
-		return
-	var voice := _voices[_voice_index]
-	_voice_index = (_voice_index + 1) % _voices.size()
+func set_gameplay(active: bool) -> void:
+	_in_game = active
+	# Stop short movement sounds when a result or a scene transition interrupts.
+	stop_movement()
+	for voice in _voices:
+		voice.stop()
+
+
+func stop_movement() -> void:
+	for voice in _footsteps:
+		voice.stop()
+	for voice in _motion:
+		voice.stop()
+
+
+func _allowed(gameplay: bool) -> bool:
+	return not _backgrounded and GameSettings.sound_volume > 0.0 and (not gameplay or (_in_game and not get_tree().paused))
+
+
+func _start(kind: StringName, voice: AudioStreamPlayer, stream: AudioStream, gain_db: float, pitch: float) -> void:
 	voice.stream = stream
-	voice.play()
+	voice.volume_db = gain_db
+	voice.pitch_scale = pitch
+	voice.stream_paused = false
+	sound_requested.emit(kind, stream)
+	# Logic tests can observe requests without running hundreds of dummy voices.
+	if DisplayServer.get_name() != "headless":
+		voice.play()
+
+
+func play_click() -> void:
+	play_effect(CLICK, -2.0, 1.0, false)
+
+
+func play_effect(stream: AudioStream, gain_db: float = 0.0, pitch: float = 1.0, gameplay: bool = true) -> void:
+	if not _allowed(gameplay) or _voices.is_empty():
+		return
+	var index := _voice_index
+	_voice_index = (_voice_index + 1) % _voices.size()
+	_voice_gameplay[index] = gameplay
+	_start(&"feedback" if gameplay else &"ui", _voices[index], stream, gain_db, pitch)
+
+
+func play_step(run_weight: float, front: bool) -> void:
+	if not _allowed(true):
+		return
+	_last_step = (_last_step + _rng.randi_range(1, STEPS.size() - 1)) % STEPS.size()
+	var gain := (-7.0 if front else -10.0) + run_weight * 2.0
+	var pitch := _rng.randf_range(0.94, 1.06) + run_weight * 0.1
+	_start(&"step", _footsteps[_step_voice], STEPS[_last_step], gain, pitch)
+	_step_voice = (_step_voice + 1) % _footsteps.size()
+
+
+func play_motion(stream: AudioStream, gain_db: float = 0.0) -> void:
+	if not _allowed(true):
+		return
+	_start(&"motion", _motion[_motion_voice], stream, gain_db, _rng.randf_range(0.97, 1.03))
+	_motion_voice = (_motion_voice + 1) % _motion.size()
+
+
+func refresh_pause() -> void:
+	_was_paused = get_tree().paused
+	_sync_pause()
+
+
+func _sync_pause() -> void:
+	_music.stream_paused = _backgrounded
+	_ambience.stream_paused = _backgrounded or get_tree().paused
+	for i in range(_voices.size()):
+		_voices[i].stream_paused = _backgrounded or (get_tree().paused and _voice_gameplay[i])
+	for voice in _footsteps:
+		voice.stream_paused = _backgrounded or get_tree().paused
+	for voice in _motion:
+		voice.stream_paused = _backgrounded or get_tree().paused
 
 
 func _notification(what: int) -> void:
@@ -60,6 +162,10 @@ func _notification(what: int) -> void:
 	else:
 		return
 	if is_instance_valid(_music):
-		_music.stream_paused = _backgrounded
-	for voice in _voices:
-		voice.stream_paused = _backgrounded
+		_sync_pause()
+
+
+func _exit_tree() -> void:
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			child.stop()

@@ -1,6 +1,8 @@
 extends CharacterBody3D
 
 signal running_mode_changed(is_running: bool)
+signal jumped
+signal landed(impact_speed: float)
 
 const JUMP_VELOCITY = 4.5
 const GRAVITY = 9.8
@@ -49,6 +51,7 @@ func _physics_process(delta):
 		if _jump_charge <= 0.0:
 			velocity.y = JUMP_VELOCITY
 			_charging_jump = false
+			jumped.emit()
 
 	# Поворот влево и вправо
 	var joystick_direction: Vector2 = joystick.get("direction") if controls_enabled else Vector2.ZERO
@@ -75,6 +78,8 @@ func _physics_process(delta):
 	if _charging_jump:
 		preparation = clampf(1.0 - _jump_charge / maxf(jump_anticipation, 0.001), 0.01, 1.0)
 	var landing_speed := maxf(-fall_speed, 0.0) if is_on_floor() and not was_grounded else 0.0
+	if landing_speed > 1.4:
+		landed.emit(landing_speed)
 	var input_active := absf(move_input) > 0.05 or absf(turn) > 0.05 or _charging_jump or camera_dragging
 	fox_animator.update_animation(delta, global_position - previous_position,
 		angle_difference(previous_yaw, rotation.y), preparation, landing_speed, input_active)

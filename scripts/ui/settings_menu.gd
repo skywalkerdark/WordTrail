@@ -43,8 +43,11 @@ func _ready() -> void:
 	_quality.custom_minimum_size = Vector2(0, 56)
 	_quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quality.add_theme_font_size_override("font_size", 21)
+	_quality.add_theme_constant_override("arrow_margin", 20)
 	for state in ["normal", "hover", "pressed"]:
-		_quality.add_theme_stylebox_override(state, UI.style(Color("2a574b"), Color("89aa8a")))
+		var style := UI.style(Color("2a574b"), Color("89aa8a"))
+		style.content_margin_right = 52
+		_quality.add_theme_stylebox_override(state, style)
 	_quality.add_theme_stylebox_override("focus", UI.style(Color(0, 0, 0, 0), UI.GOLD))
 	for caption in ["Економна", "Збалансована", "Висока"]:
 		_quality.add_item(caption)

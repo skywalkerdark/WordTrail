@@ -5,6 +5,8 @@
 [ext_resource type="Script" path="res://scripts/characters/fox_animator.gd" id="3_animator"]
 [ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="4_camera"]
 
+[ext_resource type="Script" path="res://scripts/audio/fox_audio.gd" id="5_audio"]
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_c0hob"]
 radius = 0.3
 height = 0.9
@@ -28,3 +30,6 @@ script = ExtResource("4_camera")
 
 [node name="FoxAnimator" type="Node" parent="."]
 script = ExtResource("3_animator")
+
+[node name="FoxAudio" type="Node" parent="."]
+script = ExtResource("5_audio")

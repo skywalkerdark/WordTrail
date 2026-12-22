@@ -12,6 +12,7 @@ var _wave_id := 0
 var _rebuilding_wave := true
 var _contact_shadow: Sprite3D
 var _letter_storage: Node3D
+var _warning_second := -1
 
 @onready var world = $World
 @onready var player: CharacterBody3D = $Fox
@@ -24,6 +25,7 @@ func _ready() -> void:
 	_letter_storage.name = "LetterPool"
 	_letter_storage.visible = false
 	add_child(_letter_storage)
+	GameAudio.set_gameplay(not menu_preview)
 	_configure_graphics()
 	world.generate()
 	player.position = world.get_spawn_position()
@@ -39,11 +41,11 @@ func _ready() -> void:
 	lesson.word_started.connect(_on_word_started)
 	lesson.changed.connect(func(): hud.update_lesson(lesson))
 	lesson.word_finished.connect(_on_word_finished)
-	lesson.timer_changed.connect(func(): hud.update_timer(lesson))
+	lesson.timer_changed.connect(_on_timer_changed)
 	lesson.letter_scored.connect(_on_letter_scored)
 	lesson.letter_timed_out.connect(_on_letter_timed_out)
 	lesson.score_penalized.connect(_on_score_penalized)
-	lesson.game_over.connect(_on_word_finished)
+	lesson.game_over.connect(_on_game_over)
 	lesson.penalty_warning.connect(func(): hud.show_penalty_warning())
 	hud.next_word_requested.connect(_on_next_word_requested)
 	hud.exit_requested.connect(func(): get_tree().quit())
@@ -153,11 +155,25 @@ func _on_letter_scored(points: int, seconds: float) -> void:
 
 
 func _on_score_penalized(amount: int) -> void:
-	GameAudio.play_effect(GameAudio.WRONG)
 	if lesson.total_score < 0:
 		hud.finish_score(lesson.total_score)
 	else:
+		GameAudio.play_effect(GameAudio.TIMEOUT if lesson.seconds_left <= 0.0 else GameAudio.WRONG)
 		hud.show_penalty(amount, lesson.total_score, lesson.next_penalty())
+
+
+func _on_timer_changed() -> void:
+	hud.update_timer(lesson)
+	var second := ceili(lesson.seconds_left)
+	if second != _warning_second:
+		_warning_second = second
+		if second > 0 and second <= 5 and lesson.state == RULES.State.PLAYING and lesson.search_active:
+			GameAudio.play_effect(GameAudio.TICK, -8.0)
+
+
+func _on_game_over() -> void:
+	GameAudio.play_effect(GameAudio.GAME_OVER)
+	_on_word_finished()
 
 
 func _on_letter_timed_out() -> void:
@@ -203,6 +219,7 @@ func _on_letter_touched(pickup: Area3D) -> void:
 
 
 func _on_word_finished() -> void:
+	GameAudio.stop_movement()
 	_set_controls(false)
 	_deactivate_letters()
 	_clear_letters.call_deferred()
@@ -230,6 +247,7 @@ func _set_controls(enabled: bool) -> void:
 
 
 func _on_pause_changed(is_paused: bool) -> void:
+	GameAudio.refresh_pause()
 	hud.visible = not is_paused
 	_set_controls(not is_paused and lesson.state == RULES.State.PLAYING)
 	if not is_paused:

@@ -2,6 +2,8 @@ extends Node
 ## Distance-driven quadruped animation for this fox's existing skeleton.
 ## Feet stay planted during stance; two-bone IK bends elbows/knees toward poles.
 
+signal paw_landed(foot: StringName, run_weight: float)
+
 const GALLOP_HEIGHT_KEYS: Array[Vector2] = [
 	Vector2(0.0, 0.008), Vector2(0.15, -0.008), Vector2(0.36, 0.012),
 	Vector2(0.48, -0.005), Vector2(0.64, 0.002), Vector2(0.74, 0.010),
@@ -297,6 +299,8 @@ func _animate_leg(leg: Dictionary, stride: float, turn_rate: float, _delta: floa
 			if leg["was_swinging"]:
 				leg["anchor"] = leg["last_swing_end"]
 				leg["normal"] = ground["normal"]
+				if _actor.is_on_floor() and movement_weight > 0.1:
+					paw_landed.emit(_skeleton.get_bone_name(leg["foot"]), _run_weight)
 			target = leg["anchor"]
 			foot_pitch = pow(phase / duty, 3.0) * 0.3 * _run_weight
 		leg["last_swing_end"] = touchdown["position"]
