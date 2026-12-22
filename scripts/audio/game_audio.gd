@@ -12,7 +12,7 @@ const GAME_OVER = preload("res://assets/audio/game_over.wav")
 const TICK = preload("res://assets/audio/tick.wav")
 const JUMP = preload("res://assets/audio/jump.wav")
 const LAND = preload("res://assets/audio/land.wav")
-const STEPS: Array[AudioStream] = [preload("res://assets/audio/step_1.wav"), preload("res://assets/audio/step_2.wav"), preload("res://assets/audio/step_3.wav"), preload("res://assets/audio/step_4.wav")]
+const STEPS: Array[AudioStream] = [preload("res://assets/audio/step_1.wav"), preload("res://assets/audio/step_2.wav"), preload("res://assets/audio/step_3.wav")]
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _voices: Array[AudioStreamPlayer] = []
@@ -43,8 +43,9 @@ func _ready() -> void:
 	_ambience.volume_db = -8.0
 	for i in range(4):
 		_voices.append(_player("WordTrailEffects"))
-	for i in range(2):
+		# Four paws may overlap briefly while the gait changes into a gallop.
 		_footsteps.append(_player("WordTrailEffects"))
+	for i in range(2):
 		_motion.append(_player("WordTrailEffects"))
 	GameSettings.changed.connect(_apply_levels)
 	_apply_levels()
@@ -125,8 +126,9 @@ func play_step(run_weight: float, front: bool) -> void:
 	if not _allowed(true):
 		return
 	_last_step = (_last_step + _rng.randi_range(1, STEPS.size() - 1)) % STEPS.size()
-	var gain := (-7.0 if front else -10.0) + run_weight * 2.0
-	var pitch := _rng.randf_range(0.94, 1.06) + run_weight * 0.1
+	# The WAVs already carry the quiet B mix; only vary contact strength slightly.
+	var gain := (0.0 if front else -2.0) + run_weight + _rng.randf_range(-0.8, 0.8)
+	var pitch := _rng.randf_range(0.97, 1.03) + run_weight * 0.06
 	_start(&"step", _footsteps[_step_voice], STEPS[_last_step], gain, pitch)
 	_step_voice = (_step_voice + 1) % _footsteps.size()
 

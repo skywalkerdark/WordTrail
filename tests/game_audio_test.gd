@@ -27,6 +27,9 @@ func _capture(kind: StringName, stream: AudioStream) -> void:
 	var event := {"kind": kind, "stream": stream, "pitch": 1.0, "grounded": true}
 	if kind == &"step":
 		event.pitch = _audio._footsteps[_audio._step_voice].pitch_scale
+		event.gain = _audio._footsteps[_audio._step_voice].volume_db
+		event.voice = _audio._footsteps[_audio._step_voice].get_instance_id()
+		event.frame = Engine.get_physics_frames()
 		if is_instance_valid(_game):
 			event.grounded = _game.player.is_on_floor()
 	_events.append(event)
@@ -68,7 +71,10 @@ func _run() -> void:
 	await _frames(2)
 	_check(_audio.MUSIC.get_length() >= 23.0 and _audio.MUSIC.loop_mode == AudioStreamWAV.LOOP_FORWARD, "The full background melody must loop.")
 	_check(_audio.AMBIENCE.get_length() >= 23.0 and _audio.AMBIENCE.loop_mode == AudioStreamWAV.LOOP_FORWARD, "The meadow ambience must loop.")
-	_check(_audio._voices.size() == 4 and _audio._footsteps.size() == 2 and _audio._motion.size() == 2, "Movement and feedback must have separate fixed voice pools.")
+	_check(_audio._voices.size() == 4 and _audio._footsteps.size() == 4 and _audio._motion.size() == 2, "Movement and feedback must have separate fixed voice pools.")
+	for stream in _audio.STEPS:
+		var sample := stream as AudioStreamWAV
+		_check(sample != null and not sample.stereo and sample.get_length() <= 0.2 and sample.loop_mode == AudioStreamWAV.LOOP_DISABLED, "Paw contacts must be short, mono, non-looping imported recordings.")
 	var ids: Array = _audio.get_children().map(func(node): return node.get_instance_id())
 	_audio.set_gameplay(true)
 	var previous: AudioStream
@@ -117,13 +123,22 @@ func _run() -> void:
 	var walking := _steps()
 	_check(walking.size() >= 4, "Actual walking must emit paw-contact sounds.")
 	for event in walking:
-		_check(event.grounded, "Footsteps must only occur on the ground.")
+		_check(event.grounded and event.gain <= 2.0, "Footsteps must stay on the ground without a heavy volume boost.")
 	_game.player.toggle_running_mode()
 	await _frames(30)
 	_events.clear()
 	await _frames(60)
 	var running := _steps()
 	_check(running.size() >= 4 and _average_pitch(running) > _average_pitch(walking) + 0.03, "Running must produce a distinct, lighter and quicker sound.")
+	for event in running:
+		_check(event.grounded and event.gain <= 2.0, "Running must preserve quiet ground contacts instead of amplifying each paw heavily.")
+	var previous_contact := {}
+	for event in walking + running:
+		if previous_contact.has(event.voice):
+			var earlier: Dictionary = previous_contact[event.voice]
+			var elapsed: float = (event.frame - earlier.frame) / 60.0
+			_check(elapsed >= earlier.stream.get_length() / earlier.pitch, "Bunched paw contacts must not interrupt an earlier grass-rustle tail.")
+		previous_contact[event.voice] = event
 	Input.action_release("ui_up")
 	await _frames(35)
 	_events.clear()

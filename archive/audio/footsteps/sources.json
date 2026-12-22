@@ -1,0 +1,21 @@
+{
+  "origin": "User supplied ElevenLabs sound-effects-v3 archive",
+  "selection": "Approved variant B (grass rustle), original audition samples 01 / 02 / 04",
+  "clips": [
+    {
+      "file": "single-paw-30.mp3",
+      "original_filename": "ElevenLabs_audio_elevenlabs-sound-effects-v3_One single tiny_2026-12-22T22-32-30.mp3",
+      "sha256": "0c8e40f229f604b9475ff92f62ec74967e170e238f522ca880b3d3987220e259"
+    },
+    {
+      "file": "single-paw-28.mp3",
+      "original_filename": "ElevenLabs_audio_elevenlabs-sound-effects-v3_One single tiny_2026-12-22T22-32-28.mp3",
+      "sha256": "fb729588fd670c06caed7b5dfcc4bc7e4b7b5cc9d0d83739779a737d5a16dc35"
+    },
+    {
+      "file": "single-paw-14.mp3",
+      "original_filename": "ElevenLabs_audio_elevenlabs-sound-effects-v3_One single tiny_2026-12-22T22-32-14.mp3",
+      "sha256": "2620867be2847ff35352727908b3cd447e561a92eb07b1dff3f04528333867d3"
+    }
+  ]
+}

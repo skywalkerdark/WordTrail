@@ -1,4 +1,4 @@
-"""Generate game effects and ambience; preserve the separately prepared music."""
+"""Generate game effects and ambience; preserve prepared music and paw recordings."""
 from array import array
 from math import exp, pi, sin
 from pathlib import Path
@@ -99,9 +99,7 @@ if __name__ == "__main__":
     chime("timeout", 0.8, [(i*0.15,pitch,0.35,0.27) for i,pitch in enumerate([659.25,523.25,392.0])])
     chime("game_over", 1.25, [(i*0.21,pitch,0.55,0.26) for i,pitch in enumerate([523.25,440,392,261.63])])
     chime("tick", 0.09, [(0,880,0.085,0.16)])
-    for variant in range(4):
-        movement("step_%d" % (variant+1), 310+variant, 0.14, 0.8+variant*0.06)
     movement("jump", 512, 0.24, 0.9, airy=True)
     movement("land", 711, 0.28, 1.6)
     ambience()
-    print("Generated 14 effects and ambience assets; music preserved in", OUT)
+    print("Generated 10 effects and ambience assets; music and paw sounds preserved in", OUT)
