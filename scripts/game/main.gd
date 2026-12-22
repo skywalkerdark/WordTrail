@@ -5,6 +5,8 @@ const RULES = preload("res://scripts/game/word_game.gd")
 
 ## Zero scatters letters across the entire location; the default keeps the hunt nearby.
 @export var letter_spawn_radius := 24.0
+## A living title-screen backdrop; no lesson or timer is started here.
+@export var menu_preview := false
 
 var _wave_id := 0
 var _rebuilding_wave := true
@@ -26,6 +28,13 @@ func _ready() -> void:
 	world.generate()
 	player.position = world.get_spawn_position()
 	player.floor_snap_length = 0.5
+	if menu_preview:
+		player.controls_enabled = false
+		$MobileControls.hide()
+		$WordHUD.hide()
+		$PauseMenu.enabled = false
+		$PauseMenu.hide()
+		return
 	$PauseMenu.pause_changed.connect(_on_pause_changed)
 	lesson.word_started.connect(_on_word_started)
 	lesson.changed.connect(func(): hud.update_lesson(lesson))
@@ -51,9 +60,14 @@ func _physics_process(_delta: float) -> void:
 
 
 func _configure_graphics() -> void:
-	# This old Adreno driver crashes inside its shadow-map draw call. Keep the
-	# normal renderer on other devices and use a soft contact shadow on this GPU.
-	if not OS.has_feature("android") or not RenderingServer.get_video_adapter_name().contains("Adreno (TM) 505"):
+	var settings = get_node("/root/GameSettings")
+	player.spring_arm.orbit_sensitivity = 0.005 * settings.camera_sensitivity
+	var legacy_driver := OS.has_feature("android") and RenderingServer.get_video_adapter_name().contains("Adreno (TM) 505")
+	var quality: int = settings.graphics_quality
+	get_viewport().scaling_3d_scale = 0.75 if quality == 0 else 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_2X if quality == 2 and not legacy_driver else Viewport.MSAA_DISABLED
+	# Never re-enable the shadow-map path that crashes the old Adreno driver.
+	if not legacy_driver and quality != 0:
 		return
 	$DirectionalLight3D.shadow_enabled = false
 	world.simple_tree_shadows = true
@@ -73,7 +87,7 @@ func _configure_graphics() -> void:
 	_contact_shadow.pixel_size = 0.022
 	_contact_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_contact_shadow)
-	print("Adreno 505: using contact shadows for driver compatibility.")
+	print("Using baked tree shadows and fox contact shadow (quality/driver compatibility).")
 
 
 func _update_contact_shadow() -> void:
@@ -130,6 +144,7 @@ func _replace_wave() -> void:
 
 
 func _on_letter_scored(points: int, seconds: float) -> void:
+	GameAudio.play_effect(GameAudio.COMPLETE if lesson.letter_index == lesson.current_word.length() else GameAudio.CORRECT)
 	if lesson.letter_index == lesson.current_word.length():
 		# The modal appears immediately, so do not start an effect underneath it.
 		hud.finish_score(lesson.total_score)
@@ -138,6 +153,7 @@ func _on_letter_scored(points: int, seconds: float) -> void:
 
 
 func _on_score_penalized(amount: int) -> void:
+	GameAudio.play_effect(GameAudio.WRONG)
 	if lesson.total_score < 0:
 		hud.finish_score(lesson.total_score)
 	else:

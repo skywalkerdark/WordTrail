@@ -23,7 +23,7 @@ func _run() -> void:
 		root.add_child(world)
 		world.generation_seed = map_seed
 		world.generate()
-		_check(world.placed_counts == {"trees": 100, "bushes": 140, "rocks": 90, "grass": 2400, "flowers": 500}, "Default counts must be placed in full.")
+		_check(world.placed_counts == {"trees": world.tree_count, "bushes": world.bush_count, "rocks": world.rock_count, "grass": world.grass_count, "flowers": world.flower_count}, "Default counts must be placed in full.")
 		_check(world.get_spawn_position().is_equal_approx(Vector3(0, 0.25, 0)), "Start glade must be level and clear.")
 		_check_spacing(world)
 		_check_slopes(world)

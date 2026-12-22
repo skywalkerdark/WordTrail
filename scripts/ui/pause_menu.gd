@@ -5,6 +5,9 @@ signal pause_changed(is_paused: bool)
 var _overlay: ColorRect
 var _menu_button: Button
 var _resume_button: Button
+var _main_menu_button: Button
+var enabled := true
+var _leaving := false
 
 
 func _ready() -> void:
@@ -15,13 +18,13 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if enabled and not _leaving and event.is_action_pressed("ui_cancel"):
 		set_paused(not get_tree().paused)
 		get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:
-	if not is_instance_valid(_overlay):
+	if not enabled or _leaving or not is_instance_valid(_overlay):
 		return
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		set_paused(not get_tree().paused)
@@ -30,6 +33,8 @@ func _notification(what: int) -> void:
 
 
 func set_paused(value: bool) -> void:
+	if not enabled or _leaving:
+		return
 	get_tree().paused = value
 	_overlay.visible = value
 	_menu_button.visible = not value
@@ -46,6 +51,21 @@ func _restart() -> void:
 	var error := get_tree().reload_current_scene()
 	if error != OK:
 		push_error("Could not restart the game: %s" % error_string(error))
+
+
+func _return_to_main_menu() -> void:
+	if not enabled or _leaving:
+		return
+	# Unpause without re-enabling the departing game's input or clock.
+	_leaving = true
+	get_tree().paused = false
+	Input.action_release("ui_accept")
+	get_parent()._set_controls(false)
+	var error := get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
+	if error != OK:
+		_leaving = false
+		set_paused(true)
+		push_error("Could not open the main menu: " + error_string(error))
 
 
 func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
@@ -115,21 +135,30 @@ func _build_menu() -> void:
 	title.add_theme_color_override("font_color", Color("f5dfae"))
 	column.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "Зачарована галявина · Игра на паузе"
+	subtitle.text = "Зачарована галявина · Пауза"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_color_override("font_color", Color("b7cebf"))
 	column.add_child(subtitle)
-	_resume_button = _button("Вернуться в игру")
+	_resume_button = _button("Повернутися до гри")
 	column.add_child(_resume_button)
 	_resume_button.pressed.connect(func(): set_paused(false))
-	var restart := _button("Перезапустить игру")
+	var restart := _button("Почати заново")
 	column.add_child(restart)
 	restart.pressed.connect(_restart)
-	var quit := _button("Выход из игры")
+	_main_menu_button = _button("До головного меню")
+	column.add_child(_main_menu_button)
+	_main_menu_button.pressed.connect(_return_to_main_menu)
+	var quit := _button("Вийти з гри")
 	column.add_child(quit)
 	quit.pressed.connect(func(): get_tree().quit())
 	var hint := Label.new()
-	hint.text = "Esc — вернуться в игру"
+	hint.text = "Esc — повернутися до гри"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color("b7cebf"))
 	column.add_child(hint)
+	var note := Label.new()
+	note.text = "Вихід у головне меню завершує поточну гру"
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 16)
+	note.add_theme_color_override("font_color", Color("b7cebf"))
+	column.add_child(note)

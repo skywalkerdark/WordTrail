@@ -11,9 +11,14 @@ config_version=5
 [application]
 
 config/name="WordTrail"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/branding/icon.svg"
+
+[autoload]
+
+GameSettings="*res://scripts/settings/game_settings.gd"
+GameAudio="*res://scripts/audio/game_audio.gd"
 
 [display]
 

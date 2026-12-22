@@ -1,0 +1,137 @@
+extends Control
+signal closed
+const UI = preload("res://scripts/ui/menu_theme.gd")
+var _sliders: Dictionary = {}
+var _values: Dictionary = {}
+var _quality: OptionButton
+var _back_button: Button
+var _status: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0.03, 0.10, 0.09, 0.72)
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = 660
+	panel.add_theme_stylebox_override("panel", UI.style(Color("193f39"), Color("8caf8c"), 26))
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	var title := UI.label("Налаштування", 34)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	var subtitle := UI.label("Налаштуй пригоду під себе", 18, Color("bfd5c0"))
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(subtitle)
+	_slider(column, "sound_volume", "Звуки", 0.0, 1.0, 0.01)
+	_slider(column, "music_volume", "Музика", 0.0, 1.0, 0.01)
+	_slider(column, "camera_sensitivity", "Чутливість камери", 0.4, 2.0, 0.1)
+	var quality_row := HBoxContainer.new()
+	quality_row.add_theme_constant_override("separation", 16)
+	column.add_child(quality_row)
+	var quality_label := UI.label("Якість графіки", 21)
+	quality_label.custom_minimum_size.x = 220
+	quality_row.add_child(quality_label)
+	_quality = OptionButton.new()
+	_quality.custom_minimum_size = Vector2(0, 56)
+	_quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quality.add_theme_font_size_override("font_size", 21)
+	for state in ["normal", "hover", "pressed"]:
+		_quality.add_theme_stylebox_override(state, UI.style(Color("2a574b"), Color("89aa8a")))
+	_quality.add_theme_stylebox_override("focus", UI.style(Color(0, 0, 0, 0), UI.GOLD))
+	for caption in ["Економна", "Збалансована", "Висока"]:
+		_quality.add_item(caption)
+	_quality.get_popup().add_theme_stylebox_override("panel", UI.style(Color("254e43"), Color("8caf8c"), 14))
+	_quality.get_popup().add_theme_stylebox_override("hover", UI.style(Color("3d705c"), UI.GOLD, 10))
+	_quality.get_popup().add_theme_color_override("font_color", UI.CREAM)
+	_quality.get_popup().add_theme_color_override("font_hover_color", UI.CREAM)
+	_quality.get_popup().add_theme_font_size_override("font_size", 22)
+	_quality.get_popup().add_theme_constant_override("v_separation", 20)
+	quality_row.add_child(_quality)
+	_quality.item_selected.connect(func(index): GameAudio.play_click(); GameSettings.set_option("graphics_quality", index))
+	_status = UI.label("Якість графіки застосовується з нової гри.", 17, Color("bfd5c0"))
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_status)
+	var reset := UI.button("Повернути стандартні")
+	reset.custom_minimum_size.y = 52
+	column.add_child(reset)
+	reset.pressed.connect(GameSettings.reset_defaults)
+	_back_button = UI.button("Готово", true)
+	_back_button.custom_minimum_size.y = 64
+	column.add_child(_back_button)
+	_back_button.pressed.connect(close)
+	GameSettings.changed.connect(_sync)
+	GameSettings.save_failed.connect(_on_save_failed)
+	_sync()
+	hide()
+
+
+func _slider(parent: Control, option: String, caption: String, minimum: float, maximum: float, step: float) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	parent.add_child(row)
+	var title := UI.label(caption, 21)
+	title.custom_minimum_size.x = 220
+	row.add_child(title)
+	var slider := HSlider.new()
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = step
+	slider.custom_minimum_size = Vector2(220, 54)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.add_theme_stylebox_override("slider", UI.style(Color("102d29"), Color("799a80"), 5))
+	slider.add_theme_stylebox_override("grabber_area", UI.style(UI.GOLD, UI.GOLD, 5))
+	slider.add_theme_stylebox_override("grabber_area_highlight", UI.style(UI.CREAM, UI.CREAM, 5))
+	row.add_child(slider)
+	var value := UI.label("", 20, UI.GOLD)
+	value.custom_minimum_size.x = 64
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	_sliders[option] = slider
+	_values[option] = value
+	slider.value_changed.connect(func(next: float): GameSettings.set_option(option, next))
+	slider.drag_ended.connect(func(was_changed: bool):
+		if was_changed: GameAudio.play_click()
+	)
+
+
+func _sync() -> void:
+	for option in _sliders:
+		var value: float = GameSettings.get(option)
+		_sliders[option].set_value_no_signal(value)
+		_values[option].text = "%d%%" % roundi(value * 100.0)
+	_quality.select(GameSettings.graphics_quality)
+
+
+func open() -> void:
+	_sync()
+	show()
+	_back_button.grab_focus()
+
+
+func close() -> void:
+	if GameSettings.save_settings() != OK:
+		return
+	_quality.get_popup().hide()
+	hide()
+	closed.emit()
+
+
+func go_back() -> void:
+	if _quality.get_popup().visible:
+		_quality.get_popup().hide()
+		_quality.grab_focus()
+	else:
+		close()
+
+
+func _on_save_failed(_error: int) -> void:
+	_status.text = "Не вдалося зберегти. Перевір вільне місце."
+	_status.add_theme_color_override("font_color", Color("ffb9a2"))
