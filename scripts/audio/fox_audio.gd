@@ -41,13 +41,14 @@ func _on_jump() -> void:
 	if not _can_play():
 		return
 	_landing_lock = 0.09
-	GameAudio.play_motion(GameAudio.JUMP, -3.0)
+	GameAudio.play_motion(GameAudio.JUMP)
 
 
 func _on_land(impact: float) -> void:
 	if not _can_play() or not _settled or impact < 1.4:
 		return
-	_landing_lock = 0.1
+	# The landing recording already contains front and rear paw contacts.
+	_landing_lock = 0.14
 	GameAudio.play_motion(GameAudio.LAND, lerpf(-6.0, 1.0, clampf((impact - 1.4) / 5.0, 0.0, 1.0)))
 
 

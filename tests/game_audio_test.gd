@@ -32,6 +32,9 @@ func _capture(kind: StringName, stream: AudioStream) -> void:
 		event.frame = Engine.get_physics_frames()
 		if is_instance_valid(_game):
 			event.grounded = _game.player.is_on_floor()
+	elif kind == &"motion":
+		event.pitch = _audio._motion[_audio._motion_voice].pitch_scale
+		event.gain = _audio._motion[_audio._motion_voice].volume_db
 	_events.append(event)
 
 
@@ -75,6 +78,9 @@ func _run() -> void:
 	for stream in _audio.STEPS:
 		var sample := stream as AudioStreamWAV
 		_check(sample != null and not sample.stereo and sample.get_length() <= 0.2 and sample.loop_mode == AudioStreamWAV.LOOP_DISABLED, "Paw contacts must be short, mono, non-looping imported recordings.")
+	for stream in [_audio.JUMP, _audio.LAND]:
+		var sample := stream as AudioStreamWAV
+		_check(sample != null and not sample.stereo and sample.get_length() <= 0.3 and sample.loop_mode == AudioStreamWAV.LOOP_DISABLED, "Takeoff and landing must be short, mono, non-looping grass contacts.")
 	var ids: Array = _audio.get_children().map(func(node): return node.get_instance_id())
 	_audio.set_gameplay(true)
 	var previous: AudioStream
@@ -150,6 +156,17 @@ func _run() -> void:
 	_check(_count(_audio.JUMP) == 1 and _steps().is_empty(), "Jump takeoff must play once, without footsteps in the air.")
 	await _frames(65)
 	_check(_count(_audio.LAND) == 1, "A real jump must produce one landing sound.")
+	var fox_audio: Node = _game.player.get_node("FoxAudio")
+	fox_audio._on_land(1.0)
+	_check(_count(_audio.LAND) == 1, "A tiny ground adjustment must not trigger another landing.")
+	fox_audio._on_land(2.0)
+	var soft_gain: float = _events[-1].gain
+	fox_audio._on_land(8.0)
+	_check(_events[-1].stream == _audio.LAND and _events[-1].gain > soft_gain and _events[-1].gain <= 1.0, "Stronger landings must stay softly bounded while varying with impact.")
+	var event_count := _events.size()
+	fox_audio._on_paw_landed(&"foot0", 0.0)
+	_check(_events.size() == event_count, "The layered landing must not double with immediate gait footsteps.")
+
 	_events.clear()
 	_game.get_node("PauseMenu").set_paused(true)
 	Input.action_press("ui_up")

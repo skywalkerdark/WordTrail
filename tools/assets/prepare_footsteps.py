@@ -1,4 +1,4 @@
-"""Prepare the approved grass-rustle paw sounds with Python and FFmpeg.
+"""Prepare grass-rustle footsteps, takeoff and landing with Python and FFmpeg.
 
 Source MP3s are archived outside Godot's importer. Nothing is synthesized or
 filtered during gameplay. Match the approved B preview before runtime mixing.
@@ -44,6 +44,40 @@ def save(path, samples):
         wav.writeframes(raw(samples))
 
 
+def blend_paws(prepared, layers, duration, peak_limit):
+    """Layer short recorded contacts; cap peaks without raising quiet material."""
+    result = [0.0] * round(duration * RATE)
+    for source, delay, gain, pitch in layers:
+        samples = prepared[source]
+        offset = round(delay * RATE)
+        count = min(len(result) - offset, int((len(samples) - 1) / pitch))
+        for i in range(count):
+            position = i * pitch
+            lower = int(position)
+            fraction = position - lower
+            value = samples[lower] * (1 - fraction) + samples[lower + 1] * fraction
+            result[offset + i] += value * gain
+    attack, release = round(0.004 * RATE), round(0.03 * RATE)
+    for i in range(attack):
+        result[i] *= 0.5 - 0.5 * cos(pi * i / attack)
+    for i in range(release):
+        result[-1-i] *= 0.5 - 0.5 * cos(pi * i / release)
+    ceiling = min(1.0, peak_limit * 32767 / max(1.0, max(abs(v) for v in result)))
+    return array("h", (round(value * ceiling) for value in result))
+
+
+def prepare_motion(prepared, output_dir):
+    # A light rear-paw push, then a soft front/rear settling on the same grass.
+    jump = blend_paws(prepared, [(1, 0.0, 0.70, 1.10), (2, 0.012, 0.45, 1.16)], 0.16, 0.045)
+    land = blend_paws(prepared, [
+        (0, 0.0, 1.10, 0.96), (2, 0.014, 0.90, 0.98),
+        (1, 0.032, 0.85, 0.99), (2, 0.048, 0.60, 0.96),
+    ], 0.25, 0.075)
+    for name, samples in [("jump", jump), ("land", land)]:
+        save(output_dir / (name + ".wav"), samples)
+        print("%s.wav: %.3fs; peak %.4f" % (name, len(samples) / RATE, max(abs(v) for v in samples) / 32768))
+
+
 def prepare(source_dir, output_dir, ffmpeg, preview=None):
     if not shutil.which(str(ffmpeg)):
         raise ValueError("FFmpeg not found. Add it to PATH or pass --ffmpeg path/to/ffmpeg.")
@@ -76,6 +110,7 @@ def prepare(source_dir, output_dir, ffmpeg, preview=None):
         save(output_dir / ("step_%d.wav" % index), filtered)
         prepared.append(filtered)
         print("step_%d.wav: %.3fs; peak %.4f" % (index, len(filtered) / RATE, max(abs(v) for v in filtered) / 32768))
+    prepare_motion(prepared, output_dir)
     if preview:
         sequence = array("h", [0] * (RATE * 7))
         for n in range(12):

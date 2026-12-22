@@ -50,24 +50,6 @@ def chime(name, duration, notes):
     save(name, data)
 
 
-def movement(name, seed, duration, weight=1.0, airy=False):
-    rng = Random(seed)
-    data = [0.0] * round(duration*RATE)
-    smooth = 0.0
-    for i in range(len(data)):
-        t = i / RATE
-        white = rng.uniform(-1.0, 1.0)
-        smooth += 0.16 * (white - smooth)
-        attack = min(1.0, t/0.006)
-        decay = exp(-t*(20.0 if not airy else 10.0)) * max(0.0, 1.0-t/duration)
-        thump = sin(2*pi*(145*t-75*t*t)) * 0.25 * exp(-t*35.0)
-        rustle = (white-smooth)*0.14 + smooth*0.6
-        if airy:
-            thump *= 0.3
-        data[i] = attack*decay*(rustle+thump)*weight
-    save(name, data)
-
-
 def ambience():
     rng = Random(781)
     data = [0.0] * (RATE*24)
@@ -99,7 +81,5 @@ if __name__ == "__main__":
     chime("timeout", 0.8, [(i*0.15,pitch,0.35,0.27) for i,pitch in enumerate([659.25,523.25,392.0])])
     chime("game_over", 1.25, [(i*0.21,pitch,0.55,0.26) for i,pitch in enumerate([523.25,440,392,261.63])])
     chime("tick", 0.09, [(0,880,0.085,0.16)])
-    movement("jump", 512, 0.24, 0.9, airy=True)
-    movement("land", 711, 0.28, 1.6)
     ambience()
-    print("Generated 10 effects and ambience assets; music and paw sounds preserved in", OUT)
+    print("Generated 8 UI effects and ambience assets; music and fox movement preserved in", OUT)
