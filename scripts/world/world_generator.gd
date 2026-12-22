@@ -270,7 +270,7 @@ func _scent_cell(point: Vector2) -> Vector2i:
 	return Vector2i(((point + world_size * 0.5) / _step).round())
 
 
-func _scent_is_open(point: Vector2) -> bool:
+func _scent_is_open(point: Vector2, clearance: float = 0.32) -> bool:
 	var cell := Vector2i((point / 4.0).floor())
 	for x in range(-1, 2):
 		for y in range(-1, 2):
@@ -278,23 +278,49 @@ func _scent_is_open(point: Vector2) -> bool:
 			if not _scent_obstacle_bins.has(key):
 				continue
 			for obstacle: Vector3 in _scent_obstacle_bins[key]:
-				if point.distance_squared_to(Vector2(obstacle.x, obstacle.y)) < pow(obstacle.z + 0.32, 2):
+				if point.distance_squared_to(Vector2(obstacle.x, obstacle.y)) < pow(obstacle.z + clearance, 2):
 					return false
 	return true
 
 
-func is_scent_segment_open(from: Vector2, to: Vector2) -> bool:
+func is_scent_segment_open(from: Vector2, to: Vector2, clearance: float = 0.32) -> bool:
 	var count := maxi(1, ceili(from.distance_to(to) / 0.2))
 	var previous_height := get_height_at(from.x, from.y)
 	for i in range(1, count + 1):
 		var at := from.lerp(to, float(i) / count)
-		if absf(at.x) > world_size.x * 0.5 - 0.7 or absf(at.y) > world_size.y * 0.5 - 0.7 or not _scent_is_open(at):
+		if absf(at.x) > world_size.x * 0.5 - 0.7 or absf(at.y) > world_size.y * 0.5 - 0.7 or not _scent_is_open(at, clearance):
 			return false
 		var height := get_height_at(at.x, at.y)
 		if absf(height - previous_height) > from.distance_to(to) / count * 0.8 + 0.015:
 			return false
 		previous_height = height
 	return true
+
+
+func get_sniff_circle(origin: Vector3, yaw: float, radius: float = 0.9, letters: PackedVector3Array = PackedVector3Array()) -> PackedVector3Array:
+	var start := Vector2(origin.x, origin.z)
+	var forward := Vector2(-sin(yaw), -cos(yaw))
+	var right := Vector2(cos(yaw), -sin(yaw))
+	# Try both directions before reducing the circle; never push through an object.
+	for scale_factor in [1.0, 0.75, 0.5]:
+		for direction in [1.0, -1.0]:
+			var path := PackedVector3Array()
+			var previous := start
+			for i in range(49):
+				var angle := TAU * i / 48.0
+				var at: Vector2 = start + (right * direction * (1.0 - cos(angle)) + forward * sin(angle)) * clampf(radius, 0.45, 1.5) * scale_factor
+				var safe := is_scent_segment_open(previous, at, 0.6)
+				for letter in letters:
+					if at.distance_to(Vector2(letter.x, letter.z)) < 1.35:
+						safe = false
+						break
+				if not safe:
+					break
+				path.append(Vector3(at.x, get_height_at(at.x, at.y), at.y))
+				previous = at
+			if path.size() == 49:
+				return path
+	return PackedVector3Array()
 
 
 func _nearest_scent_cell(point: Vector2, connect: bool) -> Vector2i:
@@ -313,7 +339,7 @@ func _nearest_scent_cell(point: Vector2, connect: bool) -> Vector2i:
 	return nearest
 
 
-func get_scent_path(origin: Vector3, target: Vector3, max_length: float = 8.0) -> PackedVector3Array:
+func get_scent_path(origin: Vector3, target: Vector3, max_length: float = 15.0) -> PackedVector3Array:
 	var start := Vector2(origin.x, origin.z)
 	var goal := Vector2(target.x, target.z)
 	if start.distance_to(goal) <= 2.2 or _reachable_points.is_empty():

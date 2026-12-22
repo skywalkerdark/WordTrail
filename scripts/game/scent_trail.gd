@@ -1,5 +1,5 @@
 extends Node3D
-## Two retained draw batches: a flowing ribbon and 24 rising scent motes.
+## Two retained draw batches: a flowing ribbon and 40 rising scent motes.
 const SHADER = preload("res://assets/shaders/scent_trail.gdshader")
 @export var lifetime := 12.0
 var points := PackedVector3Array()
@@ -30,7 +30,7 @@ func _ready() -> void:
 	_motes.transform_format = MultiMesh.TRANSFORM_3D
 	_motes.use_colors = true
 	_motes.mesh = sphere
-	_motes.instance_count = 24
+	_motes.instance_count = 40
 	_particles = MultiMeshInstance3D.new()
 	_particles.multimesh = _motes
 	_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

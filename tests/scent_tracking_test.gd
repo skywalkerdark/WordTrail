@@ -20,13 +20,25 @@ func _length(points: PackedVector3Array) -> float:
 	return total
 func _check_path(world: Node, path: PackedVector3Array, goal: Vector3) -> void:
 	_check(path.size() > 1, "A reachable letter must have a scent hint.")
-	_check(_length(path) <= 8.001, "A hint must reveal at most eight metres.")
+	_check(_length(path) <= 15.001, "A hint must reveal at most fifteen metres.")
 	for i in range(1, path.size()):
 		var a := Vector2(path[i - 1].x, path[i - 1].z)
 		var b := Vector2(path[i].x, path[i].z)
 		_check(world.is_scent_segment_open(a, b) and world._is_open(b, 0.32, 0.0) and world._is_open(a.lerp(b, 0.5), 0.32, 0.0), "The visible scent route must stay clear of independently checked obstacle geometry.")
 		_check(b.distance_to(Vector2(goal.x, goal.z)) >= 2.19, "The hint must stop short of the letter.")
 		_check(absf(path[i].y - world.get_height_at(b.x, b.y)) < 0.04, "Scent must follow hills rather than cut below terrain.")
+func _finish_sniff(tracker: Node) -> void:
+	await _frames(ceili((tracker.sniff_duration - tracker.elapsed) * 60.0) + 5)
+func _check_circle(world: Node, path: PackedVector3Array, origin: Vector3) -> void:
+	_check(path.size() > 40, "An open spot must support a complete search circle.")
+	if path.is_empty():
+		return
+	_check(path[0].distance_to(path[-1]) < 0.001, "A search circle must return to its starting point.")
+	_check(Vector2(path[0].x - origin.x, path[0].z - origin.z).length() < 0.001, "A circle must begin at the fox, without a teleport.")
+	for i in range(1, path.size()):
+		var a := Vector2(path[i - 1].x, path[i - 1].z)
+		var b := Vector2(path[i].x, path[i].z)
+		_check(world.is_scent_segment_open(a, b, 0.6) and world._is_open(b, 0.6, 0.0), "A complete search circle must clear trunks, rocks, bushes and fences.")
 func _right() -> Area3D:
 	for pickup in _game.get_node("Letters").get_children():
 		if pickup.glyph == _game.lesson.expected_letter():
@@ -46,6 +58,7 @@ func _run() -> void:
 		var distance := Vector2(pickup.position.x, pickup.position.z).length()
 		_check(distance >= 4.32 and distance <= 28.8, "New letters must stay within the 15 to 100 percent annulus.")
 	var at: Vector3 = _game.player.position
+	var camera_yaw: float = _game.player.spring_arm.global_rotation.y
 	var mode: bool = _game.player.running_enabled
 	var goal: Vector3 = _right().position
 	var touch := InputEventScreenTouch.new()
@@ -59,27 +72,64 @@ func _run() -> void:
 	Input.action_press("ui_up")
 	Input.action_press("ui_accept")
 	_game.player.toggle_running_mode()
-	await _frames(45)
+	await _frames(90)
 	Input.action_release("ui_up")
 	Input.action_release("ui_accept")
-	_check(Vector2(_game.player.position.x - at.x, _game.player.position.z - at.z).length() < 0.001 and _game.player.is_on_floor(), "Movement and jumps must stay locked during sniffing.")
+	_check(Vector2(_game.player.position.x - at.x, _game.player.position.z - at.z).length() < 1.81 and _game.player.is_on_floor() and not _game.player._charging_jump, "Held movement and jump inputs must not override the automatic search circle.")
 	_check(_game.player.running_enabled == mode, "Sniffing must preserve the selected walk/run mode.")
 	_check(_game.player.fox_animator.state == &"sniff_ground" and _game.player.fox_animator._look_pitch > 0.2, "The fox must lower and sweep her nose over the ground.")
 	for leg in _game.player.fox_animator._legs:
 		_check(leg.reach_error < 0.06, "Sniffing must keep the paws planted within leg reach.")
 	var seconds: float = _game.lesson.seconds_left
 	var elapsed: float = tracker.elapsed
+	var paused_transform: Transform3D = _game.player.global_transform
 	_game.get_node("PauseMenu").set_paused(true)
 	await _frames(30)
 	_check(_game.lesson.seconds_left == seconds and tracker.elapsed == elapsed, "Pause must freeze the lesson and the sniff animation clock.")
 	_check(not tracker.request_hint(), "Pause must block new hints.")
+	_check(_game.player.global_transform.is_equal_approx(paused_transform), "Pause must freeze the circle position and heading.")
 	_game.get_node("PauseMenu").set_paused(false)
-	await _frames(85)
+	_game.player.spring_arm.orbit(Vector2(200, 0))
+	_check(absf(angle_difference(camera_yaw, _game.player.spring_arm.global_rotation.y)) < 0.001, "An inactive drag must not rotate the camera during tracking.")
+	_game.player.spring_arm.begin_orbit()
+	_game.player.spring_arm.orbit(Vector2(50, 0))
+	_check(absf(angle_difference(camera_yaw, _game.player.spring_arm.global_rotation.y)) > 0.1, "Manual camera orbit must work during the search circle.")
+	_game.player.spring_arm.end_orbit()
+	camera_yaw = _game.player.spring_arm.global_rotation.y
+	var walked := 0.0
+	var turned := 0.0
+	var previous: Vector3 = _game.player.position
+	var previous_yaw: float = _game.player.rotation.y
+	var max_reach := 0.0
+	var paw_contacts := [0]
+	_game.player.fox_animator.paw_landed.connect(func(_foot, _run): paw_contacts[0] += 1)
+	Input.action_press("ui_right")
+	while tracker.elapsed < tracker.sniff_duration * 0.95:
+		await _frames(1)
+		var step: float = _game.player.position.distance_to(previous)
+		walked += step
+		turned += absf(angle_difference(previous_yaw, _game.player.rotation.y))
+		_check(step < 0.04 and _game.player.is_on_floor(), "The fox must walk the loop through physics without teleporting or hopping.")
+		_check(absf(angle_difference(camera_yaw, _game.player.spring_arm.global_rotation.y)) < 0.001, "The camera must hold its direction rather than orbit with the searching fox.")
+		for leg in _game.player.fox_animator._legs:
+			max_reach = maxf(max_reach, leg.reach_error)
+		previous = _game.player.position
+		previous_yaw = _game.player.rotation.y
+	Input.action_release("ui_right")
+	_check(walked > 4.5 and turned > 5.5, "The fox must actually walk and turn around a full search loop.")
+	_check(max_reach < 0.08 and paw_contacts[0] >= 8, "Short walking steps must keep paws within reach and generate real contacts.")
+	_check(Vector2(_game.player.position.x - at.x, _game.player.position.z - at.z).length() < 0.04 and absf(angle_difference(tracker._start_yaw, _game.player.rotation.y)) < 0.01, "The loop must finish at its original position and heading.")
 	_check(_game.player.fox_animator.state == &"sniff_air" and _game.player.fox_animator._look_pitch < 0.1, "The fox must lift her nose to sniff the air.")
-	await _frames(55)
+	await _finish_sniff(tracker)
 	_check(not tracker.sniffing and not _game.player.tracking_active and _game.player.controls_enabled, "A finished sniff must restore movement.")
 	_check(tracker.trail.visible, "The scent must appear after sniffing.")
+	var before_orbit: float = _game.player.spring_arm.global_rotation.y
+	_game.player.spring_arm.begin_orbit()
+	_game.player.spring_arm.orbit(Vector2(50, 0))
+	_check(absf(angle_difference(before_orbit, _game.player.spring_arm.global_rotation.y)) > 0.1, "Manual camera orbit must remain available after a search circle.")
+	_game.player.spring_arm.end_orbit()
 	_check_path(_game.world, tracker.trail.points, goal)
+	_check(_length(tracker.trail.points) > 14.9, "A distant letter must show the full new fifteen-metre trail.")
 	var chord: float = tracker.trail.points[0].distance_to(tracker.trail.points[-1])
 	_check(_length(tracker.trail.points) > chord * 1.01, "The scent must bend rather than form a shortest straight pointer.")
 	var age: float = tracker.trail.age
@@ -93,12 +143,19 @@ func _run() -> void:
 	_check(not tracker.trail.visible and not _game.player.tracking_active, "Picking a letter must clear the previous wave's scent immediately.")
 	await _frames()
 	_check(tracker.request_hint(), "The next letter must support another hint.")
+	await _frames(210)
+	var cancel_yaw: float = _game.player.spring_arm.global_rotation.y
 	_game.lesson.advance_time(301.0)
 	_check(not tracker.sniffing and not _game.player.tracking_active, "Timeout must cancel an unfinished sniff.")
+	for i in range(4):
+		await _frames(1)
+		var yaw: float = _game.player.spring_arm.global_rotation.y
+		_check(absf(angle_difference(cancel_yaw, yaw)) < 0.12, "Cancelling a half-complete circle must resume the camera without an instant angle snap.")
+		cancel_yaw = yaw
 	await _frames()
 	for i in range(4):
 		_check(tracker.request_hint(), "A fresh wave must allow a hint.")
-		await _frames(175)
+		await _finish_sniff(tracker)
 		_check(tracker.trail.get_children().map(func(node): return node.get_instance_id()) == retained and tracker.trail._mesh.get_instance_id() == mesh_id, "Repeated hints must reuse their visual nodes and mesh.")
 		tracker.cancel()
 	_check(not tracker.trail.visible and not _game.player.tracking_active, "Cancellation must clear both pose and visuals.")
@@ -108,7 +165,7 @@ func _run() -> void:
 	button.disabled = false
 	button._input(key)
 	_check(tracker.sniffing, "The physical F key must start the same hint as touch.")
-	await _frames(175)
+	await _finish_sniff(tracker)
 	await _frames(730)
 	_check(not tracker.trail.visible and tracker.trail.points.is_empty(), "Scent must disappear after its finite lifetime.")
 
@@ -132,6 +189,19 @@ func _run() -> void:
 		for point in positions:
 			var distance := Vector2(point.x - corner.x, point.z - corner.z).length()
 			_check(distance >= 4.32 and distance <= 28.8, "Crowded-corner fallbacks must retain the radius and exclusion zone.")
+	_check_circle(world, world.get_sniff_circle(Vector3.ZERO, 0.0), Vector3.ZERO)
+	# Force a right-hand obstruction; the full left-hand loop should be chosen.
+	world._obstacles.append(Vector3(1.2, 0, 0.45))
+	world._build_scent_grid()
+	var detour: PackedVector3Array = world.get_sniff_circle(Vector3.ZERO, 0.0)
+	_check_circle(world, detour, Vector3.ZERO)
+	_check(not detour.is_empty() and detour[detour.size() / 2].x < -1.5, "An obstructed right loop must select the open left loop.")
+	var fence_origin := Vector3(29, 0, 0)
+	_check_circle(world, world.get_sniff_circle(fence_origin, 0.0), fence_origin)
+	var nearby_letters := PackedVector3Array()
+	for i in range(8):
+		nearby_letters.append(Vector3(sin(TAU * i / 8.0), 1.0, cos(TAU * i / 8.0)))
+	_check(world.get_sniff_circle(Vector3.ZERO, 0.0, 0.9, nearby_letters).is_empty(), "A cramped search must stay in place instead of accidentally touching a letter.")
 	world.free()
 	# A result modal must cancel the pose and keep hints unavailable.
 	tracker.cancel()

@@ -103,10 +103,10 @@ func _ready() -> void:
 	_last_position = _actor.global_position
 
 
-func set_sniffing(active: bool, duration: float = 2.8) -> void:
+func set_sniffing(active: bool, duration: float = 7.2) -> void:
 	sniffing = active
 	if active:
-		_sniff_speed = 2.8 / maxf(duration, 0.1)
+		_sniff_speed = 1.0 / maxf(duration, 0.1)
 		_sniff_clock = 0.0
 		idle_time = 0.0
 
@@ -117,8 +117,8 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	if sniffing:
 		_sniff_clock += delta * _sniff_speed
 	_sniff_weight = move_toward(_sniff_weight, 1.0 if sniffing else 0.0, delta * 5.0)
-	_sniff_ground = smoothstep(0.0, 0.35, _sniff_clock) * (1.0 - smoothstep(1.25, 1.65, _sniff_clock)) * _sniff_weight
-	_sniff_air = smoothstep(1.55, 1.85, _sniff_clock) * (1.0 - smoothstep(2.25, 2.65, _sniff_clock)) * _sniff_weight
+	_sniff_ground = smoothstep(0.0, 0.07, _sniff_clock) * (1.0 - smoothstep(0.80, 0.87, _sniff_clock)) * _sniff_weight
+	_sniff_air = smoothstep(0.85, 0.91, _sniff_clock) * (1.0 - smoothstep(0.97, 1.0, _sniff_clock)) * _sniff_weight
 	var grounded := _actor.is_on_floor()
 	var horizontal := Vector3(displacement.x, 0.0, displacement.z)
 	var speed := horizontal.length() / maxf(delta, 0.0001)
@@ -139,6 +139,7 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	if horizontal.length() > 0.0001:
 		_travel_direction = horizontal.normalized()
 	var stride := lerpf(walk_stride, run_stride, _run_weight)
+	stride = lerpf(stride, walk_stride * 0.65, _sniff_weight)
 	var distance := horizontal.length() + absf(yaw_delta) * 0.32 * (0.2 if moving else 1.0)
 	_turn_rate = yaw_delta / maxf(delta, 0.0001)
 	if grounded:
@@ -163,7 +164,7 @@ func _update_state(grounded: bool, moving: bool, turning: bool, running: bool, p
 	elif _landing > 0.15:
 		state = &"landing"
 	elif sniffing:
-		state = &"sniff_ground" if _sniff_clock < 1.6 else &"sniff_air"
+		state = &"sniff_ground" if _sniff_clock < 0.85 else &"sniff_air"
 	elif moving:
 		state = &"run" if running else &"walk"
 	elif turning:
@@ -201,7 +202,7 @@ func _animate_body(delta: float, preparation: float, grounded: bool) -> void:
 	var walk_bob := cos(phase * 2.0) * 0.0025 * movement_weight
 	var bob := lerpf(walk_bob, _gallop_height(gait_phase), gallop)
 	var height := lerpf(-0.008, -0.02, movement_weight) + breathing + bob
-	height -= preparation * 0.026 + _landing * 0.03 + _sniff_ground * 0.035
+	height -= preparation * 0.026 + _landing * 0.03 + _sniff_ground * lerpf(0.035, 0.022, movement_weight)
 	_body_height = lerpf(_body_height, height, 1.0 - exp(-lerpf(20.0, 40.0, gallop) * delta))
 	var hips: int = _bones["hips"]
 	_skeleton.set_bone_pose_position(hips, _base_poses[hips].origin + Vector3.UP * _body_height)
@@ -229,17 +230,17 @@ func _pulse(time_value: float, start: float, duration: float) -> float:
 func _animate_expression(delta: float) -> void:
 	var t := fposmod(maxf(idle_time - idle_delay, 0.0), 10.0)
 	var look := (_pulse(t, 0.3, 2.0) - _pulse(t, 2.6, 2.0)) * 0.48 * _bored_weight
-	look += sin(_sniff_clock * 4.2) * (_sniff_ground * 0.28 + _sniff_air * 0.14)
+	look += sin(_sniff_clock * TAU * 4.0) * (_sniff_ground * 0.28 + _sniff_air * 0.14)
 	var sniff := _pulse(t, 4.8, 2.0) * _bored_weight
 	var curious := _pulse(t, 0.0, 1.4) * _bored_weight
 	var gallop := _run_weight * movement_weight * (1.0 - _air_weight)
 	var head_balance := -(_body_pitch + _spine_flex * 0.03) * gallop * 0.7
 	_look_yaw = lerpf(_look_yaw, look, 1.0 - exp(-7.0 * delta))
-	_look_pitch = lerpf(_look_pitch, sniff * 0.42 + _sniff_ground * (1.0 + sin(_sniff_clock * 23.0) * 0.025) - _sniff_air * 0.3, 1.0 - exp(-7.0 * delta))
+	_look_pitch = lerpf(_look_pitch, sniff * 0.42 + _sniff_ground * (1.0 + sin(_sniff_clock * TAU * 24.0) * 0.025) - _sniff_air * 0.3, 1.0 - exp(-7.0 * delta))
 	_rotate_global(_bones["neck"], Quaternion(Vector3.UP, _look_yaw * 0.4) * Quaternion(Vector3.RIGHT, _look_pitch * 0.55 + head_balance))
 	_rotate_global(_bones["head"], Quaternion(Vector3.UP, _look_yaw * 0.6)
 		* Quaternion(Vector3.RIGHT, _look_pitch * 0.45 + sin(_clock * 2.3) * 0.008)
-		* Quaternion(Vector3.FORWARD, curious * 0.1))
+		* Quaternion(Vector3.FORWARD, curious * 0.1 + sin(_sniff_clock * TAU * 3.0) * _sniff_ground * 0.035))
 	var tail_amplitude := lerpf(0.045, 0.08, movement_weight) + _sniff_weight * 0.025 + _bored_weight * _pulse(t, 6.8, 2.4) * 0.23
 	for index in range(4):
 		var wag := sin(_clock * (3.3 + _bored_weight * 1.8) - index * 0.45) * tail_amplitude * (1.0 - gallop * 0.75)
@@ -315,7 +316,7 @@ func _animate_leg(leg: Dictionary, stride: float, turn_rate: float, _delta: floa
 			# remain locked to the ground. This also keeps blends within leg reach.
 			target = neutral_world + (leg["swing_relative_start"] as Vector3).lerp(
 				touchdown["position"] - neutral_world, progress)
-			target.y += sin(swing * PI) * lerpf(walk_step_height, run_step_height, _run_weight)
+			target.y += sin(swing * PI) * lerpf(lerpf(walk_step_height, 0.065, _sniff_weight), run_step_height, _run_weight)
 			foot_pitch = lerpf(sin(swing * TAU) * 0.15, -sin(swing * PI) * (0.55 if leg["front"] else 0.3), _run_weight)
 		else:
 			if leg["was_swinging"]:

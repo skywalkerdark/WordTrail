@@ -20,6 +20,8 @@ const ROTATION_SPEED = 2.5
 var camera_dragging = false
 var controls_enabled := true
 var tracking_active := false
+var _tracking_goal := Vector3.ZERO
+var _tracking_heading := 0.0
 var _jump_charge := 0.0
 var _charging_jump := false
 
@@ -69,9 +71,18 @@ func _physics_process(delta):
 
 	var target_speed := run_speed if running_enabled and move_input > 0.0 else walk_speed
 	var target_velocity := direction * target_speed
+	if tracking_active:
+		var difference := _tracking_goal - global_position
+		target_velocity = Vector3(difference.x, 0, difference.z) / maxf(delta, 0.001)
+		target_velocity = target_velocity.limit_length(walk_speed)
+		rotation.y = rotate_toward(rotation.y, _tracking_heading, ROTATION_SPEED * delta)
 	var rate := acceleration if absf(move_input) > 0.05 else deceleration
 	velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
+	if tracking_active:
+		# Follow the prevalidated loop through ordinary collision-aware movement.
+		velocity.x = target_velocity.x
+		velocity.z = target_velocity.z
 	var fall_speed := velocity.y
 
 	move_and_slide()
@@ -87,16 +98,25 @@ func _physics_process(delta):
 		angle_difference(previous_yaw, rotation.y), preparation, landing_speed, input_active)
 
 
-func set_tracking(active: bool, duration: float = 2.8) -> void:
+func set_tracking(active: bool, duration: float = 7.2) -> void:
+	var was_tracking := tracking_active
 	tracking_active = active
+	_tracking_goal = global_position
+	_tracking_heading = global_rotation.y
+	if active or was_tracking:
+		velocity.x = 0.0
+		velocity.z = 0.0
 	fox_animator.set_sniffing(active, duration)
 	if active:
 		_charging_jump = false
 		_jump_charge = 0.0
-		velocity.x = 0.0
-		velocity.z = 0.0
 		joystick.reset()
 		Input.action_release("ui_accept")
+
+
+func set_tracking_target(destination: Vector3, heading: float) -> void:
+	_tracking_goal = destination
+	_tracking_heading = heading
 
 
 func toggle_running_mode() -> void:

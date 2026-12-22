@@ -18,6 +18,7 @@ var _world_yaw := 0.0
 var _pitch := 0.0
 var _orbiting := false
 var _returning_from_orbit := false
+var _was_tracking := false
 
 
 func _ready() -> void:
@@ -34,7 +35,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not _orbiting:
+	if _was_tracking and not _actor.tracking_active:
+		# A timeout may interrupt the loop at any heading. Recover without a yaw snap.
+		_returning_from_orbit = true
+	_was_tracking = _actor.tracking_active
+	# Hold the view while the fox circles, instead of revolving around her.
+	if not _orbiting and not _actor.tracking_active:
 		var target_yaw := _actor.global_rotation.y + _home_rotation.y
 		var blend := 1.0 - exp(-follow_speed * delta)
 		_world_yaw = lerp_angle(_world_yaw, target_yaw, blend)

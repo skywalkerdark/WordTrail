@@ -22,14 +22,14 @@ func _preview() -> void:
 	_game.hud.hide()
 	_camera = Camera3D.new()
 	_game.add_child(_camera)
-	_camera.position = _game.player.position + Vector3(2.7, 1.05, -1.3)
-	_camera.look_at(_game.player.position + Vector3(0, 0.5, 0))
+	_camera.position = _game.player.position + Vector3(4.2, 2.2, -3.2)
+	_camera.look_at(_game.player.position + Vector3(0.7, 0.4, 0))
 	_camera.fov = 40.0
 	_camera.current = true
 	await _frames(35)
 	_game.get_node("ScentTracker").request_hint()
 	var previous := 0
-	for frame in [6, 36, 66, 102, 132, 162]:
+	for frame in [30, 100, 175, 250, 325, 405]:
 		await _frames(frame - previous)
 		previous = frame
 		var shot := root.get_texture().get_image()
