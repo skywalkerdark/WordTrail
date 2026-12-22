@@ -10,6 +10,11 @@
 [ext_resource type="Script" path="res://scripts/ui/word_hud.gd" id="9_hud"]
 [ext_resource type="Script" path="res://scripts/ui/controls/run_button.gd" id="10_run"]
 
+[ext_resource type="Script" path="res://scripts/game/scent_tracker.gd" id="11_scent"]
+[ext_resource type="Script" path="res://scripts/game/scent_trail.gd" id="12_trail"]
+[ext_resource type="Script" path="res://scripts/ui/controls/scent_button.gd" id="13_scent_button"]
+[ext_resource type="Texture2D" path="res://assets/icons/scent.svg" id="14_scent_icon"]
+
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_meadow"]
 sky_top_color = Color(0.32, 0.67, 0.9, 1)
 sky_horizon_color = Color(0.8, 0.9, 0.94, 1)
@@ -196,6 +201,36 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_lquwl")
 action_mode = 0
 text = "↑"
 script = ExtResource("4_1bvp3")
+
+[node name="ScentButton" type="Button" parent="MobileControls"]
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -292.0
+offset_right = -102.0
+offset_bottom = -224.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 0.94, 0.8, 1)
+theme_override_colors/font_disabled_color = Color(0.7, 0.77, 0.67, 1)
+theme_override_font_sizes/font_size = 23
+theme_override_constants/icon_max_width = 32
+theme_override_styles/normal = SubResource("StyleBoxFlat_mode_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_mode_running")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_mode_running")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_mode_normal")
+icon = ExtResource("14_scent_icon")
+expand_icon = true
+script = ExtResource("13_scent_button")
+
+[node name="ScentTracker" type="Node" parent="."]
+script = ExtResource("11_scent")
+
+[node name="ScentTrail" type="Node3D" parent="ScentTracker"]
+script = ExtResource("12_trail")
 
 [node name="WordGame" type="Node" parent="."]
 script = ExtResource("8_words")

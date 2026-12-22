@@ -4,7 +4,8 @@ const LETTER = preload("res://scripts/game/letter_pickup.gd")
 const RULES = preload("res://scripts/game/word_game.gd")
 
 ## Zero scatters letters across the entire location; the default keeps the hunt nearby.
-@export var letter_spawn_radius := 24.0
+@export var letter_spawn_radius := 28.8
+@export_range(0.0, 0.9) var letter_min_radius_ratio := 0.15
 ## A living title-screen backdrop; no lesson or timer is started here.
 @export var menu_preview := false
 
@@ -55,6 +56,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	# Safety net, including when testing new terrain settings.
 	if player.position.y < -15.0:
+		$ScentTracker.cancel()
 		player.position = world.get_spawn_position()
 		player.velocity = Vector3.ZERO
 	if _contact_shadow != null:
@@ -107,6 +109,7 @@ func _update_contact_shadow() -> void:
 
 
 func _on_word_started() -> void:
+	$ScentTracker.cancel()
 	hud.close_result()
 	_set_controls(true)
 	_wave_id += 1
@@ -119,7 +122,7 @@ func _replace_wave() -> void:
 	if lesson.state != RULES.State.PLAYING:
 		return
 	var choices: Array[String] = lesson.make_letter_choices()
-	var positions: Array[Vector3] = world.get_letter_positions(choices.size(), player.position, letter_spawn_radius)
+	var positions: Array[Vector3] = world.get_letter_positions(choices.size(), player.position, letter_spawn_radius, letter_spawn_radius * letter_min_radius_ratio)
 	if positions.size() != choices.size():
 		push_error("Cannot create a complete letter wave with these world settings.")
 		return
@@ -185,6 +188,7 @@ func _on_letter_timed_out() -> void:
 
 
 func _deactivate_letters() -> void:
+	$ScentTracker.cancel()
 	for pickup in $Letters.get_children():
 		pickup.deactivate()
 

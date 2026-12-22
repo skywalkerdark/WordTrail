@@ -38,6 +38,8 @@ var _rows: int
 var _step := Vector2.ZERO
 var _terrain_body: StaticBody3D
 var _reachable_points: Array[Vector3] = []
+var _scent_grid := AStarGrid2D.new()
+var _scent_obstacle_bins: Dictionary = {}
 
 
 func generate() -> void:
@@ -70,6 +72,7 @@ func generate() -> void:
 	_flush_batches()
 	_bake_tree_shadows()
 	_build_walkable_points()
+	_build_scent_grid()
 	print("Meadow seed: ", active_seed, " | objects: ", placed_counts)
 
 
@@ -209,13 +212,13 @@ func _build_walkable_points() -> void:
 				queue.append(neighbour)
 
 
-func get_letter_positions(count: int, avoid_position: Vector3, max_radius: float = 0.0) -> Array[Vector3]:
+func get_letter_positions(count: int, avoid_position: Vector3, max_radius: float = 0.0, min_radius: float = -1.0) -> Array[Vector3]:
 	if count <= 0:
 		return []
 	var positions: Array[Vector3] = []
-	# If a crowded corner cannot fit a nearby wave, widen the search instead
-	# of dropping the required letter or spawning overlapping pickups.
-	for settings in [Vector2(max_radius, 3.5), Vector2(max_radius, 2.2), Vector2(0.0, 2.2)]:
+	var minimum := maxf(2.5, max_radius * 0.15 if min_radius < 0.0 else min_radius)
+	# Relax letter spacing in crowded corners, retaining the requested annulus.
+	for settings in [Vector2(max_radius, 3.5), Vector2(max_radius, 2.2), Vector2(max_radius, 1.5)]:
 		var search_radius: float = settings.x
 		var spacing: float = settings.y
 		# Lazy Fisher-Yates: stop as soon as ten valid positions are found.
@@ -227,7 +230,7 @@ func get_letter_positions(count: int, avoid_position: Vector3, max_radius: float
 			swaps[j] = swaps.get(i, i)
 			var point := _reachable_points[index]
 			var distance := Vector2(point.x - avoid_position.x, point.z - avoid_position.z).length()
-			if distance < 2.5 or (search_radius > 0.0 and distance > maxf(search_radius, 12.0)):
+			if distance < minimum or (search_radius > 0.0 and distance > search_radius):
 				continue
 			if not _is_open(Vector2(point.x, point.z), 0.8, 0.25):
 				continue
@@ -242,6 +245,156 @@ func get_letter_positions(count: int, avoid_position: Vector3, max_radius: float
 					return positions
 	push_error("Not enough reachable space for %d letters; found %d." % [count, positions.size()])
 	return positions
+
+
+func _build_scent_grid() -> void:
+	_scent_obstacle_bins.clear()
+	for obstacle in _obstacles:
+		var cell := Vector2i((Vector2(obstacle.x, obstacle.y) / 4.0).floor())
+		if not _scent_obstacle_bins.has(cell):
+			_scent_obstacle_bins[cell] = []
+		_scent_obstacle_bins[cell].append(obstacle)
+	_scent_grid.region = Rect2i(0, 0, _columns + 1, _rows + 1)
+	_scent_grid.cell_size = _step
+	_scent_grid.offset = -world_size * 0.5
+	_scent_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_scent_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_scent_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_scent_grid.update()
+	_scent_grid.fill_solid_region(_scent_grid.region)
+	for point in _reachable_points:
+		_scent_grid.set_point_solid(_scent_cell(Vector2(point.x, point.z)), false)
+
+
+func _scent_cell(point: Vector2) -> Vector2i:
+	return Vector2i(((point + world_size * 0.5) / _step).round())
+
+
+func _scent_is_open(point: Vector2) -> bool:
+	var cell := Vector2i((point / 4.0).floor())
+	for x in range(-1, 2):
+		for y in range(-1, 2):
+			var key := cell + Vector2i(x, y)
+			if not _scent_obstacle_bins.has(key):
+				continue
+			for obstacle: Vector3 in _scent_obstacle_bins[key]:
+				if point.distance_squared_to(Vector2(obstacle.x, obstacle.y)) < pow(obstacle.z + 0.32, 2):
+					return false
+	return true
+
+
+func is_scent_segment_open(from: Vector2, to: Vector2) -> bool:
+	var count := maxi(1, ceili(from.distance_to(to) / 0.2))
+	var previous_height := get_height_at(from.x, from.y)
+	for i in range(1, count + 1):
+		var at := from.lerp(to, float(i) / count)
+		if absf(at.x) > world_size.x * 0.5 - 0.7 or absf(at.y) > world_size.y * 0.5 - 0.7 or not _scent_is_open(at):
+			return false
+		var height := get_height_at(at.x, at.y)
+		if absf(height - previous_height) > from.distance_to(to) / count * 0.8 + 0.015:
+			return false
+		previous_height = height
+	return true
+
+
+func _nearest_scent_cell(point: Vector2, connect: bool) -> Vector2i:
+	var direct := _scent_cell(point)
+	if _scent_grid.is_in_boundsv(direct) and not _scent_grid.is_point_solid(direct):
+		if not connect or is_scent_segment_open(point, _scent_grid.get_point_position(direct)):
+			return direct
+	var nearest := Vector2i(-1, -1)
+	var distance := 36.0 if connect else INF
+	for candidate in _reachable_points:
+		var at := Vector2(candidate.x, candidate.z)
+		var squared := point.distance_squared_to(at)
+		if squared < distance and (not connect or is_scent_segment_open(point, at)):
+			distance = squared
+			nearest = _scent_cell(at)
+	return nearest
+
+
+func get_scent_path(origin: Vector3, target: Vector3, max_length: float = 8.0) -> PackedVector3Array:
+	var start := Vector2(origin.x, origin.z)
+	var goal := Vector2(target.x, target.z)
+	if start.distance_to(goal) <= 2.2 or _reachable_points.is_empty():
+		return PackedVector3Array()
+	var start_id := _nearest_scent_cell(start, true)
+	var goal_id := _nearest_scent_cell(goal, false)
+	if start_id.x < 0 or goal_id.x < 0:
+		return PackedVector3Array()
+	var forward := start.direction_to(goal)
+	var side := Vector2(-forward.y, forward.x)
+	var route := PackedVector2Array()
+	var sign_value := -1.0 if _rng.randf() < 0.5 else 1.0
+	# A side waypoint deliberately avoids revealing the direct/shortest route.
+	for sign_offset in [sign_value, -sign_value]:
+		var waypoint: Vector2 = start + forward * minf(4.0, start.distance_to(goal) * 0.35) + side * sign_offset * _rng.randf_range(2.2, 3.5)
+		var via := _nearest_scent_cell(waypoint, false)
+		var first := _scent_grid.get_point_path(start_id, via)
+		# Prefer a different exit from the detour, avoiding a there-and-back spur.
+		var blocked: Array[Vector2i] = []
+		for point in first:
+			var cell := _scent_cell(point)
+			if cell != via and cell != goal_id:
+				_scent_grid.set_point_solid(cell, true)
+				blocked.append(cell)
+		var second := _scent_grid.get_point_path(via, goal_id)
+		for cell in blocked:
+			_scent_grid.set_point_solid(cell, false)
+		if first.size() > 1 and second.size() > 1:
+			route = first
+			for i in range(1, second.size()):
+				route.append(second[i])
+			break
+	if route.is_empty():
+		route = _scent_grid.get_point_path(start_id, goal_id)
+	if route.is_empty():
+		return PackedVector3Array()
+	route.insert(0, start)
+	var prefix := PackedVector2Array([route[0]])
+	var prefix_length := 0.0
+	for i in range(1, route.size()):
+		prefix.append(route[i])
+		prefix_length += route[i - 1].distance_to(route[i])
+		if prefix_length > max_length + 3.0:
+			break
+	route = prefix
+	# Round grid corners only where the shortcut is safe for the fox.
+	for pass_index in range(2):
+		var rounded := PackedVector2Array([route[0]])
+		for i in range(1, route.size() - 1):
+			var before := route[i].lerp(route[i - 1], 0.22)
+			var after := route[i].lerp(route[i + 1], 0.22)
+			if is_scent_segment_open(rounded[-1], before) and is_scent_segment_open(before, after) and is_scent_segment_open(after, route[i + 1]):
+				rounded.append(before)
+				rounded.append(after)
+			else:
+				rounded.append(route[i])
+		rounded.append(route[-1])
+		route = rounded
+	var result := PackedVector3Array([Vector3(start.x, get_height_at(start.x, start.y), start.y)])
+	var travelled := 0.0
+	for i in range(1, route.size()):
+		var count := maxi(1, ceili(route[i - 1].distance_to(route[i]) / 0.25))
+		for j in range(1, count + 1):
+			var at := route[i - 1].lerp(route[i], float(j) / count)
+			var previous := Vector2(result[-1].x, result[-1].z)
+			var direction := route[i - 1].direction_to(route[i])
+			var drift := Vector2(-direction.y, direction.x) * sin(travelled * 1.6) * 0.18 * smoothstep(0.0, 0.8, travelled)
+			if is_scent_segment_open(previous, at + drift):
+				at += drift
+			if at.distance_to(goal) < 2.2 or not is_scent_segment_open(previous, at):
+				return result
+			var next := Vector3(at.x, get_height_at(at.x, at.y), at.y)
+			var length := result[-1].distance_to(next)
+			if travelled + length > max_length:
+				next = result[-1].lerp(next, (max_length - travelled) / maxf(length, 0.001))
+				result.append(next)
+				return result
+			if length > 0.001:
+				result.append(next)
+				travelled += length
+	return result
 
 
 func _create_terrain() -> void:

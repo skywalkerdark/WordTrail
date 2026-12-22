@@ -19,6 +19,7 @@ const ROTATION_SPEED = 2.5
 
 var camera_dragging = false
 var controls_enabled := true
+var tracking_active := false
 var _jump_charge := 0.0
 var _charging_jump := false
 
@@ -32,10 +33,11 @@ func _ready():
 
 
 func _physics_process(delta):
+	var movement_enabled := controls_enabled and not tracking_active
 	var was_grounded := is_on_floor()
 	var previous_position := global_position
 	var previous_yaw := rotation.y
-	if not controls_enabled:
+	if not movement_enabled:
 		_charging_jump = false
 		_jump_charge = 0.0
 	# Гравитация
@@ -43,7 +45,7 @@ func _physics_process(delta):
 		velocity.y -= GRAVITY * delta
 
 	# Прыжок
-	if controls_enabled and Input.is_action_just_pressed("ui_accept") and was_grounded and not _charging_jump:
+	if movement_enabled and Input.is_action_just_pressed("ui_accept") and was_grounded and not _charging_jump:
 		_charging_jump = true
 		_jump_charge = jump_anticipation
 	if _charging_jump:
@@ -54,13 +56,13 @@ func _physics_process(delta):
 			jumped.emit()
 
 	# Поворот влево и вправо
-	var joystick_direction: Vector2 = joystick.get("direction") if controls_enabled else Vector2.ZERO
-	var turn = Input.get_axis("ui_left", "ui_right") if controls_enabled else 0.0
+	var joystick_direction: Vector2 = joystick.get("direction") if movement_enabled else Vector2.ZERO
+	var turn = Input.get_axis("ui_left", "ui_right") if movement_enabled else 0.0
 	turn = clamp(turn + joystick_direction.x, -1.0, 1.0)
 	rotation.y -= turn * ROTATION_SPEED * delta
 
 	# Движение вперёд и назад относительно направления персонажа
-	var move_input = Input.get_axis("ui_down", "ui_up") if controls_enabled else 0.0
+	var move_input = Input.get_axis("ui_down", "ui_up") if movement_enabled else 0.0
 	move_input = clamp(move_input - joystick_direction.y, -1.0, 1.0)
 
 	var direction: Vector3 = -global_transform.basis.z * move_input
@@ -85,8 +87,20 @@ func _physics_process(delta):
 		angle_difference(previous_yaw, rotation.y), preparation, landing_speed, input_active)
 
 
+func set_tracking(active: bool, duration: float = 2.8) -> void:
+	tracking_active = active
+	fox_animator.set_sniffing(active, duration)
+	if active:
+		_charging_jump = false
+		_jump_charge = 0.0
+		velocity.x = 0.0
+		velocity.z = 0.0
+		joystick.reset()
+		Input.action_release("ui_accept")
+
+
 func toggle_running_mode() -> void:
-	if not controls_enabled or get_tree().paused:
+	if not controls_enabled or tracking_active or get_tree().paused:
 		return
 	running_enabled = not running_enabled
 	running_mode_changed.emit(running_enabled)

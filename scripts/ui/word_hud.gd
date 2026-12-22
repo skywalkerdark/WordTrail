@@ -441,3 +441,10 @@ func _settle_reward() -> void:
 		_set_score(_reward_total)
 	_score_value.modulate = Color.WHITE
 	_reward_layer.hide()
+
+
+func show_scent_notice(caption: String) -> void:
+	_notice_text.text = caption
+	_notice_text.add_theme_color_override("font_color", Color("bff5df"))
+	_notice.show()
+	_notice_timer.start()
