@@ -13,9 +13,11 @@ const GAME_OVER = preload("res://assets/audio/game_over.wav")
 const TICK = preload("res://assets/audio/tick.wav")
 const JUMP = preload("res://assets/audio/jump.wav")
 const LAND = preload("res://assets/audio/land.wav")
+const SNIFF = preload("res://assets/audio/sniff.wav")
 const STEPS: Array[AudioStream] = [preload("res://assets/audio/step_1.wav"), preload("res://assets/audio/step_2.wav"), preload("res://assets/audio/step_3.wav")]
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
+var _sniff: AudioStreamPlayer
 var _speech: AudioStreamPlayer
 var _voices: Array[AudioStreamPlayer] = []
 var _footsteps: Array[AudioStreamPlayer] = []
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_ambience = _player("WordTrailEffects")
 	_ambience.stream = AMBIENCE
 	_ambience.volume_db = -8.0
+	_sniff = _player("WordTrailEffects")
 	for i in range(4):
 		_voices.append(_player("WordTrailEffects"))
 		# Four paws may overlap briefly while the gait changes into a gallop.
@@ -88,6 +91,7 @@ func set_gameplay(active: bool) -> void:
 	stop_word()
 	# Stop short movement sounds when a result or a scene transition interrupts.
 	stop_movement()
+	stop_sniff()
 	for voice in _voices:
 		voice.stop()
 
@@ -145,6 +149,20 @@ func play_motion(stream: AudioStream, gain_db: float = 0.0) -> void:
 	_motion_voice = (_motion_voice + 1) % _motion.size()
 
 
+func play_sniff() -> void:
+	if not _allowed(true) or not is_instance_valid(_sniff):
+		return
+	_sniff.stream = SNIFF
+	_sniff.volume_db = -9.0
+	_sniff.pitch_scale = _rng.randf_range(0.96, 1.04)
+	_sniff.play()
+
+
+func stop_sniff() -> void:
+	if is_instance_valid(_sniff):
+		_sniff.stop()
+
+
 func refresh_pause() -> void:
 	_was_paused = get_tree().paused
 	_sync_pause()
@@ -160,6 +178,8 @@ func _sync_pause() -> void:
 		voice.stream_paused = _backgrounded or get_tree().paused
 	for voice in _motion:
 		voice.stream_paused = _backgrounded or get_tree().paused
+	if is_instance_valid(_sniff):
+		_sniff.stream_paused = _backgrounded or get_tree().paused
 
 
 func _notification(what: int) -> void:

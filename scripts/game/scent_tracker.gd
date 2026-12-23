@@ -10,6 +10,7 @@ var _target: Area3D
 var _circle := PackedVector3Array()
 var _start_yaw := 0.0
 var _circle_direction := 1.0
+var _next_sniff_sound := 0.0
 var full_route_length := 0.0
 var _path_task := -1
 var _path_job: RefCounted
@@ -50,6 +51,8 @@ func request_hint() -> bool:
 		_circle_direction = 1.0 if (_circle[_circle.size() / 2] - _circle[0]).dot(right) > 0.0 else -1.0
 	_player.set_tracking(true, sniff_duration)
 	_set_buttons(true)
+	_next_sniff_sound = elapsed + 1.45
+	GameAudio.play_sniff()
 	_game.hud.show_scent_notice("Лисичка шукає запах…")
 	return true
 
@@ -66,8 +69,12 @@ func _physics_process(delta: float) -> void:
 	if elapsed >= sniff_duration * 0.84 and _path_task < 0:
 		_start_path()
 	if elapsed < sniff_duration:
+		if elapsed >= _next_sniff_sound:
+			GameAudio.play_sniff()
+			_next_sniff_sound = elapsed + 1.45
 		_update_circle()
 		return
+	GameAudio.stop_sniff()
 	sniffing = false
 	_player.set_tracking(false)
 	_set_buttons(false)
@@ -132,6 +139,7 @@ func cancel() -> void:
 		_path_task = -1
 		_path_job = null
 	full_route_length = 0.0
+	GameAudio.stop_sniff()
 	sniffing = false
 	elapsed = 0.0
 	_wave = -1
