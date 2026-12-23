@@ -16,13 +16,13 @@ var _tracked_letter := -1
 
 func _ready() -> void:
 	pressed.connect(_request)
-	tooltip_text = "????????? ???????? ????? (F)"
+	tooltip_text = "Вистежити потрібну букву (F)"
 	_create_hint_prompt()
 
 
 func _process(delta: float) -> void:
 	disabled = not _tracker.can_request()
-	text = "????? ?????" if _tracker.sniffing else "?????????"
+	text = "Шукаю сліди" if _tracker.sniffing else "Вистежити"
 	var game = _tracker.get_parent()
 	var lesson = game.lesson
 	var settings = get_node_or_null("/root/GameSettings")
@@ -76,7 +76,7 @@ func _create_hint_prompt() -> void:
 	style.content_margin_bottom = 5.0
 	_hint_panel.add_theme_stylebox_override("panel", style)
 	_hint_label = Label.new()
-	_hint_label.text = "??????? ???????????!"
+	_hint_label.text = "Спробуй принюхатися!"
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_hint_label.add_theme_font_size_override("font_size", 18)
