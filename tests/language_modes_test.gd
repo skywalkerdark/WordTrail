@@ -121,7 +121,7 @@ func _run() -> void:
 	old.set_value("learning", "mode", "invalid")
 	old.save(settings.storage_path)
 	settings.load_settings()
-	_check(settings.child_mode and settings.study_mode == 0, "Old or malformed settings must receive safe learning defaults.")
+	_check(settings.child_mode and settings.study_mode == 1, "Old or malformed settings must default to the Romanian mode.")
 	_rules()
 	settings.set_option("child_mode", true)
 	settings.set_option("sound_volume", 0.7)
@@ -151,12 +151,9 @@ func _run() -> void:
 	menu._settings_menu._child_mode_button.button_pressed = true
 	menu._settings_menu._child_mode_button.pressed.emit()
 	menu._settings_menu._back_button.pressed.emit()
+	_check(not menu.has_method("_open_modes"), "The main menu must not expose a language selector.")
+	settings.set_option("study_mode", BANK.Mode.UKRAINIAN)
 	menu._play_button.pressed.emit()
-	_check(menu._mode_panel.visible and not menu._transitioning and not menu._column.visible, "Play must first offer language selection.")
-	menu._go_back()
-	_check(not menu._mode_panel.visible and menu._play_button.has_focus(), "Back from language selection must return to Play.")
-	menu._play_button.pressed.emit()
-	menu._mode_buttons[1].pressed.emit()
 	await scene_changed
 	var game = current_scene
 	await _frames(20)
@@ -254,14 +251,7 @@ func _run() -> void:
 	menu = current_scene
 	await _frames()
 	_check(not audio._speech.playing and not audio._in_game, "Returning to the menu must stop pronunciation.")
-	menu._play_button.pressed.emit()
-	menu._mode_buttons[0].pressed.emit()
-	await scene_changed
-	game = current_scene
-	await _frames()
-	_check(not game.lesson.is_translation_mode() and game.lesson.word_count() == 70 and not game.hud._repeat_button.visible, "Ukrainian selection must retain the original seventy-word gameplay.")
-	_check(game.hud._word_row.get_child(0).get_child(0).text == game.lesson.current_word[0], "Ukrainian mode must still display the word to assemble.")
-	game.free()
+	_check(BANK.UKRAINIAN.ENTRIES.size() == 70 and BANK.Mode.UKRAINIAN == 0, "The Ukrainian bank and mode implementation must remain intact for Ukrainian prompts and compatibility.")
 	for option in previous:
 		settings.set_option(option, previous[option])
 	settings._save_timer.stop()

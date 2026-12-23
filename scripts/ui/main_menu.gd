@@ -11,9 +11,6 @@ var _column: VBoxContainer
 var _loading: ColorRect
 var _transitioning := false
 var _camera: Camera3D
-var _mode_panel: Control
-var _mode_buttons: Array[Button] = []
-var _mode_back: Button
 var _sniff_left := 0.0
 var _next_sniff := 5.5
 var _idle_rng := RandomNumberGenerator.new()
@@ -104,7 +101,7 @@ func _build_menu() -> void:
 	_continue_button.hide()
 	_play_button = UI.button("Грати", true)
 	_column.add_child(_play_button)
-	_play_button.pressed.connect(_open_modes)
+	_play_button.pressed.connect(_start_game)
 	_settings_button = UI.button("Налаштування")
 	_column.add_child(_settings_button)
 	_settings_button.pressed.connect(_open_settings)
@@ -120,7 +117,6 @@ func _build_menu() -> void:
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(empty)
-	_build_modes(root)
 	_settings_menu = SETTINGS.new()
 	root.add_child(_settings_menu)
 	_settings_menu.closed.connect(func(): _column.show(); _settings_button.grab_focus())
@@ -142,17 +138,14 @@ func _open_settings() -> void:
 	_settings_menu.open()
 
 
-func _start_game(mode: int = -1, resuming: bool = false) -> void:
+func _start_game(resuming: bool = false) -> void:
 	if _transitioning:
 		return
 	if not resuming:
-		GameProgress.start_new()
-	if mode >= 0:
-		GameSettings.set_option("study_mode", mode)
+		GameSettings.set_option("study_mode", 1)
 		GameSettings.save_settings()
+		GameProgress.start_new()
 	_transitioning = true
-	for button in _mode_buttons:
-		button.disabled = true
 	_continue_button.disabled = true
 	_play_button.disabled = true
 	_settings_button.disabled = true
@@ -171,18 +164,12 @@ func _start_game(mode: int = -1, resuming: bool = false) -> void:
 		_play_button.disabled = false
 		_settings_button.disabled = false
 		_exit_button.disabled = false
-		for button in _mode_buttons:
-			button.disabled = false
 
 
 func _go_back() -> void:
 	if _transitioning:
 		return
-	if _mode_panel.visible:
-		_mode_panel.hide()
-		_column.show()
-		_play_button.grab_focus()
-	elif _settings_menu.visible:
+	if _settings_menu.visible:
 		_settings_menu.go_back()
 	else:
 		get_tree().quit()
@@ -197,48 +184,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(_settings_menu):
 		_go_back()
-
-
-func _build_modes(root: Control) -> void:
-	_mode_panel = Control.new()
-	root.add_child(_mode_panel)
-	_mode_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.10, 0.09, 0.78)
-	_mode_panel.add_child(shade)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	_mode_panel.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 620
-	panel.add_theme_stylebox_override("panel", UI.style(Color("193f39"), Color("8caf8c"), 26))
-	center.add_child(panel)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 16)
-	panel.add_child(column)
-	var title := UI.label("Що будемо вивчати?", 32, UI.GOLD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-	for mode in range(2):
-		var caption := "Українська мова\nЗбирай слово за зразком" if mode == 0 else "Румунська мова\nСлухай, перекладай і збирай"
-		var button := UI.button(caption)
-		button.custom_minimum_size.y = 96
-		column.add_child(button)
-		button.pressed.connect(_start_game.bind(mode))
-		_mode_buttons.append(button)
-	_mode_back = UI.button("Назад")
-	column.add_child(_mode_back)
-	_mode_back.pressed.connect(_go_back)
-	_mode_panel.hide()
-
-
-func _open_modes() -> void:
-	if _transitioning:
-		return
-	_column.hide()
-	_mode_panel.show()
-	_mode_buttons[GameSettings.study_mode].grab_focus()
 
 
 func _physics_process(delta: float) -> void:
@@ -293,4 +238,4 @@ func _continue_game() -> void:
 	var saved_mode: int = GameProgress._latest.lesson.study_mode
 	GameSettings.set_option("study_mode", saved_mode)
 	GameSettings.save_settings()
-	_start_game(-1, true)
+	_start_game(true)

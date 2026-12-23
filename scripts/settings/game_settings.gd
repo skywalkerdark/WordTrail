@@ -3,7 +3,7 @@ extends Node
 signal changed
 signal save_failed(error: int)
 enum Quality { LOW, BALANCED, HIGH }
-const DEFAULTS := {"sound_volume": 0.7, "music_volume": 0.2, "camera_sensitivity": 1.0, "turn_speed": 1.0, "graphics_quality": Quality.BALANCED, "child_mode": true, "study_mode": 0}
+const DEFAULTS := {"sound_volume": 0.7, "music_volume": 0.2, "camera_sensitivity": 1.0, "turn_speed": 1.0, "graphics_quality": Quality.BALANCED, "child_mode": true, "study_mode": 1}
 var storage_path := "user://settings.cfg"
 var sound_volume := 0.7
 var music_volume := 0.2
@@ -11,7 +11,7 @@ var camera_sensitivity := 1.0
 var turn_speed := 1.0
 var graphics_quality := Quality.BALANCED
 var child_mode := true
-var study_mode := 0
+var study_mode := 1
 var _save_timer: Timer
 
 
@@ -41,7 +41,7 @@ func load_settings() -> void:
 	graphics_quality = int(_number(config.get_value("graphics", "quality", DEFAULTS.graphics_quality), DEFAULTS.graphics_quality, Quality.LOW, Quality.HIGH))
 	var child_value = config.get_value("learning", "child_mode", true)
 	child_mode = child_value if child_value is bool else true
-	study_mode = int(_number(config.get_value("learning", "mode", 0), 0, 0, 1))
+	study_mode = int(_number(config.get_value("learning", "mode", 1), 1, 0, 1))
 	changed.emit()
 
 
@@ -53,7 +53,7 @@ func set_option(option: String, value: Variant) -> void:
 		"turn_speed": turn_speed = _number(value, DEFAULTS.turn_speed, 0.5, 2.0)
 		"graphics_quality": graphics_quality = int(_number(value, DEFAULTS.graphics_quality, Quality.LOW, Quality.HIGH))
 		"child_mode": child_mode = value if value is bool else true
-		"study_mode": study_mode = int(_number(value, 0, 0, 1))
+		"study_mode": study_mode = int(_number(value, 1, 0, 1))
 		_: return
 	changed.emit()
 	# Sliders update immediately; disk writes are debounced instead of per pixel.
