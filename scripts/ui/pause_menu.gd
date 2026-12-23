@@ -48,6 +48,10 @@ func set_paused(value: bool) -> void:
 
 
 func _restart() -> void:
+	if get_parent().lesson.is_course():
+		set_paused(false)
+		get_parent().restart_level()
+		return
 	GameProgress.start_new()
 	set_paused(false)
 	var error := get_tree().reload_current_scene()
@@ -141,7 +145,7 @@ func _build_menu() -> void:
 	_resume_button = _button("Повернутися до гри")
 	column.add_child(_resume_button)
 	_resume_button.pressed.connect(func(): set_paused(false))
-	var restart := _button("Почати заново")
+	var restart := _button("Рівень спочатку")
 	column.add_child(restart)
 	restart.pressed.connect(_restart)
 	_main_menu_button = _button("До головного меню")

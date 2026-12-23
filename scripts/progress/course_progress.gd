@@ -1,0 +1,324 @@
+extends Node
+## Course records and wallet share one atomic save; all amounts are integer cents.
+signal changed
+signal save_failed(error: int)
+const BANK = preload("res://data/words/romanian_bank.gd")
+const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
+const VERSION := 1
+var storage_path := "user://course.save"
+var persist_enabled := not OS.get_cmdline_args().has("--script")
+var profile: Dictionary = {}
+var selection: Dictionary = {}
+var browser_module := -1
+var open_quiz_on_return := false
+var _pending: Dictionary = {}
+var _task := -1
+var _job: RefCounted
+var _write_failed := false
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	profile = _empty_profile()
+	if persist_enabled:
+		reload_saved()
+
+
+func _empty_profile() -> Dictionary:
+	var modules: Array = []
+	for i in range(BANK.MODULES.size()):
+		modules.append(_empty_module(i))
+	return {"version": VERSION, "wallet": 0, "modules": modules}
+
+
+func _empty_module(index: int) -> Dictionary:
+	var order: Array = BANK.MODULES[index].words.duplicate()
+	order.shuffle()
+	return {"order": order, "scores": {}, "active_slot": -1, "practice": false,
+		"run": "", "attempt": _token(), "quiz": {}, "finished": false,
+		"ever_completed": false, "best_paid": 0}
+
+
+func _token() -> String:
+	return "%d_%d" % [Time.get_ticks_usec(), randi()]
+
+
+func unlocked(index: int) -> bool:
+	return index >= 0 and index < 10 and (index == 0 or profile.modules[index - 1].ever_completed)
+
+
+func module_total(index: int) -> int:
+	var total := 0
+	for value in profile.modules[index].scores.values():
+		total += int(value)
+	return total
+
+
+func completed_count(index: int) -> int:
+	return profile.modules[index].scores.size()
+
+
+func can_start(index: int, slot: int) -> bool:
+	if not unlocked(index) or slot < 0 or slot >= 10:
+		return false
+	var record: Dictionary = profile.modules[index]
+	return slot == 0 or record.scores.has(record.order[slot]) or record.scores.has(record.order[slot - 1])
+
+
+func start_level(index: int, slot: int) -> bool:
+	if not can_start(index, slot):
+		return false
+	var record: Dictionary = profile.modules[index]
+	var id: String = record.order[slot]
+	record.active_slot = slot
+	record.practice = record.finished
+	record.run = _token()
+	if not record.practice:
+		record.scores.erase(id)
+		record.quiz = {}
+	selection = context(index)
+	browser_module = index
+	GameProgress.start_new()
+	_commit()
+	return true
+
+
+func context(index: int) -> Dictionary:
+	var record: Dictionary = profile.modules[index]
+	if record.active_slot < 0:
+		return {}
+	return {"module": index, "slot": record.active_slot, "entry_id": record.order[record.active_slot],
+		"run": record.run, "attempt": record.attempt, "practice": record.practice}
+
+
+func matches(context_value: Dictionary) -> bool:
+	var index = context_value.get("module", -1)
+	return index is int and index >= 0 and index < 10 and context(index) == context_value
+
+
+func finish_level(context_value: Dictionary, cents: int) -> bool:
+	if not matches(context_value):
+		return false
+	var index: int = context_value.module
+	var record: Dictionary = profile.modules[index]
+	if not context_value.practice and not record.scores.has(context_value.entry_id):
+		record.scores[context_value.entry_id] = clampi(cents, 0, roundi(BANK.max_points(index) * 100))
+		_commit()
+	return true
+
+
+func next_slot(index: int) -> int:
+	var record: Dictionary = profile.modules[index]
+	for slot in range(10):
+		if not record.scores.has(record.order[slot]):
+			return slot
+	return -1
+
+
+func restart_module(index: int) -> void:
+	if not unlocked(index):
+		return
+	var previous: Dictionary = profile.modules[index]
+	var fresh := _empty_module(index)
+	fresh.ever_completed = previous.ever_completed
+	fresh.best_paid = previous.best_paid
+	profile.modules[index] = fresh
+	selection = {}
+	_clear_snapshot(index)
+	_commit()
+
+
+func reset_all() -> void:
+	profile = _empty_profile()
+	selection = {}
+	browser_module = -1
+	GameProgress.discard()
+	_commit()
+
+
+func _clear_snapshot(index: int) -> void:
+	if GameProgress.has_save():
+		var saved_context: Dictionary = GameProgress._latest.lesson.get("course", {})
+		if saved_context.get("module", -1) == index:
+			GameProgress.discard()
+
+
+func begin_quiz(index: int) -> bool:
+	if not unlocked(index) or completed_count(index) != 10:
+		return false
+	var record: Dictionary = profile.modules[index]
+	if not record.quiz.is_empty():
+		return true
+	var order: Array = record.order.duplicate()
+	order.shuffle()
+	var choices: Array = []
+	for id in order:
+		var distractors: Array = record.order.duplicate()
+		distractors.erase(id)
+		distractors.shuffle()
+		var answers: Array = distractors.slice(0, 3)
+		answers.append(id)
+		answers.shuffle()
+		choices.append(answers)
+	record.quiz = {"order": order, "choices": choices, "answers": [], "settled": false, "correct": 0, "award": 0, "paid": 0}
+	_commit()
+	return true
+
+
+func answer_quiz(index: int, answer: String) -> bool:
+	var record: Dictionary = profile.modules[index]
+	var quiz: Dictionary = record.quiz
+	if quiz.is_empty() or quiz.settled or quiz.answers.size() >= 10:
+		return false
+	var question: int = quiz.answers.size()
+	if not quiz.choices[question].has(answer):
+		return false
+	quiz.answers.append(answer)
+	if quiz.order[question] == answer:
+		quiz.correct += 1
+	if quiz.answers.size() == 10:
+		# Settlement and the paid high-water mark are persisted in ONE transaction.
+		quiz.award = roundi(module_total(index) * BANK.test_multiplier(quiz.correct))
+		quiz.paid = maxi(0, quiz.award - int(record.best_paid))
+		profile.wallet += quiz.paid
+		record.best_paid = maxi(record.best_paid, quiz.award)
+		record.ever_completed = true
+		record.finished = true
+		quiz.settled = true
+		selection = {}
+	_commit()
+	return true
+
+
+func _commit() -> void:
+	_write_failed = false
+	if persist_enabled:
+		_pending = profile.duplicate(true)
+		if _task < 0:
+			_start_write()
+	changed.emit()
+
+
+func _start_write() -> void:
+	_job = FILE_JOB.new()
+	_job.path = ProjectSettings.globalize_path(storage_path)
+	_job.payload = _pending
+	_pending = {}
+	_task = WorkerThreadPool.add_task(_job.write)
+
+
+func _finish_write() -> void:
+	WorkerThreadPool.wait_for_task_completion(_task)
+	var error: int = _job.result
+	_task = -1
+	_job = null
+	_write_failed = error != OK
+	if error != OK:
+		_pending = profile.duplicate(true)
+		save_failed.emit(error)
+		push_warning("Course save failed: " + error_string(error))
+
+
+func _process(_delta: float) -> void:
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		_finish_write()
+	if _task < 0 and not _pending.is_empty() and not _write_failed:
+		_start_write()
+	# A failed write is retried on the next user change or explicit flush.
+
+
+func flush() -> void:
+	if _task >= 0:
+		_finish_write()
+	if not _pending.is_empty():
+		_start_write()
+		_finish_write()
+
+
+func reload_saved() -> bool:
+	flush()
+	var saved := _read(storage_path)
+	if saved.is_empty():
+		saved = _read(storage_path + ".bak")
+	profile = _empty_profile() if saved.is_empty() else saved
+	selection = {}
+	changed.emit()
+	return not saved.is_empty()
+
+
+func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > 1048576:
+		return {}
+	var value = file.get_var(false)
+	return value if value is Dictionary and validate(value) else {}
+
+
+static func validate(data: Dictionary) -> bool:
+	if data.get("version") != VERSION or not (data.get("wallet") is int) or data.wallet < 0 or not (data.get("modules") is Array) or data.modules.size() != 10:
+		return false
+	for i in range(10):
+		var record = data.modules[i]
+		if not (record is Dictionary) or not (record.get("order") is Array) or record.order.size() != 10 or not (record.get("scores") is Dictionary):
+			return false
+		var seen := {}
+		for id in record.order:
+			if not (id is String) or not BANK.MODULES[i].words.has(id) or seen.has(id):
+				return false
+			seen[id] = true
+		for id in record.scores:
+			if not seen.has(id) or not (record.scores[id] is int) or record.scores[id] < 0 or record.scores[id] > roundi(BANK.max_points(i) * 100):
+				return false
+		if not (record.get("active_slot") is int) or record.active_slot < -1 or record.active_slot > 9 or not (record.get("run") is String) or not (record.get("attempt") is String) or record.attempt.is_empty():
+			return false
+		for key in ["practice", "finished", "ever_completed"]:
+			if not (record.get(key) is bool):
+				return false
+		if not (record.get("best_paid") is int) or record.best_paid < 0 or record.best_paid > roundi(BANK.max_points(i) * 2000) or not (record.get("quiz") is Dictionary):
+			return false
+		var q: Dictionary = record.quiz
+		if q.is_empty():
+			if record.finished: return false
+			continue
+		if record.scores.size() != 10 or not (q.get("order") is Array) or q.order.size() != 10 or not (q.get("choices") is Array) or q.choices.size() != 10 or not (q.get("answers") is Array) or q.answers.size() > 10:
+			return false
+		var questions := {}
+		var correct := 0
+		for j in range(10):
+			var id = q.order[j]
+			if not (id is String) or not seen.has(id) or questions.has(id) or not (q.choices[j] is Array) or q.choices[j].size() != 4:
+				return false
+			questions[id] = true
+			var distinct := {}
+			for option in q.choices[j]:
+				if not seen.has(option) or distinct.has(option): return false
+				distinct[option] = true
+			if not distinct.has(id): return false
+			if j < q.answers.size():
+				if not distinct.has(q.answers[j]): return false
+				if q.answers[j] == id: correct += 1
+		if not (q.get("correct") is int) or q.correct != correct or not (q.get("settled") is bool) or q.settled != (q.answers.size() == 10) or record.finished != q.settled:
+			return false
+		for key in ["award", "paid"]:
+			if not (q.get(key) is int) or q[key] < 0: return false
+		if q.settled:
+			var sum := 0
+			for value in record.scores.values(): sum += value
+			if q.award != roundi(sum * BANK.test_multiplier(correct)) or q.paid > q.award or record.best_paid < q.award or not record.ever_completed:
+				return false
+	return true
+
+
+static func money(cents: int) -> String:
+	return ("%.2f" % (cents / 100.0)).replace(".", ",")
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		flush()
+
+
+func _exit_tree() -> void:
+	flush()

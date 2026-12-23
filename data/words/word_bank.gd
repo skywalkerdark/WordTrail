@@ -29,7 +29,8 @@ static func alphabet_for(mode: int) -> String:
 static func entries_for(mode: int) -> Array[Dictionary]:
 	var entries: Array[Dictionary] = []
 	if mode == Mode.ROMANIAN:
-		entries.assign(ROMANIAN.ENTRIES.duplicate(true))
+		for id in ROMANIAN.LEGACY_IDS:
+			entries.append(ROMANIAN.entry(id).duplicate(true))
 	else:
 		for index in range(WORDS.size()):
 			entries.append({"id": "uk_%02d" % index, "prompt": WORDS[index], "answer": WORDS[index]})
@@ -37,4 +38,4 @@ static func entries_for(mode: int) -> Array[Dictionary]:
 
 
 static func count_for(mode: int) -> int:
-	return ROMANIAN.ENTRIES.size() if mode == Mode.ROMANIAN else WORDS.size()
+	return ROMANIAN.LEGACY_IDS.size() if mode == Mode.ROMANIAN else WORDS.size()

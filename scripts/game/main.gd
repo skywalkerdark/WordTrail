@@ -34,6 +34,8 @@ func _ready() -> void:
 	var saved := {} if menu_preview else GameProgress.consume_resume()
 	if not saved.is_empty() and not GameProgress.validate(saved):
 		saved = {}
+	if saved.has("lesson") and saved.lesson.has("course") and not CourseProgress.matches(saved.lesson.course):
+		saved = {}
 	if not saved.is_empty():
 		for key in GameProgress.WORLD_PROPERTIES:
 			world.set(key, saved.world.parameters[key])
@@ -64,6 +66,7 @@ func _ready() -> void:
 	hud.repeat_pronunciation_requested.connect(_repeat_word)
 	hud.next_word_requested.connect(_on_next_word_requested)
 	hud.exit_requested.connect(_quit_game)
+	hud.modules_requested.connect(_return_to_modules)
 	if saved.is_empty() or not _restore_progress(saved):
 		lesson.start_session()
 	_begin_autosave()
@@ -155,6 +158,9 @@ func _replace_wave() -> void:
 
 
 func _on_letter_scored(points: int, seconds: float) -> void:
+	if lesson.is_course():
+		GameAudio.play_effect(GameAudio.COMPLETE if lesson.letter_index == lesson.current_word.length() else GameAudio.CORRECT)
+		return
 	GameAudio.play_effect(GameAudio.COMPLETE if lesson.letter_index == lesson.current_word.length() else GameAudio.CORRECT)
 	if lesson.letter_index == lesson.current_word.length():
 		# The modal appears immediately, so do not start an effect underneath it.
@@ -164,6 +170,9 @@ func _on_letter_scored(points: int, seconds: float) -> void:
 
 
 func _on_score_penalized(amount: int) -> void:
+	if lesson.is_course():
+		GameAudio.play_effect(GameAudio.WRONG)
+		return
 	if lesson.total_score < 0:
 		hud.finish_score(lesson.total_score)
 	else:
@@ -186,6 +195,11 @@ func _on_game_over() -> void:
 
 
 func _on_letter_timed_out() -> void:
+	if lesson.is_course():
+		GameAudio.play_effect(GameAudio.TIMEOUT)
+		hud.show_scent_notice("Час вийшов. Заверши слово для тренування — нагорода цього разу 0.")
+		checkpoint.call_deferred()
+		return
 	_rebuilding_wave = true
 	_wave_id += 1
 	_deactivate_letters()
@@ -239,7 +253,30 @@ func _on_word_finished() -> void:
 		_speak_completed_word(lesson.speech_id)
 
 
+func _return_to_modules() -> void:
+	if lesson.is_course(): CourseProgress.browser_module = lesson.course.module
+	$PauseMenu._return_to_main_menu()
+
+
+func restart_level() -> void:
+	if not lesson.is_course(): return
+	$ScentTracker.cancel()
+	_clear_letters()
+	if CourseProgress.start_level(lesson.course.module, lesson.course.slot):
+		lesson.start_session()
+
+
 func _on_next_word_requested() -> void:
+	if lesson.is_course():
+		if lesson.state not in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]: return
+		if lesson.course.practice:
+			_return_to_modules()
+		elif CourseProgress.next_slot(lesson.course.module) < 0:
+			CourseProgress.open_quiz_on_return = true
+			_return_to_modules()
+		else:
+			lesson.next_word()
+		return
 	if lesson.state in [RULES.State.SESSION_COMPLETE, RULES.State.GAME_OVER]:
 		$PauseMenu._restart()
 	elif lesson.state == RULES.State.PENALTY_WARNING:
@@ -323,6 +360,7 @@ func _begin_autosave() -> void:
 	add_child(timer)
 	timer.start()
 	GameProgress.save_failed.connect(_on_save_failed)
+	CourseProgress.save_failed.connect(_on_save_failed)
 
 
 func _on_lesson_changed() -> void:
@@ -377,9 +415,10 @@ func _restore_progress(saved: Dictionary) -> bool:
 	player.spring_arm._world_yaw = saved.player.camera_yaw
 	player.spring_arm._pitch = saved.player.camera_pitch
 	player.spring_arm._apply_pose()
-	_install_wave(choices, positions)
-	for i in range(saved.wave.letters.size()):
-		$Letters.get_child(i)._inside = saved.wave.letters[i].inside
+	if lesson.state == RULES.State.PLAYING:
+		_install_wave(choices, positions)
+		for i in range(saved.wave.letters.size()):
+			$Letters.get_child(i)._inside = saved.wave.letters[i].inside
 	world._rng.state = saved.world.rng_state
 	_rebuilding_wave = false
 	hud.update_lesson(lesson)

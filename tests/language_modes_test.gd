@@ -57,7 +57,7 @@ func _check_hidden(game: Node) -> void:
 func _rules() -> void:
 	var ids := {}
 	var answers := {}
-	_check(BANK.ROMANIAN.ENTRIES.size() == 60 and BANK.ROMANIAN.ALPHABET.length() == 31, "Romanian mode must contain sixty translations and all thirty-one letters.")
+	_check(BANK.ROMANIAN.ENTRIES.size() == 100 and BANK.ROMANIAN.ALPHABET.length() == 31, "Romanian mode must contain one hundred translations and all thirty-one letters.")
 	for entry in BANK.ROMANIAN.ENTRIES:
 		_check(not ids.has(entry.id) and not answers.has(entry.answer) and entry.prompt != entry.answer, "Translation IDs and answers must be unique, with a distinct Ukrainian prompt.")
 		ids[entry.id] = true
@@ -139,9 +139,9 @@ func _run() -> void:
 	await _frames(10)
 	var fox = menu.get_node("Backdrop").player
 	_check(fox.tracking_active and fox.fox_animator.sniffing and menu._sniff_left > 0, "The title-screen fox must occasionally play its sniff animation.")
-	await _frames(150)
+	await _frames(210)
 	_check(at.distance_to(fox.position) > 0.4 and fox.fox_animator.movement_weight > 0.1, "Menu sniffing must actually walk around a circle, not only lower the head.")
-	await _frames(320)
+	await _frames(390)
 	_check(not fox.tracking_active and not fox.fox_animator.sniffing and at.distance_to(fox.position) < 0.1, "Menu sniffing must finish near its starting position without a teleport.")
 	_check(not menu.get_node("Backdrop").lesson.search_active and menu.get_node("Backdrop/ScentTracker/ScentTrail").points.is_empty(), "Menu animation must never start a lesson or scent hint.")
 	menu._settings_button.pressed.emit()
@@ -153,7 +153,7 @@ func _run() -> void:
 	menu._settings_menu._back_button.pressed.emit()
 	_check(not menu.has_method("_open_modes"), "The main menu must not expose a language selector.")
 	settings.set_option("study_mode", BANK.Mode.UKRAINIAN)
-	menu._play_button.pressed.emit()
+	menu._start_game()
 	await scene_changed
 	var game = current_scene
 	await _frames(20)
@@ -213,7 +213,7 @@ func _run() -> void:
 	await _frames()
 	_key(KEY_R, false)
 	_check(game.player.running_enabled != running, "R must remain blocked while the fox is sniffing.")
-	await _frames(440)
+	await _frames(610)
 	for i in range(600):
 		if tracker._path_task < 0: break
 		OS.delay_msec(1)

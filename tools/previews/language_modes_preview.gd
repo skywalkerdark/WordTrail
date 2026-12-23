@@ -45,7 +45,7 @@ func _preview() -> void:
 	capture.buffer_length = 3.0
 	var speech_bus := AudioServer.get_bus_index("WordTrailSpeech")
 	AudioServer.add_bus_effect(speech_bus, capture)
-	menu._mode_buttons[1].pressed.emit()
+	menu._start_game()
 	await scene_changed
 	var game = current_scene
 	game.get_node("PauseMenu").enabled = false
@@ -70,7 +70,7 @@ func _preview() -> void:
 	await _frames(100)
 	await _capture("languages-romanian-progress.png")
 	game.get_node("ScentTracker").request_hint()
-	await _frames(460)
+	await _frames(610)
 	await _capture("languages-romanian-trail.png")
 	_settings.set_option("child_mode", false)
 	await _capture("languages-romanian-full-ui.png")

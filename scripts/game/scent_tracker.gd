@@ -1,6 +1,6 @@
 extends Node
 ## One cancellable hint per current wave. All clocks inherit the game's pause.
-@export_range(4.0, 12.0) var sniff_duration := 7.2
+@export_range(4.0, 12.0) var sniff_duration := 10.0
 @export_range(0.45, 1.5) var circle_radius := 0.9
 @export_range(0.1, 0.95, 0.05) var path_fraction := 0.8
 var sniffing := false

@@ -1,0 +1,197 @@
+extends "res://scripts/game/word_game.gd"
+## Course play changes Romanian rules only; the original lesson remains available.
+const COURSE_BANK = preload("res://data/words/romanian_bank.gd")
+@onready var _course_progress = get_node("/root/CourseProgress")
+var course: Dictionary = {}
+var _clock_started := false
+var _expired := false
+
+
+func is_course() -> bool:
+	return not course.is_empty()
+
+
+func start_session() -> void:
+	course = _course_progress.selection.duplicate(true)
+	if not is_course():
+		super.start_session()
+		return
+	study_mode = BANK.Mode.ROMANIAN
+	if lesson_seed == 0: _rng.randomize()
+	else: _rng.seed = lesson_seed
+	var entry: Dictionary = COURSE_BANK.entry(course.entry_id)
+	_entry_id = entry.id
+	current_word = entry.answer
+	prompt_word = entry.prompt
+	speech_id = entry.id
+	letter_index = 0
+	word_errors = 0
+	total_errors = 0
+	word_score = 0
+	total_score = _course_progress.module_total(course.module)
+	word_number = course.slot + 1
+	completed_words.clear()
+	for id in _course_progress.profile.modules[course.module].scores:
+		completed_words.append(COURSE_BANK.entry(id).answer)
+	search_limit = COURSE_BANK.time_limit(course.module)
+	seconds_left = search_limit
+	_clock_started = false
+	_expired = false
+	search_active = false
+	state = State.PLAYING
+	word_started.emit()
+	changed.emit()
+
+
+func begin_search() -> void:
+	if not is_course():
+		super.begin_search()
+		return
+	_clock_started = true
+	search_active = state == State.PLAYING
+	timer_changed.emit()
+
+
+func advance_time(delta: float) -> void:
+	if not is_course():
+		super.advance_time(delta)
+		return
+	if state != State.PLAYING or not _clock_started or delta <= 0.0 or get_tree().paused:
+		return
+	seconds_left = maxf(0.0, seconds_left - delta)
+	timer_changed.emit()
+	if seconds_left == 0.0 and not _expired:
+		_expired = true
+		# Time controls the reward, not whether the child can finish learning.
+		letter_timed_out.emit()
+
+
+func available_points() -> int:
+	if not is_course(): return super.available_points()
+	return roundi(COURSE_BANK.max_points(course.module) * 100.0 * clampf(seconds_left / search_limit, 0.0, 1.0))
+
+
+func score_multiplier() -> float:
+	return 1.0 if is_course() else super.score_multiplier()
+
+
+func next_penalty() -> int:
+	return 0 if is_course() else super.next_penalty()
+
+
+func _register_error() -> void:
+	if not is_course():
+		super._register_error()
+		return
+	word_errors += 1
+	total_errors += 1
+	score_penalized.emit(0)
+	changed.emit()
+
+
+func submit_letter(glyph: String) -> bool:
+	if not is_course(): return super.submit_letter(glyph)
+	if state != State.PLAYING: return false
+	glyph = glyph.to_upper()
+	if glyph.length() != 1 or not alphabet().contains(glyph): return false
+	if glyph != expected_letter():
+		_register_error()
+		return false
+	letter_index += 1
+	var complete := letter_index == current_word.length()
+	if complete:
+		word_score = available_points()
+		_course_progress.finish_level(course, word_score)
+		total_score = _course_progress.module_total(course.module)
+		if not completed_words.has(current_word): completed_words.append(current_word)
+		state = State.SESSION_COMPLETE if _course_progress.completed_count(course.module) == 10 else State.WORD_COMPLETE
+		search_active = false
+	# Existing animation/audio hooks remain; points are awarded only for a word.
+	letter_scored.emit(word_score if complete else 0, seconds_left)
+	changed.emit()
+	if complete: word_finished.emit()
+	return true
+
+
+func word_count() -> int:
+	return 10 if is_course() else super.word_count()
+
+
+func next_word() -> void:
+	if not is_course():
+		super.next_word()
+		return
+	if course.practice or state not in [State.WORD_COMPLETE, State.SESSION_COMPLETE]: return
+	var slot: int = _course_progress.next_slot(course.module)
+	if slot >= 0 and _course_progress.start_level(course.module, slot):
+		start_session()
+
+
+func export_progress() -> Dictionary:
+	if not is_course(): return super.export_progress()
+	return {"course": course.duplicate(true), "state": state, "study_mode": study_mode,
+		"entry_id": _entry_id, "letter_index": letter_index, "word_errors": word_errors,
+		"total_errors": total_errors, "word_score": word_score, "total_score": total_score,
+		"seconds_left": seconds_left, "search_active": search_active,
+		"clock_started": _clock_started, "expired": _expired,
+		"rng_seed": _rng.seed, "rng_state": _rng.state}
+
+
+static func validate_course(data: Dictionary) -> bool:
+	var context_value = data.get("course")
+	if not (context_value is Dictionary): return false
+	for key in ["module", "slot"]:
+		if not (context_value.get(key) is int) or context_value[key] < 0 or context_value[key] > 9: return false
+	for key in ["entry_id", "run", "attempt"]:
+		if not (context_value.get(key) is String) or context_value[key].is_empty(): return false
+	if not (context_value.get("practice") is bool) or not COURSE_BANK.MODULES[context_value.module].words.has(context_value.entry_id): return false
+	if data.get("study_mode") != BANK.Mode.ROMANIAN or data.get("entry_id") != context_value.entry_id: return false
+	for key in ["state", "letter_index", "word_errors", "total_errors", "word_score", "total_score", "rng_seed", "rng_state"]:
+		if not (data.get(key) is int): return false
+	if data.state not in [State.PLAYING, State.WORD_COMPLETE, State.SESSION_COMPLETE]: return false
+	var length: int = COURSE_BANK.entry(context_value.entry_id).answer.length()
+	if data.letter_index < 0 or data.letter_index > length or (data.state != State.PLAYING) != (data.letter_index == length): return false
+	for key in ["search_active", "clock_started", "expired"]:
+		if not (data.get(key) is bool): return false
+	var seconds = data.get("seconds_left")
+	if not (seconds is float or seconds is int) or not is_finite(float(seconds)) or seconds < 0.0 or seconds > COURSE_BANK.time_limit(context_value.module): return false
+	if data.word_errors < 0 or data.total_errors < data.word_errors or data.total_score < 0 or data.word_score < 0 or data.word_score > roundi(COURSE_BANK.max_points(context_value.module) * 100): return false
+	if data.search_active != (data.state == State.PLAYING) or not data.clock_started or data.expired != (seconds == 0.0): return false
+	if data.state == State.PLAYING and data.word_score != 0: return false
+	return true
+
+
+func import_progress(data: Dictionary) -> bool:
+	if not data.has("course"):
+		course = {}
+		return super.import_progress(data)
+	if not validate_course(data) or not _course_progress.matches(data.course): return false
+	course = data.course.duplicate(true)
+	for key in ["state", "study_mode", "letter_index", "word_errors", "total_errors", "word_score", "seconds_left", "search_active"]:
+		set(key, data[key])
+	_entry_id = data.entry_id
+	var entry: Dictionary = COURSE_BANK.entry(_entry_id)
+	current_word = entry.answer
+	prompt_word = entry.prompt
+	speech_id = entry.id
+	search_limit = COURSE_BANK.time_limit(course.module)
+	word_number = course.slot + 1
+	# Reconcile the two asynchronous files after a process kill between writes.
+	# A completed word in either matching record wins; settlement is idempotent.
+	var record: Dictionary = _course_progress.profile.modules[course.module]
+	if state != State.PLAYING:
+		_course_progress.finish_level(course, word_score)
+	elif not course.practice and record.scores.has(_entry_id):
+		letter_index = current_word.length()
+		word_score = record.scores[_entry_id]
+		state = State.SESSION_COMPLETE if record.scores.size() == 10 else State.WORD_COMPLETE
+		search_active = false
+	total_score = _course_progress.module_total(course.module)
+	completed_words.clear()
+	for id in _course_progress.profile.modules[course.module].scores:
+		completed_words.append(COURSE_BANK.entry(id).answer)
+	_clock_started = data.clock_started
+	_expired = data.expired
+	_rng.seed = data.rng_seed
+	_rng.state = data.rng_state
+	return true

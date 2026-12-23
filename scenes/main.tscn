@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://da1uw5kiqggei" path="res://scripts/ui/controls/jump_button.gd" id="4_1bvp3"]
 [ext_resource type="Script" path="res://scripts/world/world_generator.gd" id="6_world"]
 [ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="7_menu"]
-[ext_resource type="Script" path="res://scripts/game/word_game.gd" id="8_words"]
+[ext_resource type="Script" path="res://scripts/game/module_lesson.gd" id="8_words"]
 [ext_resource type="Script" path="res://scripts/ui/word_hud.gd" id="9_hud"]
 [ext_resource type="Script" path="res://scripts/ui/controls/run_button.gd" id="10_run"]
 

@@ -1,5 +1,7 @@
 extends Control
 signal closed
+const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
+var _progress_panel: Control
 const UI = preload("res://scripts/ui/menu_theme.gd")
 var _sliders: Dictionary = {}
 var _values: Dictionary = {}
@@ -22,9 +24,18 @@ func _ready() -> void:
 	panel.custom_minimum_size.x = 660
 	panel.add_theme_stylebox_override("panel", UI.style(Color("193f39"), Color("8caf8c"), 26))
 	center.add_child(panel)
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 12)
+	panel.add_child(layout)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(680, minf(520.0, get_viewport_rect().size.y - 144.0))
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	layout.add_child(scroll)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 8)
-	panel.add_child(column)
+	scroll.add_child(column)
 	var title := UI.label("Налаштування", 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
@@ -35,7 +46,7 @@ func _ready() -> void:
 	_child_mode_button.toggle_mode = true
 	_child_mode_button.custom_minimum_size.y = 48
 	_child_mode_button.add_theme_font_size_override("font_size", 21)
-	_child_mode_button.tooltip_text = "Приховує пояснення про множники та штрафи. Правила очок зберігаються."
+	_child_mode_button.tooltip_text = "Спрощує пояснення правил і допомагає підказками під час пошуку."
 	column.add_child(_child_mode_button)
 	_child_mode_button.pressed.connect(func(): GameSettings.set_option("child_mode", _child_mode_button.button_pressed))
 	_slider(column, "sound_volume", "Звуки", 0.0, 1.0, 0.01)
@@ -74,9 +85,17 @@ func _ready() -> void:
 	reset.custom_minimum_size.y = 52
 	column.add_child(reset)
 	reset.pressed.connect(GameSettings.reset_defaults)
+	var progress_button := UI.button("Прогрес навчання та скидання")
+	progress_button.custom_minimum_size.y = 52
+	column.add_child(progress_button)
+	column.move_child(progress_button, column.get_child_count() - 2)
+	_progress_panel = COURSE_MENU.new()
+	add_child(_progress_panel)
+	progress_button.pressed.connect(func(): layout.hide(); _progress_panel.open(-1, true))
+	_progress_panel.closed.connect(func(): layout.show(); progress_button.grab_focus())
 	_back_button = UI.button("Готово", true)
 	_back_button.custom_minimum_size.y = 64
-	column.add_child(_back_button)
+	layout.add_child(_back_button)
 	_back_button.pressed.connect(close)
 	GameSettings.changed.connect(_sync)
 	GameSettings.save_failed.connect(_on_save_failed)
@@ -138,7 +157,9 @@ func close() -> void:
 
 
 func go_back() -> void:
-	if _quality.get_popup().visible:
+	if _progress_panel.visible:
+		_progress_panel.go_back()
+	elif _quality.get_popup().visible:
 		_quality.get_popup().hide()
 		_quality.grab_focus()
 	else:

@@ -3,6 +3,7 @@ extends Node
 signal changed
 signal save_failed(error: int)
 const RULES = preload("res://scripts/game/word_game.gd")
+const COURSE_RULES = preload("res://scripts/game/module_lesson.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
 const WORLD_PROPERTIES := ["world_size", "terrain_cell_size", "hill_height", "tree_count", "bush_count", "rock_count", "grass_count", "flower_count", "start_clearing_radius", "obstacle_gap"]
@@ -94,8 +95,19 @@ func reload_saved() -> bool:
 	_latest = _read(storage_path)
 	if _latest.is_empty():
 		_latest = _read(storage_path + ".bak")
+	if _latest.get("discarded", false):
+		_latest = {}
 	changed.emit()
 	return has_save()
+
+
+func discard() -> void:
+	_latest = {}
+	_resume = {}
+	if persist_enabled:
+		_pending = {"discarded": true}
+		if _task < 0: _start_write()
+	changed.emit()
 
 
 func _read(path: String) -> Dictionary:
@@ -106,6 +118,8 @@ func _read(path: String) -> Dictionary:
 		return {}
 	# Objects/scripts are never deserialized from a saved game.
 	var value = file.get_var(false)
+	if value is Dictionary and value.get("discarded") == true:
+		return value
 	if not (value is Dictionary) or not validate(value):
 		return {}
 	return value
@@ -116,7 +130,10 @@ static func _number(value: Variant, minimum: float, maximum: float) -> bool:
 
 
 static func validate(snapshot: Dictionary) -> bool:
-	if snapshot.get("version") != VERSION or not (snapshot.get("lesson") is Dictionary) or not RULES.validate_progress(snapshot.lesson):
+	if snapshot.get("version") != VERSION or not (snapshot.get("lesson") is Dictionary):
+		return false
+	var valid_lesson: bool = COURSE_RULES.validate_course(snapshot.lesson) if snapshot.lesson.has("course") else RULES.validate_progress(snapshot.lesson)
+	if not valid_lesson:
 		return false
 	if not (snapshot.get("world") is Dictionary) or not (snapshot.get("player") is Dictionary) or not (snapshot.get("wave") is Dictionary):
 		return false
@@ -148,7 +165,7 @@ static func validate(snapshot: Dictionary) -> bool:
 		return wave.letters.is_empty()
 	if wave.letters.size() != RULES.LETTERS_PER_WAVE:
 		return false
-	var entries := RULES.BANK.entries_for(snapshot.lesson.study_mode)
+	var entries: Array = [COURSE_RULES.COURSE_BANK.entry(snapshot.lesson.entry_id)] if snapshot.lesson.has("course") else RULES.BANK.entries_for(snapshot.lesson.study_mode)
 	var answer := ""
 	for entry in entries:
 		if entry.id == snapshot.lesson.entry_id:

@@ -1,10 +1,15 @@
 extends CanvasLayer
 const UI = preload("res://scripts/ui/menu_theme.gd")
 
+signal modules_requested
 signal next_word_requested
 signal exit_requested
 signal repeat_pronunciation_requested
 
+var _course := false
+var _timer_caption: Label
+var _score_caption: Label
+var _modules_button: Button
 var _word_row: HBoxContainer
 var _progress: Label
 var _words_count: Label
@@ -184,7 +189,8 @@ func _build_score_and_timer(root: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	score_panel.add_child(row)
-	row.add_child(_label("★  Очки", 25, Color("f5d89c")))
+	_score_caption = _label("★  Очки", 25, Color("f5d89c"))
+	row.add_child(_score_caption)
 	_score_value = _label("0", 38, Color("ffe6a4"))
 	_score_value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_score_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -195,7 +201,8 @@ func _build_score_and_timer(root: Control) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
 	clock_panel.add_child(column)
-	column.add_child(_label("Час на букву", 18, Color("c0d2b8")))
+	_timer_caption = _label("Час на букву", 18, Color("c0d2b8"))
+	column.add_child(_timer_caption)
 	_time_label = _label("5:00", 37, Color("aee9d0"))
 	column.add_child(_time_label)
 	_time_bar = ProgressBar.new()
@@ -251,6 +258,10 @@ func _build_result(root: Control) -> void:
 	_next_button = _result_button("Наступне слово")
 	column.add_child(_next_button)
 	_next_button.pressed.connect(func(): next_word_requested.emit())
+	_modules_button = _result_button("До рівнів")
+	column.add_child(_modules_button)
+	_modules_button.pressed.connect(func(): modules_requested.emit())
+	_modules_button.hide()
 	_exit_button = _result_button("Вийти з гри")
 	column.add_child(_exit_button)
 	_exit_button.pressed.connect(func(): exit_requested.emit())
@@ -267,6 +278,9 @@ func _result_button(caption: String) -> Button:
 
 
 func update_lesson(lesson: Node) -> void:
+	_course = lesson.has_method("is_course") and lesson.is_course()
+	_score_caption.text = "★  Модуль" if _course else "★  Очки"
+	_timer_caption.text = "Час на слово" if _course else "Час на букву"
 	_translation = lesson.is_translation_mode()
 	_child_mode = lesson.child_mode
 	_prompt_title.text = lesson.prompt_word if _translation else "Збери слово"
@@ -275,7 +289,7 @@ func update_lesson(lesson: Node) -> void:
 	_repeat_button.disabled = lesson.state != lesson.State.PLAYING
 	_task_label.visible = _translation
 	_word_panel.offset_bottom = 216.0 if _translation else 184.0
-	_words_count.text = "Зібрано слів: %d / %d" % [lesson.completed_words.size(), lesson.word_count()]
+	_words_count.text = "Модуль %d · Рівень %d" % [lesson.course.module + 1, lesson.course.slot + 1] if _course else "Зібрано слів: %d / %d" % [lesson.completed_words.size(), lesson.word_count()]
 	_errors.text = "Помилки: %d" % lesson.total_errors
 	_word_errors.text = "У цьому слові: %d" % lesson.word_errors
 	_errors.add_theme_color_override("font_color", Color("ffc2af") if lesson.total_errors > 0 else Color("f8eed5"))
@@ -328,6 +342,10 @@ func show_feedback(glyph: String, expected: String, correct: bool) -> void:
 
 
 func show_result(lesson: Node) -> void:
+	_modules_button.visible = _course
+	if _course:
+		_show_course_result(lesson)
+		return
 	_notice.hide()
 	_settle_reward()
 	var lost: bool = lesson.state == lesson.State.GAME_OVER
@@ -345,6 +363,29 @@ func show_result(lesson: Node) -> void:
 	_next_button.grab_focus()
 
 
+func _show_course_result(lesson: Node) -> void:
+	_notice.hide()
+	_settle_reward()
+	_set_score(lesson.total_score)
+	_result_title.text = "Чудово! Слово зібрано!"
+	_result_original.text = lesson.prompt_word
+	_result_original.show()
+	_result_word.text = lesson.current_word
+	_result_repeat.show()
+	var earned := CourseProgress.money(lesson.word_score)
+	_result_summary.text = "★  +%s за слово\nОчки модуля: %s ★\nПомилок: %d" % [earned, CourseProgress.money(lesson.total_score), lesson.word_errors]
+	if lesson.course.practice:
+		_result_summary.text = "Тренування завершено!\nПомилок: %d · Рахунок залишається без змін" % lesson.word_errors
+	_next_button.text = "До рівнів" if lesson.course.practice else "Фінальний тест" if CourseProgress.completed_count(lesson.course.module) == 10 else "Наступний рівень"
+	_modules_button.visible = not lesson.course.practice
+	_exit_button.hide()
+	_result.show()
+	_result_summary.modulate = Color(1, 1, 1, 0)
+	var tween := create_tween()
+	tween.tween_property(_result_summary, "modulate:a", 1.0, 0.5)
+	_next_button.grab_focus()
+
+
 func close_result() -> void:
 	_result.hide()
 	_notice.hide()
@@ -358,9 +399,9 @@ func focus_result() -> void:
 
 func update_timer(lesson: Node) -> void:
 	_child_mode = lesson.child_mode
-	_multiplier_label.visible = not _child_mode
-	_penalty_label.visible = not _child_mode
-	_clock_panel.offset_bottom = 252.0 if _child_mode else 296.0
+	_multiplier_label.visible = not _child_mode and not _course
+	_penalty_label.visible = not _child_mode and not _course
+	_clock_panel.offset_bottom = 252.0 if _child_mode or _course else 296.0
 	var seconds := ceili(lesson.seconds_left)
 	_time_bar.max_value = lesson.search_limit
 	_time_bar.value = lesson.seconds_left
@@ -379,7 +420,7 @@ func update_timer(lesson: Node) -> void:
 	var fill: StyleBoxFlat = _time_bar.get_theme_stylebox("fill")
 	fill.bg_color = Color("ffac96") if urgent else Color("85d9b0")
 	fill.border_color = fill.bg_color
-	_potential_points.text = "Нагорода зараз: +%d" % potential
+	_potential_points.text = "За слово: +%s ★" % CourseProgress.money(potential) if _course else "Нагорода зараз: +%d" % potential
 
 
 func show_timeout(glyph: String, penalty: int) -> void:
@@ -395,7 +436,7 @@ func show_timeout(glyph: String, penalty: int) -> void:
 
 func _set_score(value: int) -> void:
 	_displayed_score = value
-	_score_value.text = str(value)
+	_score_value.text = CourseProgress.money(value) if _course else str(value)
 	_score_value.add_theme_font_size_override("font_size", clampi(44 - str(value).length() * 3, 20, 38))
 	_score_value.add_theme_color_override("font_color", Color("ffc2af") if value < 0 else Color("ffe6a4"))
 

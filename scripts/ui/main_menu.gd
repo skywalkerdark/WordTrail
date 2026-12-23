@@ -1,7 +1,10 @@
 extends Node3D
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const SETTINGS = preload("res://scripts/ui/settings_menu.gd")
+const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
 const PICKUP = preload("res://scripts/game/letter_pickup.gd")
+var _course_menu: Control
+var _wallet: Label
 var _play_button: Button
 var _continue_button: Button
 var _settings_button: Button
@@ -15,7 +18,7 @@ var _sniff_left := 0.0
 var _next_sniff := 5.5
 var _idle_rng := RandomNumberGenerator.new()
 var _sniff_circle := PackedVector3Array()
-var _sniff_duration := 7.2
+var _sniff_duration := 10.0
 var _sniff_start_yaw := 0.0
 var _sniff_direction := 1.0
 var _decoration_positions := PackedVector3Array()
@@ -30,10 +33,18 @@ func _ready() -> void:
 	_build_menu()
 	GameProgress.changed.connect(_sync_continue)
 	_sync_continue()
+	CourseProgress.changed.connect(_sync_continue)
+	if CourseProgress.browser_module >= 0:
+		_column.hide()
+		_course_menu.open(CourseProgress.browser_module)
+		if CourseProgress.open_quiz_on_return:
+			CourseProgress.open_quiz_on_return = false
+			_course_menu._open_quiz()
 	if _continue_button.visible:
 		_continue_button.grab_focus()
 	else:
 		_play_button.grab_focus()
+	if _course_menu.visible: _course_menu._back.grab_focus()
 
 
 func _build_backdrop() -> void:
@@ -92,6 +103,8 @@ func _build_menu() -> void:
 	_column.add_child(UI.label("WordTrail", 82, UI.GOLD))
 	var subtitle := UI.label("Маленькі кроки —\nвеликі відкриття", 25)
 	_column.add_child(subtitle)
+	_wallet = UI.label("", 25, UI.GOLD)
+	_column.add_child(_wallet)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 16
 	_column.add_child(gap)
@@ -101,7 +114,7 @@ func _build_menu() -> void:
 	_continue_button.hide()
 	_play_button = UI.button("Грати", true)
 	_column.add_child(_play_button)
-	_play_button.pressed.connect(_start_game)
+	_play_button.pressed.connect(_open_course)
 	_settings_button = UI.button("Налаштування")
 	_column.add_child(_settings_button)
 	_settings_button.pressed.connect(_open_settings)
@@ -112,11 +125,15 @@ func _build_menu() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_column.add_child(spacer)
-	_column.add_child(UI.label("Дві мови · Зачарована галявина", 18, Color("c3d5b6")))
+	_column.add_child(UI.label("Румунська мова · Зачарована галявина", 18, Color("c3d5b6")))
 	var empty := Control.new()
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(empty)
+	_course_menu = COURSE_MENU.new()
+	root.add_child(_course_menu)
+	_course_menu.closed.connect(func(): _column.show(); _play_button.grab_focus())
+	_course_menu.level_requested.connect(func(): _start_game(true))
 	_settings_menu = SETTINGS.new()
 	root.add_child(_settings_menu)
 	_settings_menu.closed.connect(func(): _column.show(); _settings_button.grab_focus())
@@ -129,6 +146,12 @@ func _build_menu() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.add_child(UI.label("Готуємо галявину…", 32, UI.GOLD))
 	_loading.hide()
+
+
+func _open_course() -> void:
+	if _transitioning: return
+	_column.hide()
+	_course_menu.open()
 
 
 func _open_settings() -> void:
@@ -159,6 +182,7 @@ func _start_game(resuming: bool = false) -> void:
 	if error != OK:
 		push_error("Could not start WordTrail: " + error_string(error))
 		_transitioning = false
+		_course_menu._starting = false
 		_loading.hide()
 		_continue_button.disabled = false
 		_play_button.disabled = false
@@ -169,7 +193,9 @@ func _start_game(resuming: bool = false) -> void:
 func _go_back() -> void:
 	if _transitioning:
 		return
-	if _settings_menu.visible:
+	if _course_menu.visible:
+		_course_menu.go_back()
+	elif _settings_menu.visible:
 		_settings_menu.go_back()
 	else:
 		get_tree().quit()
@@ -199,7 +225,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_next_sniff -= delta
 		if _next_sniff <= 0.0 and fox.is_on_floor():
-			_sniff_duration = 7.2
+			_sniff_duration = 10.0
 			_sniff_left = _sniff_duration
 			_sniff_start_yaw = fox.global_rotation.y
 			_sniff_circle = $Backdrop.world.get_sniff_circle(fox.global_position, _sniff_start_yaw, 0.9, _decoration_positions)
@@ -224,9 +250,15 @@ func _follow_sniff_circle(fox: CharacterBody3D) -> void:
 
 
 func _sync_continue() -> void:
+	_wallet.text = "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet)
 	var available := GameProgress.has_save()
+	if available and GameProgress._latest.lesson.has("course"):
+		var context_value: Dictionary = GameProgress._latest.lesson.course
+		available = CourseProgress.matches(context_value)
+		if available and not context_value.practice and CourseProgress.profile.modules[context_value.module].finished:
+			available = false
 	_continue_button.visible = available
-	_play_button.text = "Нова гра" if available else "Грати"
+	_play_button.text = "Грати"
 	_play_button.custom_minimum_size.y = 64 if available else 78
 	_play_button.add_theme_font_size_override("font_size", 24 if available else 30)
 	UI.apply_button(_play_button, not available)

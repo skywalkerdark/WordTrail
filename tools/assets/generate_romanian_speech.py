@@ -17,7 +17,8 @@ RATE = "-20%"
 
 def entries():
     lines = (ROOT / "data/words/romanian_bank.gd").read_text(encoding="utf-8").splitlines()
-    return [json.loads(line.strip().rstrip(",")) for line in lines if line.strip().startswith("{")]
+    records = [json.loads(line.strip().rstrip(",")) for line in lines if line.strip().startswith("{")]
+    return [record for record in records if "answer" in record]
 
 async def main():
     import edge_tts

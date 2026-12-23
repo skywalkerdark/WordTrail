@@ -101,7 +101,7 @@ func _physics_process(delta):
 		angle_difference(previous_yaw, rotation.y), preparation, landing_speed, input_active)
 
 
-func set_tracking(active: bool, duration: float = 7.2) -> void:
+func set_tracking(active: bool, duration: float = 10.0) -> void:
 	var was_tracking := tracking_active
 	tracking_active = active
 	_tracking_goal = global_position

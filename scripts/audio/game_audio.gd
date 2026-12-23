@@ -199,8 +199,8 @@ func _exit_tree() -> void:
 			child.stop()
 
 
-func play_word(id: String) -> void:
-	if not _allowed(true) or not SPEECH_BANK.CLIPS.has(id):
+func play_word(id: String, gameplay: bool = true) -> void:
+	if not _allowed(gameplay) or not SPEECH_BANK.CLIPS.has(id):
 		return
 	# A dedicated voice restarts the same recording instead of queueing overlaps.
 	_speech.stop()

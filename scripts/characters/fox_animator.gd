@@ -103,7 +103,7 @@ func _ready() -> void:
 	_last_position = _actor.global_position
 
 
-func set_sniffing(active: bool, duration: float = 7.2) -> void:
+func set_sniffing(active: bool, duration: float = 10.0) -> void:
 	sniffing = active
 	if active:
 		_sniff_speed = 1.0 / maxf(duration, 0.1)
