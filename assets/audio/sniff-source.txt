@@ -1,0 +1,4 @@
+Source: sniffing_dog.wav by ivolipa, Freesound sound #260248
+https://freesound.org/people/ivolipa/sounds/260248/
+License: Creative Commons Zero 1.0 (CC0), as listed on the Freesound page.
+Adaptation: high-quality preview converted to mono 44.1 kHz PCM WAV, loudness normalized, with short fade-in and fade-out. Used as the fox's scent-search cue.

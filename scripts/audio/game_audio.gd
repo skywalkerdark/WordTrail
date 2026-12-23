@@ -153,7 +153,7 @@ func play_sniff() -> void:
 	if not _allowed(true) or not is_instance_valid(_sniff):
 		return
 	_sniff.stream = SNIFF
-	_sniff.volume_db = -9.0
+	_sniff.volume_db = -12.0
 	_sniff.pitch_scale = _rng.randf_range(0.96, 1.04)
 	_sniff.play()
 
