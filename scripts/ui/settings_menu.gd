@@ -44,11 +44,10 @@ func _ready() -> void:
 	_quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quality.add_theme_font_size_override("font_size", 21)
 	_quality.add_theme_constant_override("arrow_margin", 20)
-	for state in ["normal", "hover", "pressed"]:
-		var style := UI.style(Color("2a574b"), Color("89aa8a"))
+	UI.apply_button(_quality)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var style := _quality.get_theme_stylebox(state) as StyleBoxFlat
 		style.content_margin_right = 52
-		_quality.add_theme_stylebox_override(state, style)
-	_quality.add_theme_stylebox_override("focus", UI.style(Color(0, 0, 0, 0), UI.GOLD))
 	for caption in ["Економна", "Збалансована", "Висока"]:
 		_quality.add_item(caption)
 	_quality.get_popup().add_theme_stylebox_override("panel", UI.style(Color("254e43"), Color("8caf8c"), 14))

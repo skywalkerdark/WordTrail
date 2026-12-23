@@ -14,7 +14,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree() or not _player.controls_enabled:
+	if not is_visible_in_tree() or disabled or not _player.controls_enabled:
 		return
 	# Handle every finger directly so a held joystick cannot occupy this button.
 	if event is InputEventScreenTouch and event.pressed and get_global_rect().has_point(event.position):

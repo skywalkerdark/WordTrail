@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UI = preload("res://scripts/ui/menu_theme.gd")
 
 signal next_word_requested
 signal exit_requested
@@ -221,11 +222,7 @@ func _result_button(caption: String) -> Button:
 	button.text = caption
 	button.custom_minimum_size.y = 68
 	button.add_theme_font_size_override("font_size", 25)
-	button.add_theme_color_override("font_color", Color("fff1d3"))
-	button.add_theme_stylebox_override("normal", _style(Color("3b655b"), Color("8fae8a")))
-	button.add_theme_stylebox_override("hover", _style(Color("4e7b69"), Color("ead39a")))
-	button.add_theme_stylebox_override("pressed", _style(Color("294b45"), Color("ead39a")))
-	button.add_theme_stylebox_override("focus", _style(Color(0, 0, 0, 0), Color("f5d89c")))
+	UI.apply_button(button)
 	return button
 
 

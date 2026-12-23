@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UI = preload("res://scripts/ui/menu_theme.gd")
 
 signal pause_changed(is_paused: bool)
 
@@ -82,16 +83,8 @@ func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
 
 
 func _button(text_value: String) -> Button:
-	var button := Button.new()
-	button.text = text_value
-	button.custom_minimum_size = Vector2(0, 64)
+	var button := UI.button(text_value)
 	button.add_theme_font_size_override("font_size", 23)
-	button.add_theme_color_override("font_color", Color("f6f0dd"))
-	button.add_theme_stylebox_override("normal", _style(Color("3b655b"), Color("6c9380")))
-	button.add_theme_stylebox_override("hover", _style(Color("4e7b69"), Color("c7d7a3")))
-	button.add_theme_stylebox_override("pressed", _style(Color("294b45"), Color("e2cf9b")))
-	button.add_theme_stylebox_override("focus", _style(Color(0, 0, 0, 0), Color("f4d59a")))
-	button.pressed.connect(GameAudio.play_click)
 	return button
 
 
@@ -100,7 +93,10 @@ func _build_menu() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	_menu_button = _button("☰  Меню")
+	_menu_button = _button("Меню")
+	_menu_button.icon = preload("res://assets/icons/menu.svg")
+	_menu_button.expand_icon = true
+	_menu_button.add_theme_constant_override("icon_max_width", 24)
 	root.add_child(_menu_button)
 	_menu_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_menu_button.offset_left = -186.0
