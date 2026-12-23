@@ -55,7 +55,16 @@ func _run() -> void:
 	await capture("quiz")
 	for i in range(10):
 		var q: Dictionary = course.profile.modules[0].quiz
-		course.answer_quiz(0, q.order[i])
+		var chosen: String = q.order[i]
+		if i == 1:
+			for option in q.choices[i]:
+				if option != chosen:
+					chosen = option
+					break
+		browser._answer(chosen)
+		if i <= 1:
+			await capture("quiz-correct" if i == 0 else "quiz-wrong")
+		browser._show_quiz()
 	browser._show_quiz_result()
 	await capture("quiz-result")
 	browser.hide()

@@ -5,6 +5,7 @@ const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
 const PICKUP = preload("res://scripts/game/letter_pickup.gd")
 var _course_menu: Control
 var _wallet: Label
+var _wallet_panel: PanelContainer
 var _play_button: Button
 var _continue_button: Button
 var _settings_button: Button
@@ -103,8 +104,6 @@ func _build_menu() -> void:
 	_column.add_child(UI.label("WordTrail", 82, UI.GOLD))
 	var subtitle := UI.label("Маленькі кроки —\nвеликі відкриття", 25)
 	_column.add_child(subtitle)
-	_wallet = UI.label("", 25, UI.GOLD)
-	_column.add_child(_wallet)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 16
 	_column.add_child(gap)
@@ -130,6 +129,20 @@ func _build_menu() -> void:
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(empty)
+	_wallet_panel = PanelContainer.new()
+	_wallet_panel.add_theme_stylebox_override("panel", UI.style(Color(0.12, 0.24, 0.22, 0.94), Color("799b81"), 18))
+	_wallet_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_wallet_panel)
+	_wallet_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_wallet_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_wallet_panel.offset_left = -340
+	_wallet_panel.offset_right = -48
+	_wallet_panel.offset_top = 24
+	_wallet_panel.offset_bottom = 90
+	_wallet = UI.label("", 25, UI.GOLD)
+	_wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_wallet_panel.add_child(_wallet)
+	_column.visibility_changed.connect(func(): _wallet_panel.visible = _column.visible)
 	_course_menu = COURSE_MENU.new()
 	root.add_child(_course_menu)
 	_course_menu.closed.connect(func(): _column.show(); _play_button.grab_focus())

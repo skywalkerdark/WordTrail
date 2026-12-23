@@ -77,6 +77,7 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 func _clear(title: String, status: String) -> void:
 	_title.text = title
 	_status.text = status
+	_status.add_theme_color_override("font_color", Color("bed7c0"))
 	_level_buttons.clear()
 	_module_buttons.clear()
 	_answer_buttons.clear()
@@ -221,11 +222,27 @@ func _answer(id: String) -> void:
 	var correct_id: String = quiz.order[number]
 	if not CourseProgress.answer_quiz(_module, id): return
 	_feedback = {"correct": correct_id, "chosen": id}
-	for button in _answer_buttons: button.disabled = true
+	for i in range(_answer_buttons.size()):
+		var button := _answer_buttons[i]
+		button.disabled = true
+		var option: String = quiz.choices[number][i]
+		if option == correct_id:
+			_highlight_answer(button, true)
+		elif option == id:
+			_highlight_answer(button, false)
 	var entry: Dictionary = BANK.entry(correct_id)
-	_status.text = "%s\n%s → %s" % ["Правильно!" if id == correct_id else "Запам’ятай правильний переклад:", entry.prompt, entry.answer]
+	_status.text = "%s\n%s → %s" % ["✓ Правильно!" if id == correct_id else "✕ Не зовсім. Правильна відповідь:", entry.prompt, entry.answer]
+	_status.add_theme_color_override("font_color", Color("bdf3cf") if id == correct_id else Color("ffc1b0"))
 	_button(_content, "Послухати правильне слово", func(): GameAudio.play_word(correct_id, false))
 	_button(_content, "Результат" if quiz.settled else "Наступне запитання", _show_quiz, true).grab_focus()
+
+
+func _highlight_answer(button: Button, correct: bool) -> void:
+	var background := Color("235f46") if correct else Color("6a3439")
+	var border := Color("8df1ae") if correct else Color("ffac96")
+	button.add_theme_stylebox_override("disabled", UI.style(background, border, 18))
+	button.add_theme_color_override("font_disabled_color", Color("efffe7") if correct else Color("fff0e8"))
+	button.text = ("✓ " if correct else "✕ ") + button.text
 
 
 func _show_quiz_result() -> void:
