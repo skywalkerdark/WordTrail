@@ -32,20 +32,35 @@ func _run() -> void:
 	settings.set_option("sound_volume", 0.0)
 	settings.set_option("music_volume", 0.0)
 	settings.set_option("camera_sensitivity", 1.6)
+	settings.set_option("turn_speed", 1.4)
 	settings.set_option("graphics_quality", 0)
 	settings.save_settings()
 	settings.camera_sensitivity = 0.5
+	settings.turn_speed = 0.5
 	settings.load_settings()
-	_check(is_equal_approx(settings.camera_sensitivity, 1.6) and settings.graphics_quality == 0, "Preferences must survive reload.")
+	_check(is_equal_approx(settings.camera_sensitivity, 1.6) and settings.graphics_quality == 0 and is_equal_approx(settings.turn_speed, 1.4), "Preferences must survive reload.")
 	_check(AudioServer.is_bus_mute(AudioServer.get_bus_index("WordTrailMusic")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("WordTrailEffects")), "Zero volume must actually mute music and sound buses.")
 	var broken := ConfigFile.new()
 	broken.set_value("audio", "sound", "invalid")
 	broken.set_value("audio", "music", 4.0)
 	broken.set_value("controls", "camera", -100.0)
 	broken.set_value("graphics", "quality", 999)
+	broken.set_value("controls", "turn_speed", "invalid")
 	broken.save(settings.storage_path)
 	settings.load_settings()
 	_check(settings.sound_volume == settings.DEFAULTS.sound_volume and settings.music_volume == 1.0 and settings.camera_sensitivity == 0.4 and settings.graphics_quality == 2, "Invalid preferences must fall back or stay inside supported ranges.")
+	_check(is_equal_approx(settings.turn_speed, 1.0), "Malformed steering preferences must fall back to the slower default.")
+	broken.erase_section_key("controls", "turn_speed")
+	broken.save(settings.storage_path)
+	settings.turn_speed = 2.0
+	settings.load_settings()
+	_check(is_equal_approx(settings.turn_speed, 1.0), "Existing preference files without steering must receive the new default.")
+	settings.set_option("turn_speed", 999.0)
+	_check(is_equal_approx(settings.turn_speed, 2.0), "Steering must clamp its upper limit.")
+	settings.set_option("turn_speed", -100.0)
+	_check(is_equal_approx(settings.turn_speed, 0.5), "Steering must clamp its lower limit.")
+	settings.set_option("turn_speed", NAN)
+	_check(is_equal_approx(settings.turn_speed, 1.0), "Non-finite steering must fall back safely.")
 	settings.reset_defaults()
 	var menu = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	root.add_child(menu)
@@ -69,9 +84,10 @@ func _run() -> void:
 	_check(menu._settings_menu.visible and not menu._column.visible, "Settings must open from their real menu button.")
 	var panel = menu._settings_menu
 	panel._sliders["camera_sensitivity"].value = 1.7
+	panel._sliders["turn_speed"].value = 1.6
 	panel._sliders["sound_volume"].value = 0.35
 	panel._quality.item_selected.emit(0)
-	_check(is_equal_approx(settings.camera_sensitivity, 1.7) and is_equal_approx(settings.sound_volume, 0.35) and settings.graphics_quality == 0, "Visible controls must change real settings.")
+	_check(is_equal_approx(settings.camera_sensitivity, 1.7) and is_equal_approx(settings.sound_volume, 0.35) and settings.graphics_quality == 0 and is_equal_approx(settings.turn_speed, 1.6), "Visible controls must change real settings.")
 	panel._quality.get_popup().popup()
 	menu._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(panel.visible and not panel._quality.get_popup().visible, "Back must close the quality popup before the settings panel.")
@@ -79,7 +95,7 @@ func _run() -> void:
 	_check(not panel.visible and menu._column.visible and menu._settings_button.has_focus(), "Android Back must close settings and restore focus.")
 	settings.camera_sensitivity = 0.5
 	settings.load_settings()
-	_check(is_equal_approx(settings.camera_sensitivity, 1.7), "Closing settings must flush slider changes before leaving.")
+	_check(is_equal_approx(settings.camera_sensitivity, 1.7) and is_equal_approx(settings.turn_speed, 1.6), "Closing settings must flush slider changes before leaving.")
 	menu._play_button.pressed.emit()
 	menu._start_game()
 	_check(menu._transitioning and menu._play_button.disabled, "Starting must lock repeated presses while changing scenes.")
@@ -89,6 +105,23 @@ func _run() -> void:
 	_check(game.scene_file_path == "res://scenes/main.tscn" and game.lesson.state == game.RULES.State.PLAYING and game.player.controls_enabled, "Play must enter a fresh, controllable game.")
 	_check(game.lesson.letter_index == 0 and game.lesson.total_score == 0 and game.get_node("Letters").get_child_count() == 10, "New games must start with fresh progress and exactly ten letters.")
 	_check(is_equal_approx(game.player.spring_arm.orbit_sensitivity, 0.0085), "Saved sensitivity must affect the actual camera.")
+	# Measure real keyboard and joystick turns, including a live preference change.
+	settings.set_option("turn_speed", 1.0)
+	var initial_yaw: float = game.player.rotation.y
+	Input.action_press("ui_right")
+	await _frames(30)
+	Input.action_release("ui_right")
+	var default_turn := absf(angle_difference(initial_yaw, game.player.rotation.y))
+	_check(absf(default_turn - (2.5 / 1.5) * 0.5) < 0.03, "The default keyboard turn must be exactly 1.5 times slower than before.")
+	settings.set_option("turn_speed", 1.5)
+	initial_yaw = game.player.rotation.y
+	game.player.joystick.direction = Vector2.RIGHT
+	await _frames(30)
+	game.player.joystick.reset()
+	var adjusted_turn := absf(angle_difference(initial_yaw, game.player.rotation.y))
+	_check(absf(adjusted_turn - 2.5 * 0.5) < 0.03, "A live steering change must affect the joystick, with 150 percent matching the old speed.")
+	_check(absf(adjusted_turn / default_turn - 1.5) < 0.04, "Keyboard and joystick must share the same steering multiplier.")
+	settings.set_option("turn_speed", 1.6)
 	_check(is_equal_approx(root.scaling_3d_scale, 0.75) and not game.get_node("DirectionalLight3D").shadow_enabled and game.world.simple_tree_shadows, "Economy graphics must lower 3D resolution and use safe baked shadows.")
 	game.get_node("PauseMenu").set_paused(true)
 	var seconds: float = game.lesson.seconds_left

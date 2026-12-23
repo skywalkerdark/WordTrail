@@ -6,7 +6,9 @@ signal landed(impact_speed: float)
 
 const JUMP_VELOCITY = 4.5
 const GRAVITY = 9.8
-const ROTATION_SPEED = 2.5
+const ROTATION_SPEED = 2.5 / 1.5
+# The sniff circle keeps its choreography independently of manual steering.
+const TRACKING_ROTATION_SPEED = 2.5
 
 @export_group("Movement")
 @export var walk_speed := 2.0
@@ -25,6 +27,7 @@ var _tracking_heading := 0.0
 var _jump_charge := 0.0
 var _charging_jump := false
 
+@onready var _settings = get_node("/root/GameSettings")
 @onready var spring_arm = $SpringArm3D
 @onready var joystick = $"../MobileControls/Joystick"
 @onready var animation_player: AnimationPlayer = $"bake3d-fox-animated/AnimationPlayer"
@@ -61,7 +64,7 @@ func _physics_process(delta):
 	var joystick_direction: Vector2 = joystick.get("direction") if movement_enabled else Vector2.ZERO
 	var turn = Input.get_axis("ui_left", "ui_right") if movement_enabled else 0.0
 	turn = clamp(turn + joystick_direction.x, -1.0, 1.0)
-	rotation.y -= turn * ROTATION_SPEED * delta
+	rotation.y -= turn * ROTATION_SPEED * _settings.turn_speed * delta
 
 	# Движение вперёд и назад относительно направления персонажа
 	var move_input = Input.get_axis("ui_down", "ui_up") if movement_enabled else 0.0
@@ -75,7 +78,7 @@ func _physics_process(delta):
 		var difference := _tracking_goal - global_position
 		target_velocity = Vector3(difference.x, 0, difference.z) / maxf(delta, 0.001)
 		target_velocity = target_velocity.limit_length(walk_speed)
-		rotation.y = rotate_toward(rotation.y, _tracking_heading, ROTATION_SPEED * delta)
+		rotation.y = rotate_toward(rotation.y, _tracking_heading, TRACKING_ROTATION_SPEED * delta)
 	var rate := acceleration if absf(move_input) > 0.05 else deceleration
 	velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
 	velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)

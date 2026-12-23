@@ -32,6 +32,7 @@ func _ready() -> void:
 	column.add_child(subtitle)
 	_slider(column, "sound_volume", "Звуки", 0.0, 1.0, 0.01)
 	_slider(column, "music_volume", "Музика", 0.0, 1.0, 0.01)
+	_slider(column, "turn_speed", "Швидкість повороту", 0.5, 2.0, 0.1)
 	_slider(column, "camera_sensitivity", "Чутливість камери", 0.4, 2.0, 0.1)
 	var quality_row := HBoxContainer.new()
 	quality_row.add_theme_constant_override("separation", 16)

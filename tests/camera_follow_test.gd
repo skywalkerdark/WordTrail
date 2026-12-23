@@ -46,6 +46,9 @@ func _motion(relative: Vector2) -> void:
 
 
 func _run() -> void:
+	var settings = root.get_node("GameSettings")
+	var previous_turn_speed: float = settings.turn_speed
+	settings.turn_speed = 1.0
 	root.size = Vector2i(1280, 720)
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42
@@ -63,9 +66,9 @@ func _run() -> void:
 	await _frames(18)
 	var fox_turn := absf(angle_difference(start_yaw, _fox.global_rotation.y))
 	var camera_turn := absf(angle_difference(start_yaw, _rig.global_rotation.y))
-	_check(fox_turn > 0.6 and camera_turn < fox_turn * 0.6, "The fox must turn first while the camera follows more slowly.")
+	_check(fox_turn > 0.4 and camera_turn < fox_turn * 0.6, "The fox must turn first while the camera follows more slowly.")
 	await _frames(42)
-	_check(rad_to_deg(_lag()) > 50.0 and rad_to_deg(_lag()) < 76.0, "A sustained turn must show the fox from the side, without orbiting in front.")
+	_check(rad_to_deg(_lag()) > 35.0 and rad_to_deg(_lag()) < 52.0, "A sustained turn must show the fox from the side, without orbiting in front.")
 	var previous_yaw := _rig.global_rotation.y
 	var largest_step := 0.0
 	var largest_lag := 0.0
@@ -93,7 +96,7 @@ func _run() -> void:
 	_check(absf(_lag()) < 0.03, "After a turn the camera must settle smoothly behind the fox.")
 	Input.action_press("ui_left")
 	await _frames(60)
-	_check(rad_to_deg(_lag()) < -50.0, "Left turns must produce the same delayed side view in the opposite direction.")
+	_check(rad_to_deg(_lag()) < -35.0, "Left turns must produce the same delayed side view in the opposite direction.")
 	Input.action_release("ui_left")
 	await _frames(150)
 
@@ -150,5 +153,6 @@ func _run() -> void:
 	_rig = _fox.get_node("SpringArm3D")
 	await _frames(5)
 	_check(absf(_lag()) < 0.001 and not _fox.camera_dragging, "Restart must initialize a fresh centered camera.")
+	settings.turn_speed = previous_turn_speed
 	print("CAMERA FOLLOW TESTS: %d checks, %d failures; max turn lag %.1f degrees, max step %.2f degrees" % [_checks, _failures, rad_to_deg(largest_lag), rad_to_deg(largest_step)])
 	quit(1 if _failures else 0)
