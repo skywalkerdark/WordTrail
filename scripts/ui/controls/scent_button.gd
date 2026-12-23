@@ -7,6 +7,8 @@ const HINT_DURATION := 20.0
 
 var _hint_panel: PanelContainer
 var _hint_label: Label
+var _hint_arrow: Label
+var _hint_pulse: Tween
 var _search_elapsed := 0.0
 var _visible_elapsed := 0.0
 var _hint_visible := false
@@ -84,11 +86,39 @@ func _create_hint_prompt() -> void:
 	_hint_panel.add_child(_hint_label)
 	add_child(_hint_panel)
 	_hint_panel.hide()
+	_hint_arrow = Label.new()
+	_hint_arrow.name = "SniffHintArrow"
+	_hint_arrow.text = String.chr(0x2198)
+	_hint_arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_arrow.z_index = 21
+	_hint_arrow.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_hint_arrow.offset_left = 91.0
+	_hint_arrow.offset_top = -30.0
+	_hint_arrow.offset_right = 131.0
+	_hint_arrow.offset_bottom = 8.0
+	_hint_arrow.add_theme_font_size_override("font_size", 29)
+	_hint_arrow.add_theme_color_override("font_color", Color("173d35"))
+	add_child(_hint_arrow)
+	_hint_arrow.hide()
 
 
 func _set_hint_visible(value: bool) -> void:
+	if _hint_visible == value:
+		return
 	_hint_visible = value
 	_hint_panel.visible = value
+	_hint_arrow.visible = value
+	if value:
+		_hint_panel.pivot_offset = _hint_panel.size * 0.5
+		_hint_pulse = create_tween().set_loops()
+		_hint_pulse.tween_property(_hint_panel, "scale", Vector2(1.045, 1.045), 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_hint_pulse.tween_property(_hint_panel, "scale", Vector2.ONE, 0.65).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	else:
+		if _hint_pulse != null and _hint_pulse.is_running():
+			_hint_pulse.kill()
+		_hint_panel.scale = Vector2.ONE
 
 
 func _request() -> void:
