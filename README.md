@@ -686,7 +686,7 @@ godot --headless --editor --path . --import
 по-прежнему вспыхивает красным. Палитры травы, крон, кустов и цветов находятся
 в `scripts/world/world_generator.gd`, освещение и небо — в `scenes/main.tscn`.
 
-Текущий Android-экспорт — **1.6.1**, код версии **14**, ARM64, Android 7.0+
+Текущий Android-экспорт — **2.0.0**, код версии **15**, ARM64, Android 7.0+
 (API 24). Имя приложения — **WordTrail**, пакет —
 `com.pussycode.wordtrail`. Проверочные скрипты исключены из APK.
 С новым Android-идентификатором WordTrail устанавливается как отдельное
