@@ -139,8 +139,10 @@ func _run() -> void:
 	await _frames(10)
 	var fox = menu.get_node("Backdrop").player
 	_check(fox.tracking_active and fox.fox_animator.sniffing and menu._sniff_left > 0, "The title-screen fox must occasionally play its sniff animation.")
-	await _frames(340)
-	_check(not fox.tracking_active and not fox.fox_animator.sniffing and at.distance_to(fox.position) < 0.03, "Menu sniffing must finish without moving or teleporting the fox.")
+	await _frames(150)
+	_check(at.distance_to(fox.position) > 0.4 and fox.fox_animator.movement_weight > 0.1, "Menu sniffing must actually walk around a circle, not only lower the head.")
+	await _frames(320)
+	_check(not fox.tracking_active and not fox.fox_animator.sniffing and at.distance_to(fox.position) < 0.1, "Menu sniffing must finish near its starting position without a teleport.")
 	_check(not menu.get_node("Backdrop").lesson.search_active and menu.get_node("Backdrop/ScentTracker/ScentTrail").points.is_empty(), "Menu animation must never start a lesson or scent hint.")
 	menu._settings_button.pressed.emit()
 	menu._settings_menu._child_mode_button.button_pressed = false
@@ -208,6 +210,7 @@ func _run() -> void:
 	_key(KEY_F, true)
 	await _frames()
 	_key(KEY_F, false)
+	_check(game.get_node("MobileControls/ScentButton").text == "Шукаю сліди", "The sniff button must use the new Ukrainian search caption.")
 	_check(tracker.sniffing and tracker._target.glyph == game.lesson.expected_letter(), "F must track the correct Romanian letter despite its hidden HUD slot.")
 	_key(KEY_R, true)
 	await _frames()

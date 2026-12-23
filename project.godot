@@ -19,6 +19,7 @@ config/icon="res://assets/branding/icon.svg"
 
 GameSettings="*res://scripts/settings/game_settings.gd"
 GameAudio="*res://scripts/audio/game_audio.gd"
+GameProgress="*res://scripts/progress/game_progress.gd"
 
 [display]
 

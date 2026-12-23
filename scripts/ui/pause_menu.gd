@@ -48,6 +48,7 @@ func set_paused(value: bool) -> void:
 
 
 func _restart() -> void:
+	GameProgress.start_new()
 	set_paused(false)
 	var error := get_tree().reload_current_scene()
 	if error != OK:
@@ -57,6 +58,7 @@ func _restart() -> void:
 func _return_to_main_menu() -> void:
 	if not enabled or _leaving:
 		return
+	get_parent().checkpoint()
 	# Unpause without re-enabling the departing game's input or clock.
 	_leaving = true
 	get_tree().paused = false
@@ -147,14 +149,14 @@ func _build_menu() -> void:
 	_main_menu_button.pressed.connect(_return_to_main_menu)
 	var quit := _button("Вийти з гри")
 	column.add_child(quit)
-	quit.pressed.connect(func(): get_tree().quit())
+	quit.pressed.connect(get_parent()._quit_game)
 	var hint := Label.new()
 	hint.text = "Esc — повернутися до гри"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_color_override("font_color", Color("b7cebf"))
 	column.add_child(hint)
 	var note := Label.new()
-	note.text = "Вихід у головне меню завершує поточну гру"
+	note.text = "Прогрес зберігається автоматично"
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.add_theme_font_size_override("font_size", 16)
 	note.add_theme_color_override("font_color", Color("b7cebf"))

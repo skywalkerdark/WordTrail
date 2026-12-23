@@ -3,6 +3,7 @@ const UI = preload("res://scripts/ui/menu_theme.gd")
 const SETTINGS = preload("res://scripts/ui/settings_menu.gd")
 const PICKUP = preload("res://scripts/game/letter_pickup.gd")
 var _play_button: Button
+var _continue_button: Button
 var _settings_button: Button
 var _exit_button: Button
 var _settings_menu: Control
@@ -16,6 +17,11 @@ var _mode_back: Button
 var _sniff_left := 0.0
 var _next_sniff := 5.5
 var _idle_rng := RandomNumberGenerator.new()
+var _sniff_circle := PackedVector3Array()
+var _sniff_duration := 7.2
+var _sniff_start_yaw := 0.0
+var _sniff_direction := 1.0
+var _decoration_positions := PackedVector3Array()
 
 
 func _ready() -> void:
@@ -25,7 +31,12 @@ func _ready() -> void:
 	_next_sniff = _idle_rng.randf_range(4.5, 7.0)
 	_build_backdrop()
 	_build_menu()
-	_play_button.grab_focus()
+	GameProgress.changed.connect(_sync_continue)
+	_sync_continue()
+	if _continue_button.visible:
+		_continue_button.grab_focus()
+	else:
+		_play_button.grab_focus()
 
 
 func _build_backdrop() -> void:
@@ -42,6 +53,7 @@ func _build_backdrop() -> void:
 		var letter = PICKUP.new()
 		letter.glyph = item[0]
 		letter.position = item[1]
+		_decoration_positions.append(item[1])
 		add_child(letter)
 		letter.deactivate()
 
@@ -86,6 +98,10 @@ func _build_menu() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 16
 	_column.add_child(gap)
+	_continue_button = UI.button("Продовжити", true)
+	_column.add_child(_continue_button)
+	_continue_button.pressed.connect(_continue_game)
+	_continue_button.hide()
 	_play_button = UI.button("Грати", true)
 	_column.add_child(_play_button)
 	_play_button.pressed.connect(_open_modes)
@@ -126,15 +142,18 @@ func _open_settings() -> void:
 	_settings_menu.open()
 
 
-func _start_game(mode: int = -1) -> void:
+func _start_game(mode: int = -1, resuming: bool = false) -> void:
 	if _transitioning:
 		return
+	if not resuming:
+		GameProgress.start_new()
 	if mode >= 0:
 		GameSettings.set_option("study_mode", mode)
 		GameSettings.save_settings()
 	_transitioning = true
 	for button in _mode_buttons:
 		button.disabled = true
+	_continue_button.disabled = true
 	_play_button.disabled = true
 	_settings_button.disabled = true
 	_exit_button.disabled = true
@@ -148,6 +167,7 @@ func _start_game(mode: int = -1) -> void:
 		push_error("Could not start WordTrail: " + error_string(error))
 		_transitioning = false
 		_loading.hide()
+		_continue_button.disabled = false
 		_play_button.disabled = false
 		_settings_button.disabled = false
 		_exit_button.disabled = false
@@ -226,12 +246,51 @@ func _physics_process(delta: float) -> void:
 		return
 	var fox: CharacterBody3D = $Backdrop/Fox
 	if _sniff_left > 0.0:
-		_sniff_left -= delta
+		_sniff_left = maxf(0.0, _sniff_left - delta)
+		_follow_sniff_circle(fox)
 		if _sniff_left <= 0.0:
 			fox.set_tracking(false)
 			_next_sniff = _idle_rng.randf_range(9.0, 17.0)
 	else:
 		_next_sniff -= delta
 		if _next_sniff <= 0.0 and fox.is_on_floor():
-			_sniff_left = _idle_rng.randf_range(4.2, 5.4)
-			fox.set_tracking(true, _sniff_left)
+			_sniff_duration = 7.2
+			_sniff_left = _sniff_duration
+			_sniff_start_yaw = fox.global_rotation.y
+			_sniff_circle = $Backdrop.world.get_sniff_circle(fox.global_position, _sniff_start_yaw, 0.9, _decoration_positions)
+			if not _sniff_circle.is_empty():
+				var right := Vector3.RIGHT.rotated(Vector3.UP, _sniff_start_yaw)
+				_sniff_direction = 1.0 if (_sniff_circle[_sniff_circle.size() / 2] - _sniff_circle[0]).dot(right) > 0.0 else -1.0
+			fox.set_tracking(true, _sniff_duration)
+
+
+func _follow_sniff_circle(fox: CharacterBody3D) -> void:
+	if _sniff_circle.is_empty():
+		return
+	var progress := smoothstep(0.10, 0.80, 1.0 - _sniff_left / _sniff_duration)
+	var index := progress * (_sniff_circle.size() - 1)
+	var lower := mini(int(index), _sniff_circle.size() - 2)
+	var destination := _sniff_circle[lower].lerp(_sniff_circle[lower + 1], index - lower)
+	if Vector2(destination.x - fox.global_position.x, destination.z - fox.global_position.z).length() > 0.45:
+		_sniff_circle.clear()
+		fox.set_tracking_target(fox.global_position, fox.global_rotation.y)
+		return
+	fox.set_tracking_target(destination, _sniff_start_yaw - _sniff_direction * progress * TAU)
+
+
+func _sync_continue() -> void:
+	var available := GameProgress.has_save()
+	_continue_button.visible = available
+	_play_button.text = "Нова гра" if available else "Грати"
+	_play_button.custom_minimum_size.y = 64 if available else 78
+	_play_button.add_theme_font_size_override("font_size", 24 if available else 30)
+	UI.apply_button(_play_button, not available)
+
+
+func _continue_game() -> void:
+	if _transitioning or not GameProgress.prepare_resume():
+		return
+	var saved_mode: int = GameProgress._latest.lesson.study_mode
+	GameSettings.set_option("study_mode", saved_mode)
+	GameSettings.save_settings()
+	_start_game(-1, true)

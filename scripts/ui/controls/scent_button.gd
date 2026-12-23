@@ -7,7 +7,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	disabled = not _tracker.can_request()
-	text = "Нюхаю…" if _tracker.sniffing else "Вистежити"
+	text = "Шукаю сліди" if _tracker.sniffing else "Вистежити"
 
 func _request() -> void:
 	if _tracker.request_hint():

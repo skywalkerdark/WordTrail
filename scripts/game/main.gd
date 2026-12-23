@@ -15,6 +15,8 @@ var _contact_shadow: Sprite3D
 var _letter_storage: Node3D
 var _warning_second := -1
 var _speak_on_wave := false
+var _progress_ready := false
+var _speech_revision := 0
 
 @onready var world = $World
 @onready var player: CharacterBody3D = $Fox
@@ -29,6 +31,13 @@ func _ready() -> void:
 	add_child(_letter_storage)
 	GameAudio.set_gameplay(not menu_preview)
 	_configure_graphics()
+	var saved := {} if menu_preview else GameProgress.consume_resume()
+	if not saved.is_empty() and not GameProgress.validate(saved):
+		saved = {}
+	if not saved.is_empty():
+		for key in GameProgress.WORLD_PROPERTIES:
+			world.set(key, saved.world.parameters[key])
+		world.generation_seed = saved.world.seed
 	world.generate()
 	player.position = world.get_spawn_position()
 	player.floor_snap_length = 0.5
@@ -41,7 +50,7 @@ func _ready() -> void:
 		return
 	$PauseMenu.pause_changed.connect(_on_pause_changed)
 	lesson.word_started.connect(_on_word_started)
-	lesson.changed.connect(func(): hud.update_lesson(lesson))
+	lesson.changed.connect(_on_lesson_changed)
 	lesson.word_finished.connect(_on_word_finished)
 	lesson.timer_changed.connect(_on_timer_changed)
 	lesson.letter_scored.connect(_on_letter_scored)
@@ -54,8 +63,10 @@ func _ready() -> void:
 	GameSettings.changed.connect(_on_preferences_changed)
 	hud.repeat_pronunciation_requested.connect(_repeat_word)
 	hud.next_word_requested.connect(_on_next_word_requested)
-	hud.exit_requested.connect(func(): get_tree().quit())
-	lesson.start_session()
+	hud.exit_requested.connect(_quit_game)
+	if saved.is_empty() or not _restore_progress(saved):
+		lesson.start_session()
+	_begin_autosave()
 
 
 func _physics_process(_delta: float) -> void:
@@ -114,6 +125,7 @@ func _update_contact_shadow() -> void:
 
 
 func _on_word_started() -> void:
+	_speech_revision += 1
 	GameAudio.stop_word()
 	_speak_on_wave = lesson.is_translation_mode()
 	$ScentTracker.cancel()
@@ -133,29 +145,13 @@ func _replace_wave() -> void:
 	if positions.size() != choices.size():
 		push_error("Cannot create a complete letter wave with these world settings.")
 		return
-	# Keep the ten bodies, collision shapes and visuals alive between waves.
-	# Geometry is baked offline; switching a glyph only assigns a shared mesh.
-	var pickups := $Letters.get_children()
-	for i in range(choices.size()):
-		var pickup: Area3D
-		if i < pickups.size():
-			pickup = pickups[i]
-		elif _letter_storage.get_child_count() > 0:
-			pickup = _letter_storage.get_child(0)
-			pickup.reparent($Letters, false)
-		else:
-			pickup = LETTER.new()
-			pickup.name = "Letter_%02d" % i
-			pickup.collector = player
-			pickup.touched.connect(_on_letter_touched)
-		pickup.reset_for_wave(choices[i], _wave_id, positions[i])
-		if pickup.get_parent() == null:
-			$Letters.add_child(pickup)
+	_install_wave(choices, positions)
 	_rebuilding_wave = false
 	lesson.begin_search()
 	if _speak_on_wave:
 		_speak_on_wave = false
 		GameAudio.play_word(lesson.speech_id)
+	checkpoint()
 
 
 func _on_letter_scored(points: int, seconds: float) -> void:
@@ -239,6 +235,8 @@ func _on_word_finished() -> void:
 	_deactivate_letters()
 	_clear_letters.call_deferred()
 	hud.show_result(lesson)
+	if lesson.is_translation_mode() and lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
+		_speak_completed_word(lesson.speech_id)
 
 
 func _on_next_word_requested() -> void:
@@ -262,6 +260,8 @@ func _set_controls(enabled: bool) -> void:
 
 
 func _on_pause_changed(is_paused: bool) -> void:
+	if is_paused:
+		checkpoint()
 	GameAudio.refresh_pause()
 	hud.visible = not is_paused
 	_set_controls(not is_paused and lesson.state == RULES.State.PLAYING)
@@ -270,7 +270,8 @@ func _on_pause_changed(is_paused: bool) -> void:
 
 
 func _repeat_word() -> void:
-	if lesson.is_translation_mode() and lesson.state == RULES.State.PLAYING and not get_tree().paused:
+	_speech_revision += 1
+	if lesson.is_translation_mode() and lesson.state in [RULES.State.PLAYING, RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE] and not get_tree().paused:
 		GameAudio.play_word(lesson.speech_id)
 
 
@@ -280,5 +281,128 @@ func _on_preferences_changed() -> void:
 
 
 func _exit_tree() -> void:
+	# Child Areas have already emitted body_exited here; save before leaving instead.
 	if not menu_preview:
 		GameAudio.stop_word()
+
+
+func _speak_completed_word(id: String) -> void:
+	var wave := _wave_id
+	var revision := _speech_revision
+	await get_tree().create_timer(GameAudio.COMPLETE.get_length() + 0.1, false).timeout
+	if revision == _speech_revision and wave == _wave_id and lesson.speech_id == id and lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
+		GameAudio.play_word(id)
+
+
+func _install_wave(choices: Array[String], positions: Array[Vector3]) -> void:
+	# Keep the ten bodies, collision shapes and visuals alive between waves.
+	# Geometry is baked offline; switching a glyph only assigns a shared mesh.
+	var pickups := $Letters.get_children()
+	for i in range(choices.size()):
+		var pickup: Area3D
+		if i < pickups.size():
+			pickup = pickups[i]
+		elif _letter_storage.get_child_count() > 0:
+			pickup = _letter_storage.get_child(0)
+			pickup.reparent($Letters, false)
+		else:
+			pickup = LETTER.new()
+			pickup.name = "Letter_%02d" % i
+			pickup.collector = player
+			pickup.touched.connect(_on_letter_touched)
+		pickup.reset_for_wave(choices[i], _wave_id, positions[i])
+		if pickup.get_parent() == null:
+			$Letters.add_child(pickup)
+
+
+func _begin_autosave() -> void:
+	_progress_ready = true
+	var timer := Timer.new()
+	timer.wait_time = 3.0
+	timer.timeout.connect(checkpoint)
+	add_child(timer)
+	timer.start()
+	GameProgress.save_failed.connect(_on_save_failed)
+
+
+func _on_lesson_changed() -> void:
+	hud.update_lesson(lesson)
+	checkpoint.call_deferred()
+
+
+func checkpoint() -> void:
+	if menu_preview or not _progress_ready or not GameProgress.persist_enabled:
+		return
+	if lesson.state == RULES.State.PLAYING and (_rebuilding_wave or not lesson.search_active):
+		return
+	var letters: Array[Dictionary] = []
+	if lesson.state == RULES.State.PLAYING:
+		for pickup in $Letters.get_children():
+			if pickup.active:
+				letters.append({"glyph": pickup.glyph, "position": pickup.position, "inside": pickup._inside})
+		if letters.size() != RULES.LETTERS_PER_WAVE:
+			return
+	var parameters := {}
+	for key in GameProgress.WORLD_PROPERTIES:
+		parameters[key] = world.get(key)
+	var snapshot := {
+		"version": GameProgress.VERSION,
+		"lesson": lesson.export_progress(),
+		"world": {"seed": world.active_seed, "rng_state": world._rng.state, "parameters": parameters},
+		"player": {"position": player.position, "yaw": player.rotation.y, "vertical_velocity": player.velocity.y, "running": player.running_enabled, "camera_yaw": player.spring_arm._world_yaw, "camera_pitch": player.spring_arm._pitch},
+		"wave": {"id": _wave_id, "letters": letters, "radius": letter_spawn_radius, "minimum_ratio": letter_min_radius_ratio},
+	}
+	GameProgress.record(snapshot)
+
+
+func _restore_progress(saved: Dictionary) -> bool:
+	var choices: Array[String] = []
+	var positions: Array[Vector3] = []
+	for letter in saved.wave.letters:
+		# Rebuild the same world first, then verify the saved walking cells.
+		if not world._reachable_points.has(letter.position):
+			return false
+		choices.append(letter.glyph)
+		positions.append(letter.position)
+	if not lesson.import_progress(saved.lesson):
+		return false
+	_wave_id = saved.wave.id
+	letter_spawn_radius = saved.wave.radius
+	letter_min_radius_ratio = saved.wave.minimum_ratio
+	player.position = saved.player.position
+	player.rotation.y = saved.player.yaw
+	player.velocity = Vector3(0, saved.player.vertical_velocity, 0)
+	player.running_enabled = saved.player.running
+	player.running_mode_changed.emit(player.running_enabled)
+	player.spring_arm._world_yaw = saved.player.camera_yaw
+	player.spring_arm._pitch = saved.player.camera_pitch
+	player.spring_arm._apply_pose()
+	_install_wave(choices, positions)
+	for i in range(saved.wave.letters.size()):
+		$Letters.get_child(i)._inside = saved.wave.letters[i].inside
+	world._rng.state = saved.world.rng_state
+	_rebuilding_wave = false
+	hud.update_lesson(lesson)
+	hud.finish_score(lesson.total_score)
+	hud.update_timer(lesson)
+	_set_controls(lesson.state == RULES.State.PLAYING)
+	if lesson.state == RULES.State.PENALTY_WARNING:
+		if lesson.child_mode:
+			lesson.acknowledge_penalties()
+		else:
+			hud.show_penalty_warning()
+	elif lesson.state != RULES.State.PLAYING:
+		hud.show_result(lesson)
+	if lesson.is_translation_mode() and lesson.state in [RULES.State.PLAYING, RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
+		GameAudio.play_word(lesson.speech_id)
+	return true
+
+
+func _on_save_failed(_error: int) -> void:
+	hud.show_scent_notice("Не вдалося зберегти прогрес. Перевір вільне місце.")
+
+
+func _quit_game() -> void:
+	checkpoint()
+	GameProgress.flush()
+	get_tree().quit()

@@ -16,6 +16,8 @@ var _notice_timer: Timer
 var _result: ColorRect
 var _result_title: Label
 var _result_word: Label
+var _result_original: Label
+var _result_repeat: Button
 var _result_summary: Label
 var _next_button: Button
 var _exit_button: Button
@@ -230,12 +232,22 @@ func _build_result(root: Control) -> void:
 	_result_title = _label("Чудово!", 34, Color("f5d89c"))
 	_result_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_result_title)
+	_result_original = _label("", 25, Color("c8dcc5"))
+	_result_original.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(_result_original)
+	_result_original.hide()
 	_result_word = _label("", 42)
 	_result_word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_result_word)
 	_result_summary = _label("", 23, Color("c8dcc5"))
 	_result_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_result_summary)
+	_result_repeat = _result_button("Послухати ще")
+	_result_repeat.custom_minimum_size.y = 52
+	_result_repeat.add_theme_font_size_override("font_size", 21)
+	column.add_child(_result_repeat)
+	_result_repeat.pressed.connect(func(): repeat_pronunciation_requested.emit())
+	_result_repeat.hide()
 	_next_button = _result_button("Наступне слово")
 	column.add_child(_next_button)
 	_next_button.pressed.connect(func(): next_word_requested.emit())
@@ -319,6 +331,9 @@ func show_result(lesson: Node) -> void:
 	_notice.hide()
 	_settle_reward()
 	var lost: bool = lesson.state == lesson.State.GAME_OVER
+	_result_original.text = lesson.prompt_word
+	_result_original.visible = _translation and not lost
+	_result_repeat.visible = _translation and not lost
 	_result_title.text = "Гру завершено" if lost else "Усі %d слів зібрано!" % lesson.word_count() if lesson.state == lesson.State.SESSION_COMPLETE else "Чудово! Слово зібрано!"
 	_result_word.text = lesson.prompt_word if lost and _translation else lesson.current_word
 	_result_summary.text = "Очки за слово: %d  ·  Усього: %d\nЗібрано слів: %d / %d\nПомилок у слові: %d  ·  Усього: %d" % [lesson.word_score, lesson.total_score, lesson.completed_words.size(), lesson.word_count(), lesson.word_errors, lesson.total_errors]
@@ -475,6 +490,8 @@ func show_penalty_warning() -> void:
 		return
 	_notice.hide()
 	_settle_reward()
+	_result_original.hide()
+	_result_repeat.hide()
 	_result_title.text = "З другого слова діють штрафи"
 	_result_word.text = "Будь уважною!"
 	_result_summary.text = "Перший штраф: −6 очок.\nКожен наступний зростає:\nна 2 в тому самому слові, на 1 — в іншому.\nРахунок нижче нуля — гра завершується."

@@ -18,6 +18,7 @@ const WORD_TIME_DECREASE := 10.0
 const SECONDS_PER_POINT := 10.0
 const SCORE_GROWTH := 1.10
 const ERROR_PENALTY := 6
+const PROGRESS_FIELDS := ["state", "study_mode", "letter_index", "word_errors", "total_errors", "total_score", "word_score", "seconds_left", "search_active", "word_number", "last_penalty", "_last_penalized_word", "_penalties_acknowledged"]
 enum State { PLAYING, WORD_COMPLETE, SESSION_COMPLETE, GAME_OVER, PENALTY_WARNING }
 
 @export var lesson_seed: int = 0
@@ -25,6 +26,7 @@ enum State { PLAYING, WORD_COMPLETE, SESSION_COMPLETE, GAME_OVER, PENALTY_WARNIN
 @export var child_mode := true
 var prompt_word := ""
 var speech_id := ""
+var _entry_id := ""
 
 var state := State.SESSION_COMPLETE
 var current_word := ""
@@ -73,6 +75,7 @@ func _shuffle(values: Array) -> void:
 func _start_word() -> void:
 	word_number = completed_words.size() + 1
 	var entry: Dictionary = _deck.pop_back()
+	_entry_id = entry.id
 	current_word = entry.answer
 	prompt_word = entry.prompt
 	speech_id = entry.id if is_translation_mode() else ""
@@ -232,3 +235,98 @@ func set_child_mode(enabled: bool) -> void:
 		acknowledge_penalties()
 	else:
 		changed.emit()
+
+
+
+func export_progress() -> Dictionary:
+	var snapshot := {"entry_id": _entry_id, "deck": [], "completed": completed_words.duplicate(), "rng_seed": _rng.seed, "rng_state": _rng.state}
+	for entry in _deck:
+		snapshot.deck.append(entry.id)
+	for key in PROGRESS_FIELDS:
+		snapshot[key] = get(key)
+	return snapshot
+
+
+static func validate_progress(data: Dictionary) -> bool:
+	for key in ["state", "study_mode", "letter_index", "word_errors", "total_errors", "total_score", "word_score", "word_number", "last_penalty", "_last_penalized_word", "rng_seed", "rng_state"]:
+		if not (data.get(key) is int):
+			return false
+	if data.study_mode not in [BANK.Mode.UKRAINIAN, BANK.Mode.ROMANIAN] or data.state < State.PLAYING or data.state > State.PENALTY_WARNING:
+		return false
+	if not (data.get("search_active") is bool) or not (data.get("_penalties_acknowledged") is bool) or not (data.get("deck") is Array) or not (data.get("completed") is Array):
+		return false
+	if not (data.get("seconds_left") is float or data.get("seconds_left") is int) or not is_finite(float(data.seconds_left)):
+		return false
+	var catalog := {}
+	var answers := {}
+	for entry in BANK.entries_for(data.study_mode):
+		catalog[entry.id] = entry
+		answers[entry.answer] = true
+	if not (data.get("entry_id") is String) or not catalog.has(data.entry_id):
+		return false
+	var current: String = catalog[data.entry_id].answer
+	var finished: bool = data.state in [State.WORD_COMPLETE, State.SESSION_COMPLETE, State.PENALTY_WARNING]
+	if data.letter_index < 0 or data.letter_index > current.length() or (finished != (data.letter_index == current.length())):
+		return false
+	if data.word_errors < 0 or data.total_errors < data.word_errors or data.last_penalty < 0 or (data.state == State.GAME_OVER) != (data.total_score < 0):
+		return false
+	if data.search_active != (data.state == State.PLAYING):
+		return false
+	var used := {}
+	for word in data.completed:
+		if not (word is String) or not answers.has(word) or used.has(word):
+			return false
+		used[word] = true
+	if finished:
+		if data.completed.is_empty() or data.completed[-1] != current:
+			return false
+	else:
+		if used.has(current):
+			return false
+		used[current] = true
+	for id in data.deck:
+		if not (id is String) or not catalog.has(id) or used.has(catalog[id].answer):
+			return false
+		used[catalog[id].answer] = true
+	if used.size() != catalog.size():
+		return false
+	var number: int = data.completed.size() if finished else data.completed.size() + 1
+	if data.word_number != number:
+		return false
+	var limit := maxf(10.0, INITIAL_SEARCH_SECONDS - (number - 1) * WORD_TIME_DECREASE)
+	if data.seconds_left < 0.0 or data.seconds_left > limit or (data.state == State.PLAYING and data.seconds_left <= 0.0):
+		return false
+	if data.last_penalty == 0:
+		if data._last_penalized_word != -1:
+			return false
+	elif data.last_penalty < ERROR_PENALTY or data._last_penalized_word < 2 or data._last_penalized_word > number:
+		return false
+	if data.state == State.SESSION_COMPLETE and not data.deck.is_empty():
+		return false
+	if data.state == State.WORD_COMPLETE and data.deck.is_empty():
+		return false
+	if data.state == State.PENALTY_WARNING and (number != 1 or data._penalties_acknowledged):
+		return false
+	return true
+
+
+func import_progress(data: Dictionary) -> bool:
+	if not validate_progress(data):
+		return false
+	for key in PROGRESS_FIELDS:
+		set(key, data[key])
+	var catalog := {}
+	for entry in BANK.entries_for(study_mode):
+		catalog[entry.id] = entry
+	_entry_id = data.entry_id
+	current_word = catalog[_entry_id].answer
+	prompt_word = catalog[_entry_id].prompt
+	speech_id = _entry_id if is_translation_mode() else ""
+	completed_words.assign(data.completed)
+	_deck.clear()
+	for id in data.deck:
+		_deck.append(catalog[id])
+	_rng.seed = data.rng_seed
+	_rng.state = data.rng_state
+	search_limit = maxf(10.0, INITIAL_SEARCH_SECONDS - (word_number - 1) * WORD_TIME_DECREASE)
+	return true
