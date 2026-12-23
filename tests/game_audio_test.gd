@@ -61,6 +61,7 @@ func _find(correct: bool) -> Area3D:
 
 
 func _run() -> void:
+	root.get_node("GameSettings").study_mode = 0
 	_audio = root.get_node("GameAudio")
 	_audio._rng.seed = 19283
 	var settings = root.get_node("GameSettings")

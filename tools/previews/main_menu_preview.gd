@@ -26,6 +26,8 @@ func _preview() -> void:
 	await _capture("settings_menu.png")
 	menu._settings_menu._back_button.pressed.emit()
 	menu._play_button.pressed.emit()
+	await _capture("study_modes.png")
+	menu._mode_buttons[0].pressed.emit()
 	await scene_changed
 	var game = current_scene
 	game.get_node("PauseMenu").set_paused(true)

@@ -97,7 +97,9 @@ func _run() -> void:
 	settings.load_settings()
 	_check(is_equal_approx(settings.camera_sensitivity, 1.7) and is_equal_approx(settings.turn_speed, 1.6), "Closing settings must flush slider changes before leaving.")
 	menu._play_button.pressed.emit()
-	menu._start_game()
+	_check(menu._mode_panel.visible and not menu._transitioning, "Play must show the language picker before starting a lesson.")
+	menu._mode_buttons[0].pressed.emit()
+	menu._mode_buttons[0].pressed.emit()
 	_check(menu._transitioning and menu._play_button.disabled, "Starting must lock repeated presses while changing scenes.")
 	await scene_changed
 	var game = current_scene
@@ -137,6 +139,7 @@ func _run() -> void:
 	menu._settings_menu._quality.item_selected.emit(2)
 	menu._settings_menu._back_button.pressed.emit()
 	menu._play_button.pressed.emit()
+	menu._mode_buttons[0].pressed.emit()
 	await scene_changed
 	game = current_scene
 	await _frames()

@@ -1,6 +1,7 @@
 extends Node
 ## Imported streams and separate fixed pools keep movement from stealing rewards.
 signal sound_requested(kind: StringName, stream: AudioStream)
+const SPEECH_BANK = preload("res://scripts/audio/speech_bank.gd")
 const MUSIC = preload("res://assets/audio/meadow.wav")
 const AMBIENCE = preload("res://assets/audio/ambience.wav")
 const CLICK = preload("res://assets/audio/click.wav")
@@ -15,6 +16,7 @@ const LAND = preload("res://assets/audio/land.wav")
 const STEPS: Array[AudioStream] = [preload("res://assets/audio/step_1.wav"), preload("res://assets/audio/step_2.wav"), preload("res://assets/audio/step_3.wav")]
 var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
+var _speech: AudioStreamPlayer
 var _voices: Array[AudioStreamPlayer] = []
 var _footsteps: Array[AudioStreamPlayer] = []
 var _motion: Array[AudioStreamPlayer] = []
@@ -32,10 +34,11 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_rng.randomize()
-	for bus_name in ["WordTrailMusic", "WordTrailEffects"]:
+	for bus_name in ["WordTrailMusic", "WordTrailEffects", "WordTrailSpeech"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus_name)
+	_speech = _player("WordTrailSpeech")
 	_music = _player("WordTrailMusic")
 	_music.stream = MUSIC
 	_ambience = _player("WordTrailEffects")
@@ -62,7 +65,7 @@ func _player(bus_name: String) -> AudioStreamPlayer:
 
 
 func _apply_levels() -> void:
-	for item in [["WordTrailMusic", GameSettings.music_volume], ["WordTrailEffects", GameSettings.sound_volume]]:
+	for item in [["WordTrailMusic", GameSettings.music_volume], ["WordTrailEffects", GameSettings.sound_volume], ["WordTrailSpeech", GameSettings.sound_volume]]:
 		var index := AudioServer.get_bus_index(item[0])
 		AudioServer.set_bus_mute(index, item[1] <= 0.0)
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(item[1], 0.0001)))
@@ -73,14 +76,16 @@ func _process(delta: float) -> void:
 	if is_paused != _was_paused:
 		_was_paused = is_paused
 		_sync_pause()
-	var music_target := -7.0 if is_paused else -2.0 if _in_game else 0.0
-	_music.volume_db = move_toward(_music.volume_db, music_target, delta * 16.0)
-	var ambient_target := -7.0 if _in_game else -11.0
+	var speaking := _speech.playing and not _speech.stream_paused
+	var music_target := -14.0 if speaking else -7.0 if is_paused else -2.0 if _in_game else 0.0
+	_music.volume_db = move_toward(_music.volume_db, music_target, delta * (80.0 if speaking else 16.0))
+	var ambient_target := -16.0 if speaking else -7.0 if _in_game else -11.0
 	_ambience.volume_db = move_toward(_ambience.volume_db, ambient_target, delta * 16.0)
 
 
 func set_gameplay(active: bool) -> void:
 	_in_game = active
+	stop_word()
 	# Stop short movement sounds when a result or a scene transition interrupts.
 	stop_movement()
 	for voice in _voices:
@@ -146,6 +151,7 @@ func refresh_pause() -> void:
 
 
 func _sync_pause() -> void:
+	_speech.stream_paused = _backgrounded or get_tree().paused
 	_music.stream_paused = _backgrounded
 	_ambience.stream_paused = _backgrounded or get_tree().paused
 	for i in range(_voices.size()):
@@ -171,3 +177,16 @@ func _exit_tree() -> void:
 	for child in get_children():
 		if child is AudioStreamPlayer:
 			child.stop()
+
+
+func play_word(id: String) -> void:
+	if not _allowed(true) or not SPEECH_BANK.CLIPS.has(id):
+		return
+	# A dedicated voice restarts the same recording instead of queueing overlaps.
+	_speech.stop()
+	_start(&"speech", _speech, SPEECH_BANK.CLIPS[id], 0.0, 1.0)
+
+
+func stop_word() -> void:
+	if is_instance_valid(_speech):
+		_speech.stop()

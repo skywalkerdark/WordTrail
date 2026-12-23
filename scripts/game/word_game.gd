@@ -21,6 +21,10 @@ const ERROR_PENALTY := 6
 enum State { PLAYING, WORD_COMPLETE, SESSION_COMPLETE, GAME_OVER, PENALTY_WARNING }
 
 @export var lesson_seed: int = 0
+@export var study_mode: int = BANK.Mode.UKRAINIAN
+@export var child_mode := true
+var prompt_word := ""
+var speech_id := ""
 
 var state := State.SESSION_COMPLETE
 var current_word := ""
@@ -37,7 +41,7 @@ var word_number := 1
 var last_penalty := 0
 var _last_penalized_word := -1
 var _penalties_acknowledged := false
-var _deck: Array[String] = []
+var _deck: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 
 
@@ -46,7 +50,8 @@ func start_session() -> void:
 		_rng.randomize()
 	else:
 		_rng.seed = lesson_seed
-	_deck.assign(BANK.WORDS)
+	study_mode = clampi(study_mode, BANK.Mode.UKRAINIAN, BANK.Mode.ROMANIAN)
+	_deck = BANK.entries_for(study_mode)
 	_shuffle(_deck)
 	completed_words.clear()
 	total_errors = 0
@@ -67,7 +72,10 @@ func _shuffle(values: Array) -> void:
 
 func _start_word() -> void:
 	word_number = completed_words.size() + 1
-	current_word = _deck.pop_back()
+	var entry: Dictionary = _deck.pop_back()
+	current_word = entry.answer
+	prompt_word = entry.prompt
+	speech_id = entry.id if is_translation_mode() else ""
 	letter_index = 0
 	word_errors = 0
 	word_score = 0
@@ -140,7 +148,7 @@ func _register_error() -> void:
 
 func next_word() -> void:
 	if state == State.WORD_COMPLETE and not _deck.is_empty():
-		if completed_words.size() == 1 and not _penalties_acknowledged:
+		if completed_words.size() == 1 and not _penalties_acknowledged and not child_mode:
 			state = State.PENALTY_WARNING
 			changed.emit()
 			penalty_warning.emit()
@@ -167,7 +175,7 @@ func make_letter_choices() -> Array[String]:
 		return choices
 	var target := expected_letter()
 	var distractors: Array[String] = []
-	for glyph in BANK.ALPHABET:
+	for glyph in alphabet():
 		if glyph != target:
 			distractors.append(glyph)
 	_shuffle(distractors)
@@ -182,7 +190,7 @@ func submit_letter(glyph: String) -> bool:
 	if state != State.PLAYING:
 		return false
 	glyph = glyph.to_upper()
-	if glyph.length() != 1 or not BANK.ALPHABET.contains(glyph):
+	if glyph.length() != 1 or not alphabet().contains(glyph):
 		return false
 	if glyph != expected_letter():
 		_register_error()
@@ -204,3 +212,23 @@ func submit_letter(glyph: String) -> bool:
 	else:
 		changed.emit()
 	return true
+
+
+func is_translation_mode() -> bool:
+	return study_mode == BANK.Mode.ROMANIAN
+
+
+func alphabet() -> String:
+	return BANK.alphabet_for(study_mode)
+
+
+func word_count() -> int:
+	return BANK.count_for(study_mode)
+
+
+func set_child_mode(enabled: bool) -> void:
+	child_mode = enabled
+	if enabled and state == State.PENALTY_WARNING:
+		acknowledge_penalties()
+	else:
+		changed.emit()

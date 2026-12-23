@@ -76,7 +76,7 @@ func _preview() -> void:
 	await _capture("timed_game_over")
 	_game.lesson.start_session()
 	_game.lesson.completed_words.assign(_game.lesson.BANK.WORDS.slice(0, 69))
-	_game.lesson._deck.assign([_game.lesson.BANK.WORDS.back()])
+	_game.lesson._deck.assign([_game.lesson.BANK.entries_for(0).back()])
 	_game.lesson._start_word()
 	await _frames(4)
 	_game.lesson.total_score = 1234567

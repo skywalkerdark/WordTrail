@@ -3,6 +3,7 @@ extends Button
 
 func _ready() -> void:
 	pressed.connect(_request)
+	tooltip_text = "Вистежити потрібну букву (F)"
 
 func _process(_delta: float) -> void:
 	disabled = not _tracker.can_request()

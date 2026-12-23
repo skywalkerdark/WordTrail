@@ -50,6 +50,7 @@ func _right() -> Area3D:
 			return pickup
 	return null
 func _run() -> void:
+	root.get_node("GameSettings").study_mode = 0
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42
 	_game.get_node("WordGame").lesson_seed = 2026

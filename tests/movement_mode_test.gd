@@ -41,6 +41,8 @@ func _key(down: bool, repeat: bool = false) -> void:
 
 
 func _run() -> void:
+	root.get_node("GameSettings").child_mode = false
+	root.get_node("GameSettings").study_mode = 0
 	root.size = Vector2i(1280, 720)
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42

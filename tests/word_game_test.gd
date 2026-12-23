@@ -25,6 +25,8 @@ func _frames(count: int = 3) -> void:
 
 
 func _run() -> void:
+	root.get_node("GameSettings").child_mode = false
+	root.get_node("GameSettings").study_mode = 0
 	_check(BANK.WORDS.size() == 70, "Lesson must contain 70 words.")
 	_check(BANK.ALPHABET.length() == 33, "Distractors must use all 33 Ukrainian letters.")
 	_check(not BANK.WORDS.has("АВТОБУС"), "Excluded example word must not be used.")
@@ -56,6 +58,7 @@ func _check_choices(lesson: Node) -> void:
 
 func _check_rules(seed_value: int) -> void:
 	var lesson = RULES.new()
+	lesson.child_mode = false
 	root.add_child(lesson)
 	lesson.lesson_seed = seed_value
 	lesson.start_session()

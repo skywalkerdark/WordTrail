@@ -23,6 +23,7 @@ func _ids(nodes: Array) -> Array:
 	return nodes.map(func(node): return node.get_instance_id())
 
 func _run() -> void:
+	root.get_node("GameSettings").study_mode = 0
 	var orphan_count := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var pickup := PICKUP.new()
 	root.add_child(pickup)

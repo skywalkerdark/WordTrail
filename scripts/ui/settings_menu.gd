@@ -6,6 +6,7 @@ var _values: Dictionary = {}
 var _quality: OptionButton
 var _back_button: Button
 var _status: Label
+var _child_mode_button: Button
 
 
 func _ready() -> void:
@@ -22,7 +23,7 @@ func _ready() -> void:
 	panel.add_theme_stylebox_override("panel", UI.style(Color("193f39"), Color("8caf8c"), 26))
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 	var title := UI.label("Налаштування", 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -30,6 +31,13 @@ func _ready() -> void:
 	var subtitle := UI.label("Налаштуй пригоду під себе", 18, Color("bfd5c0"))
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(subtitle)
+	_child_mode_button = UI.button("Дитячий режим")
+	_child_mode_button.toggle_mode = true
+	_child_mode_button.custom_minimum_size.y = 48
+	_child_mode_button.add_theme_font_size_override("font_size", 21)
+	_child_mode_button.tooltip_text = "Приховує пояснення про множники та штрафи. Правила очок зберігаються."
+	column.add_child(_child_mode_button)
+	_child_mode_button.pressed.connect(func(): GameSettings.set_option("child_mode", _child_mode_button.button_pressed))
 	_slider(column, "sound_volume", "Звуки", 0.0, 1.0, 0.01)
 	_slider(column, "music_volume", "Музика", 0.0, 1.0, 0.01)
 	_slider(column, "turn_speed", "Швидкість повороту", 0.5, 2.0, 0.1)
@@ -41,7 +49,7 @@ func _ready() -> void:
 	quality_label.custom_minimum_size.x = 220
 	quality_row.add_child(quality_label)
 	_quality = OptionButton.new()
-	_quality.custom_minimum_size = Vector2(0, 56)
+	_quality.custom_minimum_size = Vector2(0, 48)
 	_quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_quality.add_theme_font_size_override("font_size", 21)
 	_quality.add_theme_constant_override("arrow_margin", 20)
@@ -87,7 +95,7 @@ func _slider(parent: Control, option: String, caption: String, minimum: float, m
 	slider.min_value = minimum
 	slider.max_value = maximum
 	slider.step = step
-	slider.custom_minimum_size = Vector2(220, 54)
+	slider.custom_minimum_size = Vector2(220, 48)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.add_theme_stylebox_override("slider", UI.style(Color("102d29"), Color("799a80"), 5))
 	slider.add_theme_stylebox_override("grabber_area", UI.style(UI.GOLD, UI.GOLD, 5))
@@ -111,6 +119,8 @@ func _sync() -> void:
 		_sliders[option].set_value_no_signal(value)
 		_values[option].text = "%d%%" % roundi(value * 100.0)
 	_quality.select(GameSettings.graphics_quality)
+	_child_mode_button.set_pressed_no_signal(GameSettings.child_mode)
+	_child_mode_button.text = "Дитячий режим: увімкнено" if GameSettings.child_mode else "Дитячий режим: вимкнено"
 
 
 func open() -> void:

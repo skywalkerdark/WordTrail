@@ -14,6 +14,7 @@ var _rebuilding_wave := true
 var _contact_shadow: Sprite3D
 var _letter_storage: Node3D
 var _warning_second := -1
+var _speak_on_wave := false
 
 @onready var world = $World
 @onready var player: CharacterBody3D = $Fox
@@ -48,6 +49,10 @@ func _ready() -> void:
 	lesson.score_penalized.connect(_on_score_penalized)
 	lesson.game_over.connect(_on_game_over)
 	lesson.penalty_warning.connect(func(): hud.show_penalty_warning())
+	lesson.study_mode = GameSettings.study_mode
+	lesson.child_mode = GameSettings.child_mode
+	GameSettings.changed.connect(_on_preferences_changed)
+	hud.repeat_pronunciation_requested.connect(_repeat_word)
 	hud.next_word_requested.connect(_on_next_word_requested)
 	hud.exit_requested.connect(func(): get_tree().quit())
 	lesson.start_session()
@@ -109,6 +114,8 @@ func _update_contact_shadow() -> void:
 
 
 func _on_word_started() -> void:
+	GameAudio.stop_word()
+	_speak_on_wave = lesson.is_translation_mode()
 	$ScentTracker.cancel()
 	hud.close_result()
 	_set_controls(true)
@@ -146,6 +153,9 @@ func _replace_wave() -> void:
 			$Letters.add_child(pickup)
 	_rebuilding_wave = false
 	lesson.begin_search()
+	if _speak_on_wave:
+		_speak_on_wave = false
+		GameAudio.play_word(lesson.speech_id)
 
 
 func _on_letter_scored(points: int, seconds: float) -> void:
@@ -223,6 +233,7 @@ func _on_letter_touched(pickup: Area3D) -> void:
 
 
 func _on_word_finished() -> void:
+	GameAudio.stop_word()
 	GameAudio.stop_movement()
 	_set_controls(false)
 	_deactivate_letters()
@@ -256,3 +267,18 @@ func _on_pause_changed(is_paused: bool) -> void:
 	_set_controls(not is_paused and lesson.state == RULES.State.PLAYING)
 	if not is_paused:
 		hud.focus_result()
+
+
+func _repeat_word() -> void:
+	if lesson.is_translation_mode() and lesson.state == RULES.State.PLAYING and not get_tree().paused:
+		GameAudio.play_word(lesson.speech_id)
+
+
+func _on_preferences_changed() -> void:
+	if lesson.child_mode != GameSettings.child_mode:
+		lesson.set_child_mode(GameSettings.child_mode)
+
+
+func _exit_tree() -> void:
+	if not menu_preview:
+		GameAudio.stop_word()

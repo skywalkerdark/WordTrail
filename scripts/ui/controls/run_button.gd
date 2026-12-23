@@ -29,4 +29,4 @@ func _update_mode(is_running: bool) -> void:
 	set_pressed_no_signal(is_running)
 	text = "Біг" if is_running else "Крок"
 	icon = RUN_ICON if is_running else WALK_ICON
-	tooltip_text = "Перейти на крок" if is_running else "Перейти на біг"
+	tooltip_text = ("Перейти на крок" if is_running else "Перейти на біг") + " (R)"

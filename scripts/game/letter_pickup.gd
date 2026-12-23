@@ -5,6 +5,7 @@ signal touched(pickup: Area3D)
 const LETTER_COLOR := Color("7b38e8")
 const GLOW_COLOR := Color("a56bff")
 const MESH_LIBRARY = preload("res://assets/letters/ukrainian_letters.res")
+const ROMANIAN_MESH_LIBRARY = preload("res://assets/letters/romanian_letters.res")
 
 var glyph := "А"
 var wave_id := 0
@@ -43,7 +44,7 @@ func _ready() -> void:
 	_material.emission_energy_multiplier = 0.25
 	var letter := MeshInstance3D.new()
 	letter.name = "Glyph"
-	letter.mesh = MESH_LIBRARY.get_item_mesh(MESH_LIBRARY.find_item_by_name(glyph))
+	letter.mesh = _mesh_for(glyph)
 	letter.material_override = _material
 	_visual.add_child(letter)
 	# An expanded back-face shell keeps the glyph readable against light foliage.
@@ -84,7 +85,7 @@ func reset_for_wave(next_glyph: String, next_wave: int, at: Vector3) -> void:
 	_inside = false
 	_flash = 0.0
 	if is_node_ready():
-		var mesh: Mesh = MESH_LIBRARY.get_item_mesh(MESH_LIBRARY.find_item_by_name(glyph))
+		var mesh: Mesh = _mesh_for(glyph)
 		_visual.get_node("Glyph").mesh = mesh
 		_visual.get_node("Outline").mesh = mesh
 		_material.albedo_color = LETTER_COLOR
@@ -153,3 +154,12 @@ func reject() -> void:
 func deactivate() -> void:
 	active = false
 	set_deferred("monitoring", false)
+
+
+func _mesh_for(value: String) -> Mesh:
+	var library: MeshLibrary = MESH_LIBRARY
+	var id := library.find_item_by_name(value)
+	if id < 0:
+		library = ROMANIAN_MESH_LIBRARY
+		id = library.find_item_by_name(value)
+	return library.get_item_mesh(id)

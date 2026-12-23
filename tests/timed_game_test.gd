@@ -24,6 +24,8 @@ func _frames(count: int = 4) -> void:
 
 
 func _run() -> void:
+	root.get_node("GameSettings").child_mode = false
+	root.get_node("GameSettings").study_mode = 0
 	_rules()
 	_shadows()
 	await _scene()
@@ -48,6 +50,7 @@ func _wrong(lesson: Node) -> String:
 
 func _rules() -> void:
 	var lesson = RULES.new()
+	lesson.child_mode = false
 	root.add_child(lesson)
 	lesson.set_physics_process(false)
 	lesson.lesson_seed = 42
