@@ -251,7 +251,7 @@ func _run() -> void:
 	menu = current_scene
 	await _frames()
 	_check(not audio._speech.playing and not audio._in_game, "Returning to the menu must stop pronunciation.")
-	_check(BANK.UKRAINIAN.ENTRIES.size() == 70 and BANK.Mode.UKRAINIAN == 0, "The Ukrainian bank and mode implementation must remain intact for Ukrainian prompts and compatibility.")
+	_check(BANK.WORDS.size() == 70 and BANK.Mode.UKRAINIAN == 0, "The Ukrainian bank and mode implementation must remain intact for Ukrainian prompts and compatibility.")
 	for option in previous:
 		settings.set_option(option, previous[option])
 	settings._save_timer.stop()
