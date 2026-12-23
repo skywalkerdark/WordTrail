@@ -2,8 +2,10 @@ extends Node3D
 ## Two retained draw batches: a flowing ribbon and 40 rising scent motes.
 const SHADER = preload("res://assets/shaders/scent_trail.gdshader")
 @export var lifetime := 12.0
+@export_range(0.6, 1.4) var trail_width := 0.85
 var points := PackedVector3Array()
 var age := 0.0
+var _duration := 12.0
 var _mesh := ArrayMesh.new()
 var _material := ShaderMaterial.new()
 var _motes := MultiMesh.new()
@@ -43,7 +45,7 @@ func clear() -> void:
 	age = 0.0
 	set_process(false)
 
-func show_path(path: PackedVector3Array) -> void:
+func show_path(path: PackedVector3Array, walking_speed: float = 2.0) -> void:
 	points = path
 	age = 0.0
 	_mesh.clear_surfaces()
@@ -53,9 +55,10 @@ func show_path(path: PackedVector3Array) -> void:
 	var distances := PackedFloat32Array([0.0])
 	for i in range(1, points.size()):
 		distances.append(distances[-1] + points[i - 1].distance_to(points[i]))
+	_duration = maxf(lifetime, distances[-1] / maxf(walking_speed, 0.5) + 4.0)
 	for i in range(points.size()):
 		var tangent := points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]
-		var side := Vector3(-tangent.z, 0, tangent.x).normalized() * 0.28
+		var side := Vector3(-tangent.z, 0, tangent.x).normalized() * trail_width * 0.5
 		for sign_value in [-1.0, 1.0]:
 			vertices.append(points[i] + Vector3.UP * 0.48 + side * sign_value)
 			uv.append(Vector2(distances[i] / maxf(distances[-1], 0.01), (sign_value + 1.0) * 0.5))
@@ -74,10 +77,10 @@ func show_path(path: PackedVector3Array) -> void:
 
 func _process(delta: float) -> void:
 	age += delta
-	if age >= lifetime or points.size() < 2:
+	if age >= _duration or points.size() < 2:
 		clear()
 		return
-	var fade := 1.0 - smoothstep(lifetime - 2.0, lifetime, age)
+	var fade := 1.0 - smoothstep(_duration - 2.0, _duration, age)
 	var reveal := minf(1.0, age / 0.9)
 	_material.set_shader_parameter("phase", age)
 	_material.set_shader_parameter("opacity", fade)

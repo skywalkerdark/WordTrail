@@ -50,10 +50,16 @@ func _preview() -> void:
 	_camera.current = true
 	var points: PackedVector3Array = _game.get_node("ScentTracker/ScentTrail").points
 	if not points.is_empty():
-		var center := (points[0] + points[-1]) * 0.5
-		_camera.position = center + Vector3(5, 9, 6)
+		var bounds := AABB(points[0], Vector3.ZERO)
+		for point in points:
+			bounds = bounds.expand(point)
+		var center := bounds.get_center()
+		_camera.position = center + Vector3(0, maxf(18.0, maxf(bounds.size.x, bounds.size.z) * 1.3), 0.1)
 		_camera.look_at(center)
 		_camera.fov = 55.0
+	_game.get_node("MobileControls").hide()
+	_game.get_node("PauseMenu").hide()
+	_game.hud.hide()
 	await _frames(2)
 	root.get_texture().get_image().save_png("res://.godot/previews/scent_path.png")
 	print("SCENT PREVIEWS saved.")
