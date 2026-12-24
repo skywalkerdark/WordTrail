@@ -179,6 +179,8 @@ func _run() -> void:
 	while game.lesson.state == RULES.State.PLAYING:
 		_find(game, true)._on_body_entered(game.player)
 		await _frames()
+	while game.celebration.active:
+		await physics_frame
 	await _frames(ceili((audio.COMPLETE.get_length() + 0.1) * 60) + 8)
 	_check(game.hud._result_original.visible and game.hud._result_original.text == "ОГІРОК" and game.hud._result_word.text == "CASTRAVETE", "A completed translation must show the Ukrainian original followed by the Romanian answer.")
 	_check(_spoken.size() == before_speech + 1 and _spoken[-1] == SPEECH.CLIPS["ro_cucumber"], "Completion must pronounce the Romanian translation exactly once, without Ukrainian speech.")

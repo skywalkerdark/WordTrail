@@ -45,6 +45,8 @@ func _finish(game: Node) -> void:
 	while game.lesson.state == RULES.State.PLAYING:
 		_find(game, true)._on_body_entered(game.player)
 		await _frames()
+	while game.celebration.active:
+		await physics_frame
 
 
 func _check_hidden(game: Node) -> void:

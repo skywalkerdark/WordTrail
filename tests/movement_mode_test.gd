@@ -154,6 +154,8 @@ func _run() -> void:
 	await _frames(2)
 	_button.pressed.emit()
 	_check(not _game.player.running_enabled and not _game.player.controls_enabled, "Word results must not accept movement mode changes.")
+	while _game.celebration.active:
+		await physics_frame
 	_game.hud._next_button.pressed.emit()
 	await _frames(2)
 	_button.pressed.emit()

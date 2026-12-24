@@ -195,6 +195,8 @@ func _run() -> void:
 		_find(true)._on_body_entered(_game.player)
 		await _frames()
 	_check(_count(_audio.COMPLETE) == 1, "Completing a word must celebrate once.")
+	while _game.celebration.active:
+		await physics_frame
 	_game._on_next_word_requested()
 	_game._on_next_word_requested()
 	await _frames()

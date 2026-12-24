@@ -153,6 +153,12 @@ func _check_game() -> void:
 	Input.action_release("ui_up")
 	_check(game.player.position.z < walk_start.z - 2.0, "Fox must be able to walk across generated terrain.")
 	_check(game.player.position.y > -5.0, "Fox must not fall through the terrain.")
+	# A random downhill step can leave the actor briefly airborne after walking.
+	# Request a grounded jump rather than depending on the random slope phase.
+	for frame in range(30):
+		if game.player.is_on_floor(): break
+		await physics_frame
+	_check(game.player.is_on_floor(), "Fox must settle before the grounded jump check.")
 	Input.action_press("ui_accept")
 	# A short crouch precedes takeoff.
 	for frame in range(10):

@@ -30,6 +30,9 @@ func finish(game: Node) -> void:
 	while game.lesson.state == game.RULES.State.PLAYING:
 		right(game)._on_body_entered(game.player)
 		await frames()
+	while game.celebration.active:
+		await physics_frame
+
 
 func _run() -> void:
 	root.size = Vector2i(1280, 720)

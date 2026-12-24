@@ -1,5 +1,6 @@
 extends Node3D
 
+const CELEBRATION = preload("res://scripts/ui/level_celebration.gd")
 const LETTER = preload("res://scripts/game/letter_pickup.gd")
 const RULES = preload("res://scripts/game/word_game.gd")
 
@@ -9,6 +10,7 @@ const RULES = preload("res://scripts/game/word_game.gd")
 ## A living title-screen backdrop; no lesson or timer is started here.
 @export var menu_preview := false
 
+var celebration: CanvasLayer
 var _wave_id := 0
 var _rebuilding_wave := true
 var _contact_shadow: Sprite3D
@@ -50,6 +52,9 @@ func _ready() -> void:
 		$PauseMenu.enabled = false
 		$PauseMenu.hide()
 		return
+	celebration = CELEBRATION.new()
+	add_child(celebration)
+	celebration.finished.connect(_on_celebration_finished)
 	$PauseMenu.pause_changed.connect(_on_pause_changed)
 	lesson.word_started.connect(_on_word_started)
 	lesson.changed.connect(_on_lesson_changed)
@@ -128,6 +133,7 @@ func _update_contact_shadow() -> void:
 
 
 func _on_word_started() -> void:
+	celebration.cancel()
 	_speech_revision += 1
 	GameAudio.stop_word()
 	_speak_on_wave = lesson.is_translation_mode()
@@ -163,7 +169,7 @@ func _on_letter_scored(points: int, seconds: float) -> void:
 		return
 	GameAudio.play_effect(GameAudio.COMPLETE if lesson.letter_index == lesson.current_word.length() else GameAudio.CORRECT)
 	if lesson.letter_index == lesson.current_word.length():
-		# The modal appears immediately, so do not start an effect underneath it.
+		# Settle the score before the word celebration replaces pickup effects.
 		hud.finish_score(lesson.total_score)
 	else:
 		hud.show_points(points, seconds, lesson.total_score, lesson.search_limit, lesson.score_multiplier())
@@ -248,9 +254,20 @@ func _on_word_finished() -> void:
 	_set_controls(false)
 	_deactivate_letters()
 	_clear_letters.call_deferred()
-	hud.show_result(lesson)
-	if lesson.is_translation_mode() and lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
-		_speak_completed_word(lesson.speech_id)
+	if lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
+		if celebration.active: return
+		hud.close_result()
+		celebration.play(player, lesson.prompt_word if lesson.is_translation_mode() else "", lesson.current_word)
+		if lesson.is_translation_mode():
+			_speak_completed_word(lesson.speech_id)
+	else:
+		celebration.cancel()
+		hud.show_result(lesson)
+
+
+func _on_celebration_finished() -> void:
+	if lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
+		hud.show_result(lesson)
 
 
 func _return_to_modules() -> void:
@@ -267,6 +284,7 @@ func restart_level() -> void:
 
 
 func _on_next_word_requested() -> void:
+	if celebration.active or get_tree().paused: return
 	if lesson.is_course():
 		if lesson.state not in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]: return
 		if lesson.course.practice:
@@ -301,6 +319,7 @@ func _on_pause_changed(is_paused: bool) -> void:
 		checkpoint()
 	GameAudio.refresh_pause()
 	hud.visible = not is_paused
+	celebration.visible = celebration.active and not is_paused
 	_set_controls(not is_paused and lesson.state == RULES.State.PLAYING)
 	if not is_paused:
 		hud.focus_result()

@@ -48,6 +48,9 @@ var _surface_rotation := Quaternion.IDENTITY
 var _last_position := Vector3.ZERO
 var _travel_direction := Vector3.FORWARD
 var _model_scale := 3.0
+var celebrating := false
+var _celebration_progress := 0.0
+var _celebration_base := Transform3D.IDENTITY
 var sniffing := false
 var _sniff_clock := 0.0
 var _sniff_speed := 1.0
@@ -111,9 +114,66 @@ func set_sniffing(active: bool, duration: float = 10.0) -> void:
 		idle_time = 0.0
 
 
+func begin_celebration() -> void:
+	if celebrating: end_celebration()
+	_celebration_base = _model.transform
+	_celebration_progress = 0.0
+	celebrating = true
+	sniffing = false
+
+
+func set_celebration_progress(progress: float) -> void:
+	_celebration_progress = clampf(progress, 0.0, 1.0)
+
+
+func end_celebration() -> void:
+	if not celebrating: return
+	celebrating = false
+	if not is_instance_valid(_model): return
+	_model.transform = _celebration_base
+	_reset_pose()
+	for leg in _legs:
+		leg["initialized"] = false
+	idle_time = 0.0
+	movement_weight = 0.0
+	_last_position = _actor.global_position
+
+
+func _animate_celebration() -> void:
+	var p := _celebration_progress
+	var envelope := smoothstep(0.0, 0.16, p) * (1.0 - smoothstep(0.82, 1.0, p))
+	var beat := p * TAU * 3.0
+	var sway := sin(beat) * envelope
+	var hop := pow(maxf(sin(beat), 0.0), 2.0) * envelope
+	# Turn only the visual rig: collision, camera and saved position stay put.
+	_model.transform = _celebration_base
+	_model.basis = _celebration_base.basis * Basis(Vector3.UP, PI * envelope + sway * 0.12)
+	_model.position.y += hop * 0.13
+	_rotate_global(_bones["hips"], Quaternion(Vector3.FORWARD, sway * 0.065))
+	_rotate_global(_bones["chest"], Quaternion(Vector3.FORWARD, -sway * 0.06))
+	_rotate_global(_bones["head"], Quaternion(Vector3.FORWARD, sway * 0.14))
+	_rotate_global(_bones["neck"], Quaternion(Vector3.RIGHT, sin(beat * 2.0) * envelope * 0.08))
+	for i in range(4):
+		_rotate_global(_bones["tail%d" % i], Quaternion(Vector3.UP, sin(beat * 1.5 - i * 0.5) * envelope * 0.22))
+	for name_value in ["earL", "earR"]:
+		_rotate_global(_bones[name_value], Quaternion(Vector3.FORWARD, sway * 0.1))
+	for leg in _legs:
+		var target: Vector3 = leg["neutral"]
+		var phase := beat + (0.0 if leg["fidget"] or _skeleton.get_bone_name(leg["foot"]) == "footR1" else PI)
+		target.y += maxf(sin(phase), 0.0) * envelope * 0.035
+		target.z += sin(phase) * envelope * 0.008
+		_solve_leg(leg, target)
+		_set_global_rotation(leg["foot"], (leg["foot_basis"] as Basis).get_rotation_quaternion())
+
+
 func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 		jump_preparation: float, landing_speed: float, input_active: bool) -> void:
 	_clock += delta
+	if celebrating and _actor.is_on_floor():
+		state = &"celebrate"
+		_reset_pose()
+		_animate_celebration()
+		return
 	if sniffing:
 		_sniff_clock += delta * _sniff_speed
 	_sniff_weight = move_toward(_sniff_weight, 1.0 if sniffing else 0.0, delta * 5.0)

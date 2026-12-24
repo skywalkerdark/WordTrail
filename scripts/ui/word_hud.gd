@@ -6,6 +6,7 @@ signal next_word_requested
 signal exit_requested
 signal repeat_pronunciation_requested
 
+var _collect_hint: Label
 var _course := false
 var _timer_caption: Label
 var _score_caption: Label
@@ -176,6 +177,7 @@ func _build() -> void:
 	_notice_timer.timeout.connect(func(): _notice.hide())
 	add_child(_notice_timer)
 	var hint := _label("Підійди до потрібної букви, щоб зібрати її", 20)
+	_collect_hint = hint
 	root.add_child(hint)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	hint.offset_left = -360
@@ -300,6 +302,7 @@ func _result_button(caption: String, action: String) -> Button:
 
 
 func update_lesson(lesson: Node) -> void:
+	_collect_hint.visible = lesson.state == lesson.State.PLAYING
 	_course = lesson.has_method("is_course") and lesson.is_course()
 	_score_caption.text = "★" if lesson.child_mode else "★  Модуль" if _course else "★  Очки"
 	_timer_caption.text = "Час на слово" if _course else "Час на букву"

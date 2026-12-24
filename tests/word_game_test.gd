@@ -135,6 +135,8 @@ func _finish_word(game: Node3D) -> void:
 			return
 		pickup._on_body_entered(game.player)
 		await _frames()
+	while game.celebration.active:
+		await physics_frame
 
 
 func _check_scene() -> void:

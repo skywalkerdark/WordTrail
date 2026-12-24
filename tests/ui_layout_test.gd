@@ -192,6 +192,8 @@ func _run() -> void:
 				break
 		await frames(2)
 	await frames(30)
+	while game.celebration.active:
+		await physics_frame
 	check(game.hud._next_button.text == "До рівнів" and game.hud._next_button.icon != null, "Child results must retain their correct action and icon.")
 	await capture("word-result-child")
 	# Let completion callbacks settle before destroying a native rendered scene.

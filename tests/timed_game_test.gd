@@ -215,6 +215,8 @@ func _scene() -> void:
 	while game.lesson.state == RULES.State.PLAYING:
 		_find(game, true)._on_body_entered(game.player)
 		await _frames()
+	while game.celebration.active:
+		await physics_frame
 	game.hud._next_button.pressed.emit()
 	_check(game.lesson.state == RULES.State.PENALTY_WARNING and game.hud._result.visible and not game.player.controls_enabled, "Warning must block play before the second word.")
 	_check(not game.hud._reward_layer.visible, "Reward particles must not obscure the penalty warning.")

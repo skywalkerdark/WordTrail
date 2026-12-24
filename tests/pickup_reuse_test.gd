@@ -56,6 +56,8 @@ func _run() -> void:
 	var word: String = game.lesson.current_word
 	for index in range(40):
 		if game.lesson.state != game.RULES.State.PLAYING:
+			while game.celebration.active:
+				await physics_frame
 			_check(not game.hud._reward_layer.visible, "Modal results must hide the retained reward effect.")
 			_check(game.hud._displayed_score == game.lesson.total_score, "A result must immediately show the final score, including the last letter.")
 			_check(game._letter_storage.get_child_count() == 10, "A completed word must retain ten inactive bodies for the next word.")
