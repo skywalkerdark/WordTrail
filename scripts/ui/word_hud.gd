@@ -309,7 +309,7 @@ func update_lesson(lesson: Node) -> void:
 	_prompt_title.text = lesson.prompt_word if _translation else "Збери слово"
 	_prompt_title.add_theme_font_size_override("font_size", 26 if _translation else 19)
 	_repeat_button.visible = _translation
-	_repeat_button.custom_minimum_size = Vector2(56 if _child_mode else 140, 48)
+	_repeat_button.custom_minimum_size = Vector2(180 if _child_mode else 140, 48)
 	_heading_balance.visible = _translation
 	_heading_balance.custom_minimum_size.x = _repeat_button.custom_minimum_size.x
 	_repeat_button.disabled = lesson.state != lesson.State.PLAYING

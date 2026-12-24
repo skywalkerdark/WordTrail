@@ -123,7 +123,7 @@ func _build_menu() -> void:
 	_overlay.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(460, 0)
+	panel.custom_minimum_size = Vector2(720, 0)
 	panel.add_theme_stylebox_override("panel", _style(Color("233f3c"), Color("a6ba91"), 26))
 	center.add_child(panel)
 	var margin := MarginContainer.new()
@@ -174,4 +174,4 @@ func _build_menu() -> void:
 
 
 func _sync_buttons() -> void:
-	_menu_button.offset_left = -88.0 if GameSettings.child_mode else -186.0
+	_menu_button.offset_left = -186.0

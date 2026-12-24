@@ -44,6 +44,7 @@ func _run() -> void:
 	progress.discard()
 	course.reset_all()
 	settings.set_option("study_mode", 1)
+	settings.set_option("child_mode", true)
 	for entry in BANK.ENTRIES:
 		check(SPEECH.CLIPS.has(entry.id) and SPEECH.CLIPS[entry.id].get_length() > 0.3, "Every course word must have an actual offline pronunciation recording.")
 	var menu = load("res://scenes/main_menu.tscn").instantiate()

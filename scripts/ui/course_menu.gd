@@ -295,7 +295,7 @@ func _show_quiz_review() -> void:
 		question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_child(question)
 		var listen := UI.button("Послухати", false, "speaker")
-		listen.custom_minimum_size = Vector2(56, 56)
+		listen.custom_minimum_size = Vector2(232, 56)
 		listen.pressed.connect(func(): GameAudio.play_word(entry.id, false))
 		heading.add_child(listen)
 		var selected := UI.label("%s Твоя відповідь: %s" % ["✓" if correct else "✕", chosen.answer], 23, Color("bdf3cf") if correct else Color("ffc1b0"))

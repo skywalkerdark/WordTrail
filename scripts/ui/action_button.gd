@@ -29,13 +29,13 @@ func _refresh_action() -> void:
 	if not _has_action:
 		return
 	var child: bool = GameSettings.child_mode and _action_icon != null
-	text = "" if child else _action_caption
+	text = _action_caption
 	icon = _action_icon if child or show_icon_with_text else null
 	tooltip_text = _action_hint
 	expand_icon = true
-	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if child or stack_icon else HORIZONTAL_ALIGNMENT_LEFT
-	vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if stack_icon and not child else VERTICAL_ALIGNMENT_CENTER
-	# Small icon buttons need the same usable padding in every visual state.
+	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if stack_icon else HORIZONTAL_ALIGNMENT_LEFT
+	vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if stack_icon else VERTICAL_ALIGNMENT_CENTER
+	# Keep compact controls equally padded in every visual state.
 	var padding: Vector2 = get_meta("action_padding", Vector2(24, 12))
 	if child: padding = Vector2(minf(padding.x, 12), minf(padding.y, 12))
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
