@@ -29,6 +29,17 @@ func capture(name_value: String) -> void:
 	root.get_texture().get_image().save_png("res://.godot/previews/course-" + name_value + ".png")
 
 
+func check_contents(shelf: ScrollContainer) -> void:
+	for row in shelf.rows:
+		for tile in row.level_buttons:
+			var bounds: Rect2 = tile.get_global_rect().grow(1)
+			var picture: Rect2 = tile._picture.get_global_rect()
+			var caption: Rect2 = tile._caption.get_global_rect()
+			var badge: Rect2 = tile._badge.get_global_rect()
+			check(bounds.encloses(picture) and bounds.encloses(caption) and bounds.encloses(badge), "Illustration, word caption and score must remain inside every tile.")
+			check(picture.end.y <= caption.position.y and caption.end.y <= badge.position.y, "Word captions must never overlap illustrations or scores.")
+
+
 func mouse_button(position_value: Vector2, pressed_value: bool, button: int = MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
 	event.position = position_value
@@ -76,7 +87,7 @@ func run() -> void:
 			check(tile._picture.texture != null and tile._caption.text == BANK.entry(tile.word_id).prompt, "Every word must have its own illustration and matching Ukrainian caption.")
 			check(not tile._caption.text.contains("Зібрати слово") and tile.disabled == not course.can_start(i, slot), "Tiles must omit the old instruction and enforce real unlock rules.")
 	check(pictures.size() == 100, "Illustrations must cover all 100 distinct course words.")
-	for window in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(1536, 864)]:
+	for window in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(1284, 588), Vector2i(1536, 864)]:
 		root.content_scale_size = window
 		root.size = window
 		await frames()
@@ -87,6 +98,7 @@ func run() -> void:
 		var fifth: Rect2 = tiles[4].get_global_rect()
 		check(absf(fifth.end.x - row.horizontal.get_global_rect().end.x) < 2 and absf(first.position.x - row.horizontal.global_position.x) < 2, "Exactly five full word tiles must fit across the horizontal viewport.")
 		check(tiles[5].position.x >= row.horizontal.size.x, "The remaining five word tiles must stay behind horizontal scrolling.")
+		check_contents(shelf)
 		await capture("size-%d" % window.x)
 	root.content_scale_size = Vector2i(1280, 720)
 	root.size = Vector2i(1280, 720)
@@ -111,6 +123,15 @@ func run() -> void:
 	shelf = menu._shelf
 	check(shelf.rows[0].get_meta("module_state") == "completed" and shelf.rows[1].get_meta("module_state") == "open", "Finishing the quiz must mark the module complete and unlock the next row.")
 	check(shelf.rows[0].quiz_button != null and shelf.rows[0].quiz_button.text == "Результат модуля", "A completed row must expose its final test result.")
+	check_contents(shelf)
+	# A newly opened completed module must lay out correctly without a resize.
+	var fresh = load(MENU).new()
+	root.add_child(fresh)
+	fresh.open(0)
+	await frames()
+	check_contents(fresh._shelf)
+	fresh.free()
+	await frames()
 	await capture("completed")
 	shelf.rows[0].horizontal.scroll_horizontal = 0
 	await frames(2)
@@ -138,6 +159,20 @@ func run() -> void:
 	mouse_button(shelf.get_global_rect().get_center(), true, MOUSE_BUTTON_WHEEL_DOWN)
 	await frames(30)
 	check(shelf.selected_module == 2, "The mouse wheel must move between centered module rows.")
+	# Several wheel packets (including high resolution factors) form one gesture.
+	await frames(20)
+	for packet in range(8):
+		mouse_button(shelf.get_global_rect().get_center(), true, MOUSE_BUTTON_WHEEL_DOWN)
+		await frames(2)
+	await frames(30)
+	check(shelf.selected_module == 3, "One burst of wheel events must move exactly one module, never several rows.")
+	await frames(20)
+	mouse_button(shelf.get_global_rect().get_center(), true, MOUSE_BUTTON_WHEEL_DOWN)
+	await frames(30)
+	check(shelf.selected_module == 4, "A separate wheel gesture must move to the next adjacent module.")
+	mouse_button(shelf.get_global_rect().get_center(), true, MOUSE_BUTTON_WHEEL_UP)
+	await frames(30)
+	check(shelf.selected_module == 3, "Changing wheel direction must remain responsive and move one adjacent row.")
 	# Test both primary touch with mouse emulation and a separate touch index.
 	Input.emulate_mouse_from_touch = true
 	for touch_index in [0, 2]:
@@ -162,6 +197,26 @@ func run() -> void:
 		Input.parse_input_event(touch)
 		await frames()
 		check(shelf.rows[0].horizontal.scroll_horizontal >= 250 and shelf.scroll_vertical == 0 and launches == 0, "A touch swipe must scroll horizontally without moving modules or launching words.")
+	shelf.focus_module(0, false)
+	await frames()
+	start = shelf.rows[0].level_buttons[2].get_global_rect().get_center()
+	var long_touch := InputEventScreenTouch.new()
+	long_touch.index = 3
+	long_touch.pressed = true
+	long_touch.position = start
+	Input.parse_input_event(long_touch)
+	await frames(1)
+	var long_drag := InputEventScreenDrag.new()
+	long_drag.index = 3
+	long_drag.position = start - Vector2(4, shelf.size.y * 3)
+	long_drag.relative = Vector2(-4, -shelf.size.y * 3)
+	Input.parse_input_event(long_drag)
+	await frames(1)
+	long_touch.pressed = false
+	long_touch.position = long_drag.position
+	Input.parse_input_event(long_touch)
+	await frames(30)
+	check(shelf.selected_module == 1 and launches == 0, "Even a long touch swipe must stop at the adjacent module and never trigger a word.")
 	var bar_point: Vector2 = shelf.get_v_scroll_bar().get_global_rect().get_center()
 	mouse_button(bar_point, true)
 	await frames(25)
@@ -191,6 +246,10 @@ func run() -> void:
 	mouse_button(click, false)
 	await frames()
 	check(launches == 1 and course.selection.module == 0 and course.selection.slot == 0 and course.selection.practice, "A normal click must still start the chosen completed word as practice.")
+	settings.set_option("child_mode", false)
+	await frames()
+	check_contents(menu._shelf)
+	settings.set_option("child_mode", true)
 	await frames(20)
 	for player in root.get_node("GameAudio").get_children():
 		if player is AudioStreamPlayer: player.stop()

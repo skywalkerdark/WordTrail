@@ -7,6 +7,7 @@ signal restart_requested(module: int)
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const ROW = preload("res://scripts/ui/course/module_row.gd")
 const GAP := 16.0
+const WHEEL_BURST_GAP := 0.22
 var rows: Array[PanelContainer] = []
 var selected_module := 0
 var _list: VBoxContainer
@@ -21,6 +22,9 @@ var _axis := 0
 var _start_vertical := 0
 var _start_horizontal := 0
 var _drag_row := -1
+var _gesture_module := 0
+var _wheel_idle_left := 0.0
+var _wheel_direction := 0
 
 
 func _ready() -> void:
@@ -136,6 +140,7 @@ func _nearest(value: float) -> int:
 
 
 func _process(delta: float) -> void:
+	_wheel_idle_left = maxf(0, _wheel_idle_left - delta)
 	if not is_visible_in_tree():
 		_pointer = -2
 		_bar_pointer = -2
@@ -160,6 +165,7 @@ func _begin_pointer(position_value: Vector2, pointer: int) -> void:
 	_origin = position_value
 	_axis = 0
 	_start_vertical = scroll_vertical
+	_gesture_module = _nearest(scroll_vertical)
 	_start_horizontal = rows[_drag_row].horizontal.scroll_horizontal if _drag_row >= 0 else 0
 
 
@@ -171,7 +177,9 @@ func _move_pointer(position_value: Vector2) -> void:
 	if _axis == 1:
 		rows[_drag_row].horizontal.scroll_horizontal = roundi(_start_horizontal - travel.x)
 	elif _axis == 2:
-		scroll_vertical = roundi(_start_vertical - travel.y)
+		var minimum := target_scroll(maxi(0, _gesture_module - 1))
+		var maximum := target_scroll(mini(rows.size() - 1, _gesture_module + 1))
+		scroll_vertical = roundi(clampf(_start_vertical - travel.y, minimum, maximum))
 	if _axis != 0: get_viewport().set_input_as_handled()
 
 
@@ -218,7 +226,12 @@ func _input(event: InputEvent) -> void:
 				_settle_left = 0.1
 			elif _pointer == -1: _end_pointer()
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and not event.shift_pressed and get_global_rect().has_point(event.position):
-			focus_module(clampi(selected_module + (-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1), 0, 9))
+			var direction := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1
+			# High-resolution wheels can emit several packets for one physical gesture.
+			if _wheel_idle_left <= 0 or direction != _wheel_direction:
+				focus_module(clampi(selected_module + direction, 0, rows.size() - 1))
+			_wheel_direction = direction
+			_wheel_idle_left = WHEEL_BURST_GAP
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _pointer == -1:
 		_move_pointer(event.position)
