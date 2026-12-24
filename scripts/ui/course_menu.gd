@@ -163,6 +163,7 @@ func _show_levels(index: int) -> void:
 	if CourseProgress.completed_count(index) == 10:
 		_quiz_button = _button(_content, "Результат модуля" if record.finished else "Фінальний тест · 10 запитань", _open_quiz, true, "review" if record.finished else "quiz")
 	var note := UI.label("Тренування слів не змінює рахунок. Для нового результату пройди модуль ще раз." if record.finished else "Повтор рівня замінить його попередні очки. Виплата — після фінального тесту.", 19, Color("bed7c0"))
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(note)
 	_button(_content, "Пройти модуль заново", func(): _confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func(): CourseProgress.restart_module(index); _show_levels(index)), false, "restart")
@@ -260,6 +261,7 @@ func _show_quiz_result() -> void:
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(summary)
 	var explanation := UI.label("Повторне проходження приносить лише різницю з найкращою попередньою виплатою.", 19)
+	explanation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
 	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
