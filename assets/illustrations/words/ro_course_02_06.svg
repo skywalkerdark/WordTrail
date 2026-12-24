@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>ОЗЕРО</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><g transform="translate(32 57) scale(0.6)"><rect x="-5" y="0" width="10" height="42" rx="2" fill="#b28561" stroke="#29483f" stroke-width="3"/><ellipse cx="0" cy="-12" rx="27" ry="27" fill="#7bb98b" stroke="#29483f" stroke-width="3"/><ellipse cx="-20" cy="0" rx="23" ry="23" fill="#7bb98b" stroke="#29483f" stroke-width="3"/><ellipse cx="21" cy="0" rx="23" ry="23" fill="#7bb98b" stroke="#29483f" stroke-width="3"/></g><ellipse cx="89" cy="86" rx="54" ry="24" fill="#83c9de" stroke="#29483f" stroke-width="3"/><path d="M57 84q15-6 28 0m4 11 27-3" fill="none" stroke="#fff1d2" stroke-width="3"/>
+</g></svg>

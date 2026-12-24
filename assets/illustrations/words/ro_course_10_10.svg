@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>УЯВА</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><path d="M40 68c-24-2-24-29-4-32 4-28 43-30 52-6 29-7 42 33 13 38Z" fill="#fff1d2" stroke="#29483f" stroke-width="3"/><g transform="translate(52 28) scale(.35)"><path d="M80 25l11 23 26 4-19 19 4 27-22-12-22 12 4-27-19-19 26-4Z" fill="#f6c567" stroke="#29483f" stroke-width="3"/></g><ellipse cx="45" cy="101" rx="8" ry="8" fill="#83c9de" stroke="#29483f" stroke-width="3"/><ellipse cx="26" cy="116" rx="4" ry="4" fill="#83c9de" stroke="#29483f" stroke-width="3"/>
+</g></svg>

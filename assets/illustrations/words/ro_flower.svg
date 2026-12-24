@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>КВІТКА</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><path d="M80 65v52" fill="none" stroke="#7bb98b" stroke-width="6"/><path d="M80 101q-2-24 25-23 1 24-25 23" fill="#7bb98b" stroke="#29483f" stroke-width="3"/><path d="M80 101l16-15" fill="none" stroke="#29483f" stroke-width="3"/><ellipse cx="80" cy="28" rx="15" ry="18" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="105" cy="44" rx="15" ry="18" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="98" cy="71" rx="15" ry="18" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="64" cy="71" rx="15" ry="18" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="55" cy="44" rx="15" ry="18" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="80" cy="50" rx="19" ry="19" fill="#f6c567" stroke="#29483f" stroke-width="3"/>
+</g></svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>РИБА</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><path d="M116 66q-58-68-99 0 41 68 99 0l30-29v58Z" fill="#83c9de" stroke="#29483f" stroke-width="3"/><ellipse cx="46" cy="59" rx="4" ry="4" fill="#29483f" stroke="#29483f" stroke-width="3"/><path d="M71 43q15 23 0 46M71 40l16-17 7 24" fill="#eb8c79" stroke="#29483f" stroke-width="3"/>
+</g></svg>

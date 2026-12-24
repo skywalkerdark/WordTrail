@@ -99,7 +99,6 @@ func _run() -> void:
 	menu._play_button.pressed.emit()
 	_check(menu._course_menu.visible and not menu._transitioning, "Play must offer Romanian modules before launching a level.")
 	menu._course_menu._show_modules()
-	menu._course_menu._module_buttons[0].pressed.emit()
 	menu._course_menu._level_buttons[0].pressed.emit()
 	_check(menu._transitioning and menu._play_button.disabled, "Starting must lock repeated presses while changing scenes.")
 	await scene_changed
@@ -140,7 +139,7 @@ func _run() -> void:
 	menu._settings_menu._quality.item_selected.emit(2)
 	menu._settings_menu._back_button.pressed.emit()
 	menu._play_button.pressed.emit()
-	menu._course_menu._show_levels(0)
+	menu._course_menu._show_course(0)
 	root.get_node("CourseProgress").start_level(0, 0)
 	menu._start_game(true)
 	await scene_changed

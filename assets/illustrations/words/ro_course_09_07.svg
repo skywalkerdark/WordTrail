@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>ІГРАШКА</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><rect x="40" y="45" width="80" height="59" rx="5" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="50" cy="38" rx="19" ry="19" fill="#f6c567" stroke="#29483f" stroke-width="3"/><ellipse cx="110" cy="38" rx="19" ry="19" fill="#f6c567" stroke="#29483f" stroke-width="3"/><path d="M40 75H25V43M120 75h15V43M66 104v15M94 104v15" fill="none" stroke="#29483f" stroke-width="7"/><ellipse cx="63" cy="67" rx="2.5" ry="2.5" fill="#29483f" stroke="#29483f" stroke-width="3"/><ellipse cx="97" cy="67" rx="2.5" ry="2.5" fill="#29483f" stroke="#29483f" stroke-width="3"/><path d="M67 86q13 12 26 0" fill="none" stroke="#29483f" stroke-width="3"/>
+</g></svg>

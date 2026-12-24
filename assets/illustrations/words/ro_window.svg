@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>ВІКНО</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><rect x="32" y="17" width="96" height="91" rx="5" fill="#bd9870" stroke="#29483f" stroke-width="3"/><rect x="41" y="26" width="78" height="73" rx="5" fill="#83c9de" stroke="#29483f" stroke-width="3"/><path d="M80 25v74M42 62h77M24 110h112" fill="none" stroke="#fff1d2" stroke-width="6"/>
+</g></svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>ВЕЛОСИПЕД</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><ellipse cx="38" cy="88" rx="26" ry="26" fill="#83c9de" stroke="#29483f" stroke-width="3"/><ellipse cx="122" cy="88" rx="26" ry="26" fill="#83c9de" stroke="#29483f" stroke-width="3"/><path d="M38 88 64 44l25 44H38l52-39 32 39M59 39h17M89 48 97 29h17" fill="none" stroke="#eb8c79" stroke-width="6"/>
+</g></svg>

@@ -55,9 +55,8 @@ func _run() -> void:
 	var browser = menu._course_menu
 	check(browser.visible and browser._screen == "language", "Play must show the Romanian language choice.")
 	browser._content.get_child(0).pressed.emit()
-	check(browser._screen == "modules" and browser._module_buttons.size() == 10 and browser._module_buttons[1].disabled, "Romanian must open ten graded modules, initially with only the first unlocked.")
-	browser._module_buttons[0].pressed.emit()
-	check(browser._screen == "levels" and browser._level_buttons.size() == 10 and browser._level_buttons[1].disabled, "A module must show ten stable levels and their completion state.")
+	check(browser._screen == "course" and browser._shelf.rows.size() == 10 and browser._shelf.rows[1].get_meta("module_state") == "locked", "Romanian must open one illustrated course screen with ten graded module rows.")
+	check(browser._level_buttons.size() == 10 and browser._level_buttons[1].disabled, "The first row must show ten stable levels and preserve level unlock rules.")
 	browser._level_buttons[0].pressed.emit()
 	await scene_changed
 	var game = current_scene
@@ -149,7 +148,7 @@ func _run() -> void:
 	var wallet: int = course.profile.wallet
 	browser._show_quiz_result()
 	check(course.profile.wallet == wallet, "Reopening the result view must not produce a duplicate payout.")
-	browser._show_levels(0)
+	browser._show_course(0)
 	browser._level_buttons[0].pressed.emit()
 	await scene_changed
 	game = current_scene

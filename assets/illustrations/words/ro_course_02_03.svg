@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>ВОВК</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><path d="M39 49 34 15 65 34M95 34 126 15 121 53" fill="#a3b8b2" stroke="#29483f" stroke-width="3"/><ellipse cx="80" cy="70" rx="43" ry="36" fill="#a3b8b2" stroke="#29483f" stroke-width="3"/><ellipse cx="80" cy="86" rx="24" ry="15" fill="#fff1d2" stroke="#29483f" stroke-width="3"/><ellipse cx="63" cy="62" rx="2.5" ry="2.5" fill="#29483f" stroke="#29483f" stroke-width="3"/><ellipse cx="97" cy="62" rx="2.5" ry="2.5" fill="#29483f" stroke="#29483f" stroke-width="3"/><ellipse cx="80" cy="79" rx="5" ry="4" fill="#29483f" stroke="#29483f" stroke-width="3"/><path d="M80 84v7q-8 8-14 0M80 91q8 8 14 0" fill="none" stroke="#29483f" stroke-width="3"/>
+</g></svg>

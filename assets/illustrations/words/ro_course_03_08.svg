@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>РОБОТ</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><rect x="42" y="26" width="76" height="54" rx="5" fill="#83c9de" stroke="#29483f" stroke-width="3"/><path d="M80 26V13" fill="none" stroke="#29483f" stroke-width="3"/><ellipse cx="80" cy="10" rx="5" ry="5" fill="#eb8c79" stroke="#29483f" stroke-width="3"/><ellipse cx="61" cy="46" rx="2.5" ry="2.5" fill="#29483f" stroke="#29483f" stroke-width="3"/><ellipse cx="99" cy="46" rx="2.5" ry="2.5" fill="#29483f" stroke="#29483f" stroke-width="3"/><rect x="62" y="62" width="36" height="8" rx="2" fill="#fff1d2" stroke="#29483f" stroke-width="3"/><rect x="48" y="84" width="64" height="29" rx="5" fill="#7bb98b" stroke="#29483f" stroke-width="3"/><path d="M36 86 23 103M124 86l13 17" fill="none" stroke="#29483f" stroke-width="8"/>
+</g></svg>

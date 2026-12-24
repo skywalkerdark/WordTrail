@@ -4,6 +4,9 @@ signal closed
 signal level_requested
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const BANK = preload("res://data/words/romanian_bank.gd")
+const SHELF = preload("res://scripts/ui/course/course_shelf.gd")
+var _shelf: ScrollContainer
+var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _title: Label
 var _status: Label
@@ -50,6 +53,7 @@ func _ready() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layout.add_child(_status)
 	var scroll := ScrollContainer.new()
+	_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -59,6 +63,19 @@ func _ready() -> void:
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 14)
 	scroll.add_child(_content)
+	_shelf = SHELF.new()
+	layout.add_child(_shelf)
+	_shelf.hide()
+	_shelf.module_selected.connect(_select_module)
+	_shelf.level_requested.connect(func(module, slot):
+		_select_module(module)
+		_choose_level(slot)
+	)
+	_shelf.quiz_requested.connect(func(module):
+		_select_module(module)
+		_open_quiz()
+	)
+	_shelf.restart_requested.connect(_restart_module)
 	CourseProgress.save_failed.connect(func(_error):
 		if visible: _status.text = "Не вдалося зберегти прогрес. Перевір вільне місце."
 	)
@@ -72,12 +89,15 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 	_feedback = {}
 	show()
 	if reset_only: _show_modules()
-	elif module >= 0 and CourseProgress.unlocked(module): _show_levels(module)
+	elif module >= 0 and CourseProgress.unlocked(module): _show_course(module)
 	else: _show_language()
 	_back.grab_focus()
 
 
 func _clear(title: String, status: String) -> void:
+	_shelf.hide()
+	_scroll.show()
+	_scroll.scroll_vertical = 0
 	_title.text = title
 	_status.text = status
 	_status.add_theme_color_override("font_color", Color("bed7c0"))
@@ -109,12 +129,14 @@ func _show_language() -> void:
 
 
 func _show_modules() -> void:
+	if not _reset_only:
+		_show_course(maxi(0, _module))
+		return
 	_screen = "modules"
-	_clear("Скидання прогресу" if _reset_only else "Румунська мова · Модулі", "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet))
-	if _reset_only:
-		_button(_content, "Скинути весь прогрес і рахунок", func():
-			_confirm("Очистити всі рівні, тести, рекорди та рахунок?", func(): CourseProgress.reset_all(); _show_modules())
-		, false, "reset")
+	_clear("Скидання прогресу", "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet))
+	_button(_content, "Скинути весь прогрес і рахунок", func():
+		_confirm("Очистити всі рівні, тести, рекорди та рахунок?", func(): CourseProgress.reset_all(); _show_modules())
+	, false, "reset")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -127,9 +149,7 @@ func _show_modules() -> void:
 		elif not CourseProgress.unlocked(i): status = "Пройди попередній модуль"
 		var caption := "%d. %s\n%s" % [i + 1, BANK.MODULES[i].title, status]
 		var button := _button(grid, caption, func():
-			if _reset_only:
-				_confirm("Скинути проходження модуля %d? Рахунок і рекорд виплат залишаться." % (i + 1), func(): CourseProgress.restart_module(i); _show_modules())
-			else: _show_levels(i)
+			_confirm("Скинути проходження модуля %d? Рахунок і рекорд виплат залишаться." % (i + 1), func(): CourseProgress.restart_module(i); _show_modules())
 		)
 		button.custom_minimum_size.y = 86
 		button.add_theme_font_size_override("font_size", 21)
@@ -137,40 +157,34 @@ func _show_modules() -> void:
 		_module_buttons.append(button)
 
 
-func _show_levels(index: int) -> void:
+func _show_course(index: int = 0) -> void:
+	_module = clampi(index, 0, 9)
+	_screen = "course"
+	_clear("Румунська мова · Слова", "Рахунок: %s ★ · Гортай модулі ↕ та слова ↔" % CourseProgress.money(CourseProgress.profile.wallet))
+	_scroll.hide()
+	_shelf.show()
+	_shelf.populate(_module)
+	_select_module(_module)
+
+
+func _select_module(index: int) -> void:
 	_module = index
-	_screen = "levels"
 	CourseProgress.browser_module = index
-	var record: Dictionary = CourseProgress.profile.modules[index]
-	var time := ceili(BANK.time_limit(index))
-	_clear("%d. %s" % [index + 1, BANK.MODULES[index].title], "%s\nЧас на слово: %d:%02d · Максимум: %s ★ · Очки модуля: %s ★" % [BANK.MODULES[index].description, time / 60, time % 60, CourseProgress.money(roundi(BANK.max_points(index) * 100)), CourseProgress.money(CourseProgress.module_total(index))])
-	var grid := GridContainer.new()
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	_content.add_child(grid)
-	for slot in range(10):
-		var id: String = record.order[slot]
-		var entry: Dictionary = BANK.entry(id)
-		var done: bool = record.scores.has(id)
-		var label := "%d. %s\n%s" % [slot + 1, entry.prompt, ("✓ %s ★" % CourseProgress.money(record.scores[id])) if done else "Зібрати слово"]
-		var button := _button(grid, label, func(): _choose_level(slot))
-		button.custom_minimum_size = Vector2(0, 114)
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", 18)
-		button.disabled = not CourseProgress.can_start(index, slot)
-		_level_buttons.append(button)
-	if CourseProgress.completed_count(index) == 10:
-		_quiz_button = _button(_content, "Результат модуля" if record.finished else "Фінальний тест · 10 запитань", _open_quiz, true, "review" if record.finished else "quiz")
-	var note := UI.label("Тренування слів не змінює рахунок. Для нового результату пройди модуль ще раз." if record.finished else "Повтор рівня замінить його попередні очки. Виплата — після фінального тесту.", 19, Color("bed7c0"))
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_content.add_child(note)
-	_button(_content, "Пройти модуль заново", func(): _confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func(): CourseProgress.restart_module(index); _show_levels(index)), false, "restart")
+	if index < _shelf.rows.size():
+		_level_buttons.assign(_shelf.rows[index].level_buttons)
+		_quiz_button = _shelf.rows[index].quiz_button
+
+
+func _restart_module(index: int) -> void:
+	if not CourseProgress.unlocked(index): return
+	_confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func():
+		CourseProgress.restart_module(index)
+		_show_course(index)
+	)
 
 
 func _choose_level(slot: int) -> void:
-	if _starting: return
+	if _starting or not CourseProgress.can_start(_module, slot): return
 	var record: Dictionary = CourseProgress.profile.modules[_module]
 	var id: String = record.order[slot]
 	# Continuing a saved attempt must never deduct its previous reward again.
@@ -265,8 +279,7 @@ func _show_quiz_result() -> void:
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
 	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
-	_button(_content, "До модулів", _show_modules, true, "modules")
-	_button(_content, "До рівнів і тренування", _show_levels.bind(_module), false, "back")
+	_button(_content, "До рівнів і тренування", _show_course.bind(_module), true, "modules")
 
 
 func _show_quiz_review() -> void:
@@ -313,6 +326,7 @@ func _show_quiz_review() -> void:
 func _confirm(caption: String, action: Callable) -> void:
 	if is_instance_valid(_confirmation): return
 	_confirm_action = action
+	_shelf.set_process_input(false)
 	_confirmation = ColorRect.new()
 	_confirmation.color = Color(0.02, 0.06, 0.05, 0.95)
 	add_child(_confirmation)
@@ -344,6 +358,7 @@ func _dismiss_confirmation() -> void:
 		remove_child(_confirmation)
 		_confirmation.queue_free()
 	_confirmation = null
+	_shelf.set_process_input(true)
 	_confirm_action = Callable()
 	_back.grab_focus()
 
@@ -353,9 +368,8 @@ func go_back() -> void:
 	if is_instance_valid(_confirmation):
 		_dismiss_confirmation()
 	elif _screen == "review": _show_quiz_result()
-	elif _screen in ["levels", "result"]: _show_modules()
-	elif _screen == "quiz": _show_levels(_module)
-	elif _screen == "modules" and not _reset_only: _show_language()
+	elif _screen in ["result", "quiz"]: _show_course(_module)
+	elif _screen == "course": _show_language()
 	else:
 		hide()
 		closed.emit()

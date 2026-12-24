@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="160" viewBox="0 0 160 128">
+<title>НЕБО</title>
+<g stroke-linecap="round" stroke-linejoin="round">
+<ellipse cx="80" cy="115" rx="52" ry="6" fill="#1e3932" stroke="#1e3932" stroke-width="3"/><ellipse cx="112" cy="35" rx="15" ry="15" fill="#f6c567" stroke="#29483f" stroke-width="3"/><path d="M112.0 15.0l0.0 -5.0" fill="none" stroke="#29483f" stroke-width="3"/><path d="M112.0 55.0l0.0 5.0" fill="none" stroke="#29483f" stroke-width="3"/><path d="M92.0 35.0l-5.0 0.0" fill="none" stroke="#29483f" stroke-width="3"/><path d="M132.0 35.0l5.0 0.0" fill="none" stroke="#29483f" stroke-width="3"/><path d="M97.6 20.6l-3.6 -3.6" fill="none" stroke="#29483f" stroke-width="3"/><path d="M126.4 20.6l3.6 -3.6" fill="none" stroke="#29483f" stroke-width="3"/><path d="M97.6 49.4l-3.6 3.6" fill="none" stroke="#29483f" stroke-width="3"/><path d="M126.4 49.4l3.6 3.6" fill="none" stroke="#29483f" stroke-width="3"/><path d="M23 88c-24-2-24-29-4-32 4-28 43-30 52-6 29-7 42 33 13 38Z" fill="#fff1d2" stroke="#29483f" stroke-width="3"/>
+</g></svg>

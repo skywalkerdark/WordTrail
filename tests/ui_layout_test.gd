@@ -83,7 +83,7 @@ func _run() -> void:
 	browser._show_modules()
 	await frames()
 	await capture("modules-child")
-	browser._show_levels(0)
+	browser._show_course(0)
 	await frames()
 	await capture("levels-child")
 	browser.hide()
@@ -159,7 +159,7 @@ func _run() -> void:
 	browser.go_back()
 	await frames()
 	check(browser._screen == "result" and course.profile.wallet == saved_wallet, "Back from review must return to the summary without changing the wallet.")
-	browser._show_levels(0)
+	browser._show_course(0)
 	browser._level_buttons[0].pressed.emit()
 	await scene_changed
 	var game = current_scene
