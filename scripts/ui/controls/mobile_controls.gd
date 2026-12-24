@@ -10,7 +10,8 @@ func _ready() -> void:
 		button.add_theme_constant_override("h_separation", 6)
 		button.expand_icon = true
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.stack_icon = true
+		button._refresh_action()
 	UI.apply_button($ScentButton, false, 32, Vector2(18, 12))
 	$ScentButton.add_theme_font_size_override("font_size", 23)
 	$ScentButton.add_theme_constant_override("icon_max_width", 32)

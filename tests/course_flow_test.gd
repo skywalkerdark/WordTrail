@@ -62,7 +62,7 @@ func _run() -> void:
 	var game = current_scene
 	await frames(30)
 	check(game.lesson.is_course() and game.lesson.course.module == 0 and game.lesson.course.slot == 0 and game.get_node("Letters").get_child_count() == 10, "Selecting level one must launch a real course word with ten letters.")
-	check(game.hud._timer_caption.text == "Час на слово" and game.hud._score_caption.text == "★  Модуль", "The HUD must label word time and module points explicitly.")
+	check(not game.hud._timer_caption.visible and game.hud._score_caption.text == "★" and not game.hud._word_errors.visible, "Child HUD must hide timer and module captions and word-error duplication.")
 	check(not game.hud._penalty_label.visible and not game.hud._multiplier_label.visible, "Legacy penalties must not be shown in the course.")
 	check(game.letter_spawn_radius == 28.8 and game.letter_min_radius_ratio == 0.15 and game.get_node("ScentTracker").sniff_duration == 10.0, "Spawn distances must stay unchanged and sniffing must last ten seconds.")
 	var seed_value: int = game.world.active_seed
@@ -124,7 +124,7 @@ func _run() -> void:
 		if slot < 9:
 			game.hud._next_button.pressed.emit()
 			await frames()
-	check(game.hud._next_button.text == "Фінальний тест" and course.completed_count(0) == 10, "The last word must offer the module test.")
+	check(game.hud._next_button.tooltip_text == "Фінальний тест" and course.completed_count(0) == 10, "The last word must offer the module test.")
 	game.hud._next_button.pressed.emit()
 	await scene_changed
 	menu = current_scene
@@ -155,7 +155,7 @@ func _run() -> void:
 	await frames()
 	check(game.lesson.course.practice, "Completed levels must reopen as training.")
 	await finish(game)
-	check(course.profile.wallet == wallet and game.hud._next_button.text == "До рівнів", "Training must keep the wallet unchanged and return to level selection.")
+	check(course.profile.wallet == wallet and game.hud._next_button.tooltip_text == "До рівнів", "Training must keep the wallet unchanged and return to level selection.")
 	game.hud._next_button.pressed.emit()
 	await scene_changed
 	menu = current_scene

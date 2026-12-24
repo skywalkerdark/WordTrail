@@ -12,6 +12,10 @@ var _settings_button: Button
 var _exit_button: Button
 var _settings_menu: Control
 var _column: VBoxContainer
+var _brand_title: Label
+var _subtitle: Label
+var _menu_margin: MarginContainer
+var _menu_gap: Control
 var _loading: ColorRect
 var _transitioning := false
 var _camera: Camera3D
@@ -89,6 +93,7 @@ func _build_menu() -> void:
 	root.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin := MarginContainer.new()
+	_menu_margin = margin
 	root.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for item in [["left", 72], ["right", 72], ["top", 44], ["bottom", 40]]:
@@ -101,23 +106,26 @@ func _build_menu() -> void:
 	_column.add_theme_constant_override("separation", 14)
 	row.add_child(_column)
 	_column.add_child(UI.label("ПРИГОДА ЗІ СЛОВАМИ", 17, Color("bfd8bd")))
-	_column.add_child(UI.label("WordTrail", 82, UI.GOLD))
+	_brand_title = UI.label("WordTrail", 82, UI.GOLD)
+	_column.add_child(_brand_title)
 	var subtitle := UI.label("Маленькі кроки —\nвеликі відкриття", 25)
+	_subtitle = subtitle
 	_column.add_child(subtitle)
 	var gap := Control.new()
+	_menu_gap = gap
 	gap.custom_minimum_size.y = 16
 	_column.add_child(gap)
-	_continue_button = UI.button("Продовжити", true)
+	_continue_button = UI.button("Продовжити", true, "continue")
 	_column.add_child(_continue_button)
 	_continue_button.pressed.connect(_continue_game)
 	_continue_button.hide()
-	_play_button = UI.button("Грати", true)
+	_play_button = UI.button("Грати", true, "play")
 	_column.add_child(_play_button)
 	_play_button.pressed.connect(_open_course)
-	_settings_button = UI.button("Налаштування")
+	_settings_button = UI.button("Налаштування", false, "settings")
 	_column.add_child(_settings_button)
 	_settings_button.pressed.connect(_open_settings)
-	_exit_button = UI.button("Вийти з гри")
+	_exit_button = UI.button("Вийти з гри", false, "exit")
 	_exit_button.custom_minimum_size.y = 56
 	_column.add_child(_exit_button)
 	_exit_button.pressed.connect(func(): get_tree().quit())
@@ -135,12 +143,13 @@ func _build_menu() -> void:
 	root.add_child(_wallet_panel)
 	_wallet_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_wallet_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_wallet_panel.offset_left = -340
-	_wallet_panel.offset_right = -48
+	_wallet_panel.offset_left = -336
+	_wallet_panel.offset_right = -24
 	_wallet_panel.offset_top = 24
-	_wallet_panel.offset_bottom = 90
+	_wallet_panel.offset_bottom = 96
 	_wallet = UI.label("", 25, UI.GOLD)
-	_wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_wallet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_wallet_panel.add_child(_wallet)
 	_column.visibility_changed.connect(func(): _wallet_panel.visible = _column.visible)
 	_course_menu = COURSE_MENU.new()
@@ -159,6 +168,24 @@ func _build_menu() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.add_child(UI.label("Готуємо галявину…", 32, UI.GOLD))
 	_loading.hide()
+	_continue_button.visibility_changed.connect(_sync_menu_layout)
+	root.resized.connect(_sync_menu_layout)
+	_sync_menu_layout()
+
+
+func _sync_menu_layout() -> void:
+	var short: bool = get_viewport().get_visible_rect().size.y < 650.0
+	var compact: bool = short or _continue_button.visible
+	_column.add_theme_constant_override("separation", 8 if short else 10 if compact else 14)
+	_brand_title.add_theme_font_size_override("font_size", 52 if short else 64 if compact else 82)
+	_subtitle.add_theme_font_size_override("font_size", 20 if short else 22 if compact else 25)
+	_menu_gap.custom_minimum_size.y = 8 if compact else 16
+	_menu_margin.add_theme_constant_override("margin_top", 24 if short else 44)
+	_menu_margin.add_theme_constant_override("margin_bottom", 24 if short else 40)
+	_continue_button.custom_minimum_size.y = 64 if short else 78
+	_play_button.custom_minimum_size.y = 64 if compact else 78
+	_settings_button.custom_minimum_size.y = 56 if short else 64
+	_exit_button.custom_minimum_size.y = 48 if short else 56
 
 
 func _open_course() -> void:
@@ -271,10 +298,11 @@ func _sync_continue() -> void:
 		if available and not context_value.practice and CourseProgress.profile.modules[context_value.module].finished:
 			available = false
 	_continue_button.visible = available
-	_play_button.text = "Грати"
+	UI.set_action(_play_button, "Грати", "play")
 	_play_button.custom_minimum_size.y = 64 if available else 78
 	_play_button.add_theme_font_size_override("font_size", 24 if available else 30)
 	UI.apply_button(_play_button, not available)
+	_sync_menu_layout()
 
 
 func _continue_game() -> void:

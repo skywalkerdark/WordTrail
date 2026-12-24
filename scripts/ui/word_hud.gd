@@ -52,6 +52,9 @@ var _word_panel: PanelContainer
 var _prompt_title: Label
 var _task_label: Label
 var _repeat_button: Button
+var _heading_balance: Control
+var _stats_panel: PanelContainer
+var _score_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -78,6 +81,7 @@ func _label(text_value: String, size_value: int, color: Color = Color("f8eed5"))
 	label.add_theme_font_size_override("font_size", size_value)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return label
 
 
@@ -107,7 +111,9 @@ func _build() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stats := _panel(root, Control.PRESET_TOP_LEFT, Rect2(24, 20, 264, 139))
+	_stats_panel = stats
 	var stats_column := VBoxContainer.new()
+	stats_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	stats_column.add_theme_constant_override("separation", 4)
 	stats.add_child(stats_column)
 	stats_column.add_child(_label("WordTrail", 17, Color("c0d2b8")))
@@ -126,11 +132,15 @@ func _build() -> void:
 	var heading := HBoxContainer.new()
 	heading.add_theme_constant_override("separation", 12)
 	word_column.add_child(heading)
+	_heading_balance = Control.new()
+	_heading_balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_child(_heading_balance)
 	_prompt_title = _label("Збери слово", 19, Color("c0d2b8"))
 	_prompt_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(_prompt_title)
-	_repeat_button = UI.button("Послухати")
+	_repeat_button = UI.button("Послухати", false, "speaker")
+	_repeat_button.show_icon_with_text = false
 	_repeat_button.custom_minimum_size = Vector2(140, 40)
 	_repeat_button.add_theme_font_size_override("font_size", 18)
 	UI.apply_button(_repeat_button, false, 12, Vector2(12, 6))
@@ -186,6 +196,7 @@ func _build() -> void:
 
 func _build_score_and_timer(root: Control) -> void:
 	var score_panel := _panel(root, Control.PRESET_TOP_LEFT, Rect2(24, 180, 264, 83))
+	_score_panel = score_panel
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	score_panel.add_child(row)
@@ -196,20 +207,26 @@ func _build_score_and_timer(root: Control) -> void:
 	_score_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	row.add_child(_score_value)
 	_pass_through(score_panel)
-	var clock_panel := _panel(root, Control.PRESET_TOP_RIGHT, Rect2(-264, 102, 240, 194))
+	var clock_panel := _panel(root, Control.PRESET_TOP_RIGHT, Rect2(-288, 102, 264, 194))
 	_clock_panel = clock_panel
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 3)
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_panel.add_child(column)
 	_timer_caption = _label("Час на букву", 18, Color("c0d2b8"))
 	column.add_child(_timer_caption)
 	_time_label = _label("5:00", 37, Color("aee9d0"))
 	column.add_child(_time_label)
+	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_timer_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_time_bar = ProgressBar.new()
 	_time_bar.custom_minimum_size.y = 10
 	_time_bar.show_percentage = false
-	_time_bar.add_theme_stylebox_override("background", _style(Color("132c29"), Color("132c29"), 5))
-	_time_bar.add_theme_stylebox_override("fill", _style(Color("85d9b0"), Color("85d9b0"), 5))
+	for item in [["background", Color("132c29")], ["fill", Color("85d9b0")]]:
+		var bar_style := _style(item[1], item[1], 5)
+		bar_style.set_content_margin_all(0)
+		bar_style.set_border_width_all(0)
+		_time_bar.add_theme_stylebox_override(item[0], bar_style)
 	column.add_child(_time_bar)
 	_potential_points = _label("Нагорода зараз: +30", 16, Color("f5d89c"))
 	column.add_child(_potential_points)
@@ -217,6 +234,8 @@ func _build_score_and_timer(root: Control) -> void:
 	column.add_child(_multiplier_label)
 	_penalty_label = _label("Перше слово: без штрафів", 15, Color("aee9d0"))
 	column.add_child(_penalty_label)
+	for label in [_potential_points, _multiplier_label, _penalty_label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pass_through(clock_panel)
 
 
@@ -249,28 +268,31 @@ func _build_result(root: Control) -> void:
 	_result_summary = _label("", 23, Color("c8dcc5"))
 	_result_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_result_summary)
-	_result_repeat = _result_button("Послухати ще")
+	_result_repeat = _result_button("Послухати ще", "speaker")
 	_result_repeat.custom_minimum_size.y = 52
 	_result_repeat.add_theme_font_size_override("font_size", 21)
 	column.add_child(_result_repeat)
+	UI.center_half_width(_result_repeat)
 	_result_repeat.pressed.connect(func(): repeat_pronunciation_requested.emit())
 	_result_repeat.hide()
-	_next_button = _result_button("Наступне слово")
+	_next_button = _result_button("Наступне слово", "next")
 	column.add_child(_next_button)
+	UI.center_half_width(_next_button)
 	_next_button.pressed.connect(func(): next_word_requested.emit())
-	_modules_button = _result_button("До рівнів")
+	_modules_button = _result_button("До рівнів", "modules")
 	column.add_child(_modules_button)
+	UI.center_half_width(_modules_button)
 	_modules_button.pressed.connect(func(): modules_requested.emit())
 	_modules_button.hide()
-	_exit_button = _result_button("Вийти з гри")
+	_exit_button = _result_button("Вийти з гри", "exit")
 	column.add_child(_exit_button)
+	UI.center_half_width(_exit_button)
 	_exit_button.pressed.connect(func(): exit_requested.emit())
 	_exit_button.hide()
 
 
-func _result_button(caption: String) -> Button:
-	var button := Button.new()
-	button.text = caption
+func _result_button(caption: String, action: String) -> Button:
+	var button := UI.button(caption, false, action)
 	button.custom_minimum_size.y = 68
 	button.add_theme_font_size_override("font_size", 25)
 	UI.apply_button(button)
@@ -279,19 +301,24 @@ func _result_button(caption: String) -> Button:
 
 func update_lesson(lesson: Node) -> void:
 	_course = lesson.has_method("is_course") and lesson.is_course()
-	_score_caption.text = "★  Модуль" if _course else "★  Очки"
+	_score_caption.text = "★" if lesson.child_mode else "★  Модуль" if _course else "★  Очки"
 	_timer_caption.text = "Час на слово" if _course else "Час на букву"
 	_translation = lesson.is_translation_mode()
 	_child_mode = lesson.child_mode
+	_score_caption.add_theme_font_size_override("font_size", 25 if _child_mode else 22)
 	_prompt_title.text = lesson.prompt_word if _translation else "Збери слово"
 	_prompt_title.add_theme_font_size_override("font_size", 26 if _translation else 19)
 	_repeat_button.visible = _translation
+	_repeat_button.custom_minimum_size = Vector2(56 if _child_mode else 140, 48)
+	_heading_balance.visible = _translation
+	_heading_balance.custom_minimum_size.x = _repeat_button.custom_minimum_size.x
 	_repeat_button.disabled = lesson.state != lesson.State.PLAYING
 	_task_label.visible = _translation
 	_word_panel.offset_bottom = 216.0 if _translation else 184.0
 	_words_count.text = "Модуль %d · Рівень %d" % [lesson.course.module + 1, lesson.course.slot + 1] if _course else "Зібрано слів: %d / %d" % [lesson.completed_words.size(), lesson.word_count()]
 	_errors.text = "Помилки: %d" % lesson.total_errors
 	_word_errors.text = "У цьому слові: %d" % lesson.word_errors
+	_word_errors.visible = not _child_mode
 	_errors.add_theme_color_override("font_color", Color("ffc2af") if lesson.total_errors > 0 else Color("f8eed5"))
 	if _reward_tween == null or not _reward_tween.is_running():
 		_set_score(lesson.total_score)
@@ -357,7 +384,7 @@ func show_result(lesson: Node) -> void:
 	_result_summary.text = "Очки за слово: %d  ·  Усього: %d\nЗібрано слів: %d / %d\nПомилок у слові: %d  ·  Усього: %d" % [lesson.word_score, lesson.total_score, lesson.completed_words.size(), lesson.word_count(), lesson.word_errors, lesson.total_errors]
 	if lost:
 		_result_summary.text = "Рахунок: %d\nОчки закінчилися. Спробуємо ще раз!\nЗібрано слів: %d / %d  ·  Помилок: %d" % [lesson.total_score, lesson.completed_words.size(), lesson.word_count(), lesson.total_errors]
-	_next_button.text = "Почати заново" if lost else "Грати ще" if lesson.state == lesson.State.SESSION_COMPLETE else "Наступне слово"
+	UI.set_action(_next_button, "Почати заново" if lost else "Грати ще" if lesson.state == lesson.State.SESSION_COMPLETE else "Наступне слово", "restart" if lost or lesson.state == lesson.State.SESSION_COMPLETE else "next")
 	_exit_button.visible = lost or lesson.state == lesson.State.SESSION_COMPLETE
 	_result.show()
 	_next_button.grab_focus()
@@ -373,10 +400,10 @@ func _show_course_result(lesson: Node) -> void:
 	_result_word.text = lesson.current_word
 	_result_repeat.show()
 	var earned := CourseProgress.money(lesson.word_score)
-	_result_summary.text = "★  +%s за слово\nОчки модуля: %s ★\nПомилок: %d" % [earned, CourseProgress.money(lesson.total_score), lesson.word_errors]
+	_result_summary.text = ("★  +%s за слово\nУсього: %s ★\nПомилок: %d" if _child_mode else "★  +%s за слово\nОчки модуля: %s ★\nПомилок: %d") % [earned, CourseProgress.money(lesson.total_score), lesson.word_errors]
 	if lesson.course.practice:
 		_result_summary.text = "Тренування завершено!\nПомилок: %d · Рахунок залишається без змін" % lesson.word_errors
-	_next_button.text = "До рівнів" if lesson.course.practice else "Фінальний тест" if CourseProgress.completed_count(lesson.course.module) == 10 else "Наступний рівень"
+	UI.set_action(_next_button, "До рівнів" if lesson.course.practice else "Фінальний тест" if CourseProgress.completed_count(lesson.course.module) == 10 else "Наступний рівень", "modules" if lesson.course.practice else "quiz" if CourseProgress.completed_count(lesson.course.module) == 10 else "next")
 	_modules_button.visible = not lesson.course.practice
 	_exit_button.hide()
 	_result.show()
@@ -401,7 +428,13 @@ func update_timer(lesson: Node) -> void:
 	_child_mode = lesson.child_mode
 	_multiplier_label.visible = not _child_mode and not _course
 	_penalty_label.visible = not _child_mode and not _course
-	_clock_panel.offset_bottom = 252.0 if _child_mode or _course else 296.0
+	_timer_caption.visible = not _child_mode
+	_score_caption.text = "★" if _child_mode else "★  Модуль" if _course else "★  Очки"
+	_word_errors.visible = not _child_mode
+	_stats_panel.offset_bottom = _stats_panel.offset_top + maxf(108.0 if _child_mode else 139.0, _stats_panel.get_combined_minimum_size().y)
+	_score_panel.offset_top = _stats_panel.offset_bottom + 16.0
+	_score_panel.offset_bottom = _score_panel.offset_top + 83.0
+	_clock_panel.offset_bottom = _score_panel.offset_bottom if _child_mode else 252.0 if _course else 296.0
 	var seconds := ceili(lesson.seconds_left)
 	_time_bar.max_value = lesson.search_limit
 	_time_bar.value = lesson.seconds_left
@@ -536,7 +569,7 @@ func show_penalty_warning() -> void:
 	_result_title.text = "З другого слова діють штрафи"
 	_result_word.text = "Будь уважною!"
 	_result_summary.text = "Перший штраф: −6 очок.\nКожен наступний зростає:\nна 2 в тому самому слові, на 1 — в іншому.\nРахунок нижче нуля — гра завершується."
-	_next_button.text = "Зрозуміло, почати!"
+	UI.set_action(_next_button, "Зрозуміло, почати!", "check")
 	_exit_button.hide()
 	_result.show()
 	_next_button.grab_focus()

@@ -145,7 +145,7 @@ func _run() -> void:
 	await scene_changed
 	var menu = current_scene
 	await _frames()
-	_check(menu._continue_button.visible and menu._play_button.text == "Грати", "The main menu must distinguish Continue from starting a new game.")
+	_check(menu._continue_button.visible and menu._play_button.tooltip_text == "Грати" and menu._continue_button.icon != menu._play_button.icon, "The main menu must distinguish Continue from starting a new game.")
 	progress.flush()
 	progress._latest = {}
 	_check(progress.reload_saved() and progress._latest == saved, "A disk reload must recover the newest coalesced checkpoint exactly.")

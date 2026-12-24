@@ -19,6 +19,8 @@ var _level_buttons: Array[Button] = []
 var _module_buttons: Array[Button] = []
 var _answer_buttons: Array[Button] = []
 var _quiz_button: Button
+var _review_button: Button
+var _review_cards: Array[PanelContainer] = []
 
 
 func _ready() -> void:
@@ -40,7 +42,7 @@ func _ready() -> void:
 	_title = UI.label("Румунська мова", 34, UI.GOLD)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_title)
-	_back = UI.button("Назад")
+	_back = UI.button("Назад", false, "back")
 	_back.custom_minimum_size = Vector2(150, 56)
 	header.add_child(_back)
 	_back.pressed.connect(go_back)
@@ -52,6 +54,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	layout.add_child(scroll)
+	UI.balance_scrollbar(scroll)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content.add_theme_constant_override("separation", 14)
@@ -82,16 +85,20 @@ func _clear(title: String, status: String) -> void:
 	_module_buttons.clear()
 	_answer_buttons.clear()
 	_quiz_button = null
+	_review_button = null
+	_review_cards.clear()
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
 
 
-func _button(parent: Node, caption: String, action: Callable, primary: bool = false) -> Button:
-	var button := UI.button(caption, primary)
+func _button(parent: Node, caption: String, action: Callable, primary: bool = false, icon_name: String = "") -> Button:
+	var button := UI.button(caption, primary, icon_name)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(action)
 	parent.add_child(button)
+	if parent == _content: UI.center_half_width(button, true)
+	elif parent is VBoxContainer: UI.center_half_width(button)
 	return button
 
 
@@ -107,7 +114,7 @@ func _show_modules() -> void:
 	if _reset_only:
 		_button(_content, "Скинути весь прогрес і рахунок", func():
 			_confirm("Очистити всі рівні, тести, рекорди та рахунок?", func(): CourseProgress.reset_all(); _show_modules())
-		)
+		, false, "reset")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -154,11 +161,11 @@ func _show_levels(index: int) -> void:
 		button.disabled = not CourseProgress.can_start(index, slot)
 		_level_buttons.append(button)
 	if CourseProgress.completed_count(index) == 10:
-		_quiz_button = _button(_content, "Результат модуля" if record.finished else "Фінальний тест · 10 запитань", _open_quiz, true)
+		_quiz_button = _button(_content, "Результат модуля" if record.finished else "Фінальний тест · 10 запитань", _open_quiz, true, "review" if record.finished else "quiz")
 	var note := UI.label("Тренування слів не змінює рахунок. Для нового результату пройди модуль ще раз." if record.finished else "Повтор рівня замінить його попередні очки. Виплата — після фінального тесту.", 19, Color("bed7c0"))
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(note)
-	_button(_content, "Пройти модуль заново", func(): _confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func(): CourseProgress.restart_module(index); _show_levels(index)))
+	_button(_content, "Пройти модуль заново", func(): _confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func(): CourseProgress.restart_module(index); _show_levels(index)), false, "restart")
 
 
 func _choose_level(slot: int) -> void:
@@ -233,8 +240,8 @@ func _answer(id: String) -> void:
 	var entry: Dictionary = BANK.entry(correct_id)
 	_status.text = "%s\n%s → %s" % ["✓ Правильно!" if id == correct_id else "✕ Не зовсім. Правильна відповідь:", entry.prompt, entry.answer]
 	_status.add_theme_color_override("font_color", Color("bdf3cf") if id == correct_id else Color("ffc1b0"))
-	_button(_content, "Послухати правильне слово", func(): GameAudio.play_word(correct_id, false))
-	_button(_content, "Результат" if quiz.settled else "Наступне запитання", _show_quiz, true).grab_focus()
+	_button(_content, "Послухати правильне слово", func(): GameAudio.play_word(correct_id, false), false, "speaker")
+	_button(_content, "Результат" if quiz.settled else "Наступне запитання", _show_quiz, true, "review" if quiz.settled else "next").grab_focus()
 
 
 func _highlight_answer(button: Button, correct: bool) -> void:
@@ -255,12 +262,50 @@ func _show_quiz_result() -> void:
 	var explanation := UI.label("Повторне проходження приносить лише різницю з найкращою попередньою виплатою.", 19)
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
-	for i in range(10):
-		if quiz.answers[i] != quiz.order[i]:
-			var entry: Dictionary = BANK.entry(quiz.order[i])
-			_button(_content, "%s → %s   ♪" % [entry.prompt, entry.answer], func(): GameAudio.play_word(entry.id, false))
-	_button(_content, "До модулів", _show_modules, true)
-	_button(_content, "До рівнів і тренування", _show_levels.bind(_module))
+	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
+	_button(_content, "До модулів", _show_modules, true, "modules")
+	_button(_content, "До рівнів і тренування", _show_levels.bind(_module), false, "back")
+
+
+func _show_quiz_review() -> void:
+	var quiz: Dictionary = CourseProgress.profile.modules[_module].quiz
+	# Only completed tests may reveal answers. This view never mutates progress.
+	if not quiz.get("settled", false): return
+	_clear("Твої відповіді · Модуль %d" % (_module + 1), "Правильних відповідей: %d / %d" % [quiz.correct, quiz.answers.size()])
+	_screen = "review"
+	for i in range(quiz.answers.size()):
+		var entry: Dictionary = BANK.entry(quiz.order[i])
+		var chosen: Dictionary = BANK.entry(quiz.answers[i])
+		var correct: bool = quiz.order[i] == quiz.answers[i]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UI.style(Color("193f39"), Color("8df1ae") if correct else Color("ffac96"), 18))
+		card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.set_meta("question_id", entry.id)
+		card.set_meta("chosen_id", chosen.id)
+		_content.add_child(card)
+		UI.center_half_width(card, true)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 12)
+		card.add_child(column)
+		var heading := HBoxContainer.new()
+		heading.add_theme_constant_override("separation", 16)
+		column.add_child(heading)
+		var question := UI.label("%02d. %s" % [i + 1, entry.prompt], 26, UI.GOLD)
+		question.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		question.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_child(question)
+		var listen := UI.button("Послухати", false, "speaker")
+		listen.custom_minimum_size = Vector2(56, 56)
+		listen.pressed.connect(func(): GameAudio.play_word(entry.id, false))
+		heading.add_child(listen)
+		var selected := UI.label("%s Твоя відповідь: %s" % ["✓" if correct else "✕", chosen.answer], 23, Color("bdf3cf") if correct else Color("ffc1b0"))
+		selected.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(selected)
+		var answer := UI.label("Правильна відповідь: %s" % entry.answer, 22, Color("bdf3cf"))
+		answer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(answer)
+		_review_cards.append(card)
+	_button(_content, "До результату", _show_quiz_result, true, "back")
 
 
 func _confirm(caption: String, action: Callable) -> void:
@@ -288,8 +333,8 @@ func _confirm(caption: String, action: Callable) -> void:
 		var callback := _confirm_action
 		_dismiss_confirmation()
 		callback.call()
-	, true)
-	_button(column, "Скасувати", _dismiss_confirmation).grab_focus()
+	, true, "check")
+	_button(column, "Скасувати", _dismiss_confirmation, false, "close").grab_focus()
 
 
 func _dismiss_confirmation() -> void:
@@ -305,6 +350,7 @@ func go_back() -> void:
 	GameAudio.stop_word()
 	if is_instance_valid(_confirmation):
 		_dismiss_confirmation()
+	elif _screen == "review": _show_quiz_result()
 	elif _screen in ["levels", "result"]: _show_modules()
 	elif _screen == "quiz": _show_levels(_module)
 	elif _screen == "modules" and not _reset_only: _show_language()

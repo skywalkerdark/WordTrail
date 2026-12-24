@@ -1,4 +1,4 @@
-extends Button
+extends "res://scripts/ui/action_button.gd"
 
 const HINT_DELAY := 20.0
 const HINT_DURATION := 20.0
@@ -16,6 +16,7 @@ var _tracked_letter := -1
 
 
 func _ready() -> void:
+	super._ready()
 	pressed.connect(_request)
 	tooltip_text = "Вистежити потрібну букву (F)"
 	_create_hint_prompt()
@@ -23,7 +24,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	disabled = not _tracker.can_request()
-	text = "Шукаю сліди" if _tracker.sniffing else "Вистежити"
+	set_action("Шукаю сліди" if _tracker.sniffing else "Вистежити", icon, "Шукаю сліди" if _tracker.sniffing else "Вистежити потрібну букву (F)")
 	var game = _tracker.get_parent()
 	var lesson = game.lesson
 	var settings = get_node_or_null("/root/GameSettings")

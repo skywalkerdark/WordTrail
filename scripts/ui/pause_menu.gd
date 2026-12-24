@@ -16,6 +16,8 @@ func _ready() -> void:
 	layer = 30
 	get_tree().quit_on_go_back = false
 	_build_menu()
+	GameSettings.changed.connect(_sync_buttons)
+	_sync_buttons()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -88,8 +90,8 @@ func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
 	return style
 
 
-func _button(text_value: String) -> Button:
-	var button := UI.button(text_value)
+func _button(text_value: String, action: String) -> Button:
+	var button := UI.button(text_value, false, action)
 	button.add_theme_font_size_override("font_size", 23)
 	return button
 
@@ -99,7 +101,7 @@ func _build_menu() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	_menu_button = _button("Меню")
+	_menu_button = _button("Меню", "menu")
 	_menu_button.icon = preload("res://assets/icons/menu.svg")
 	_menu_button.expand_icon = true
 	_menu_button.add_theme_constant_override("icon_max_width", 24)
@@ -142,17 +144,21 @@ func _build_menu() -> void:
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_color_override("font_color", Color("b7cebf"))
 	column.add_child(subtitle)
-	_resume_button = _button("Повернутися до гри")
+	_resume_button = _button("Повернутися до гри", "play")
 	column.add_child(_resume_button)
+	UI.center_half_width(_resume_button)
 	_resume_button.pressed.connect(func(): set_paused(false))
-	var restart := _button("Рівень спочатку")
+	var restart := _button("Рівень спочатку", "restart")
 	column.add_child(restart)
+	UI.center_half_width(restart)
 	restart.pressed.connect(_restart)
-	_main_menu_button = _button("До головного меню")
+	_main_menu_button = _button("До головного меню", "home")
 	column.add_child(_main_menu_button)
+	UI.center_half_width(_main_menu_button)
 	_main_menu_button.pressed.connect(_return_to_main_menu)
-	var quit := _button("Вийти з гри")
+	var quit := _button("Вийти з гри", "exit")
 	column.add_child(quit)
+	UI.center_half_width(quit)
 	quit.pressed.connect(get_parent()._quit_game)
 	var hint := Label.new()
 	hint.text = "Esc — повернутися до гри"
@@ -165,3 +171,7 @@ func _build_menu() -> void:
 	note.add_theme_font_size_override("font_size", 16)
 	note.add_theme_color_override("font_color", Color("b7cebf"))
 	column.add_child(note)
+
+
+func _sync_buttons() -> void:
+	_menu_button.offset_left = -88.0 if GameSettings.child_mode else -186.0

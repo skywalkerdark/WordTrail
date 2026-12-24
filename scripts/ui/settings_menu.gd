@@ -32,6 +32,7 @@ func _ready() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	layout.add_child(scroll)
+	UI.balance_scrollbar(scroll)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 8)
@@ -42,12 +43,13 @@ func _ready() -> void:
 	var subtitle := UI.label("Налаштуй пригоду під себе", 18, Color("bfd5c0"))
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(subtitle)
-	_child_mode_button = UI.button("Дитячий режим")
+	_child_mode_button = UI.button("Дитячий режим", false, "child")
 	_child_mode_button.toggle_mode = true
 	_child_mode_button.custom_minimum_size.y = 48
 	_child_mode_button.add_theme_font_size_override("font_size", 21)
 	_child_mode_button.tooltip_text = "Спрощує пояснення правил і допомагає підказками під час пошуку."
 	column.add_child(_child_mode_button)
+	UI.center_half_width(_child_mode_button)
 	_child_mode_button.pressed.connect(func(): GameSettings.set_option("child_mode", _child_mode_button.button_pressed))
 	_slider(column, "sound_volume", "Звуки", 0.0, 1.0, 0.01)
 	_slider(column, "music_volume", "Музика", 0.0, 1.0, 0.01)
@@ -81,21 +83,24 @@ func _ready() -> void:
 	_status = UI.label("Якість графіки застосовується з нової гри.", 17, Color("bfd5c0"))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_status)
-	var reset := UI.button("Повернути стандартні")
+	var reset := UI.button("Повернути стандартні", false, "restart")
 	reset.custom_minimum_size.y = 52
 	column.add_child(reset)
+	UI.center_half_width(reset)
 	reset.pressed.connect(GameSettings.reset_defaults)
-	var progress_button := UI.button("Прогрес навчання та скидання")
+	var progress_button := UI.button("Прогрес навчання та скидання", false, "modules")
 	progress_button.custom_minimum_size.y = 52
 	column.add_child(progress_button)
+	UI.center_half_width(progress_button)
 	column.move_child(progress_button, column.get_child_count() - 2)
 	_progress_panel = COURSE_MENU.new()
 	add_child(_progress_panel)
 	progress_button.pressed.connect(func(): layout.hide(); _progress_panel.open(-1, true))
 	_progress_panel.closed.connect(func(): layout.show(); progress_button.grab_focus())
-	_back_button = UI.button("Готово", true)
+	_back_button = UI.button("Готово", true, "check")
 	_back_button.custom_minimum_size.y = 64
 	layout.add_child(_back_button)
+	UI.center_half_width(_back_button)
 	_back_button.pressed.connect(close)
 	GameSettings.changed.connect(_sync)
 	GameSettings.save_failed.connect(_on_save_failed)
@@ -139,7 +144,7 @@ func _sync() -> void:
 		_values[option].text = "%d%%" % roundi(value * 100.0)
 	_quality.select(GameSettings.graphics_quality)
 	_child_mode_button.set_pressed_no_signal(GameSettings.child_mode)
-	_child_mode_button.text = "Дитячий режим: увімкнено" if GameSettings.child_mode else "Дитячий режим: вимкнено"
+	UI.set_action(_child_mode_button, "Дитячий режим: увімкнено" if GameSettings.child_mode else "Дитячий режим: вимкнено", "child")
 
 
 func open() -> void:

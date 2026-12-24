@@ -1,7 +1,9 @@
-extends Button
+extends "res://scripts/ui/action_button.gd"
 
 
 func _ready():
+	super._ready()
+	set_action("Стрибок", icon)
 	button_down.connect(_on_button_down)
 	button_up.connect(_on_button_up)
 

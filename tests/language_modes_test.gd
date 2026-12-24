@@ -207,7 +207,7 @@ func _run() -> void:
 	_key(KEY_F, true)
 	await _frames()
 	_key(KEY_F, false)
-	_check(game.get_node("MobileControls/ScentButton").text == "Шукаю сліди", "The sniff button must use the new Ukrainian search caption.")
+	_check(game.get_node("MobileControls/ScentButton").text.is_empty() and game.get_node("MobileControls/ScentButton").tooltip_text == "Шукаю сліди", "The child sniff button must show its icon and keep the search caption as its tooltip.")
 	_check(tracker.sniffing and tracker._target.glyph == game.lesson.expected_letter(), "F must track the correct Romanian letter despite its hidden HUD slot.")
 	_key(KEY_R, true)
 	await _frames()
