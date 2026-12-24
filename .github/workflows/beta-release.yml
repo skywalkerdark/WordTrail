@@ -44,6 +44,14 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK and command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          # Command-line Tools 16 supports the Java 17 used by this project.
+          cmdline-tools-version: '12266719'
+          packages: 'platform-tools platforms;android-35 build-tools;${{ env.ANDROID_BUILD_TOOLS }}'
+          log-accepted-android-sdk-licenses: false
+
       - name: Cache Godot and Android export template
         uses: actions/cache@v4
         with:
@@ -53,10 +61,13 @@ jobs:
       - name: Install the matching Godot editor and Android template
         run: bash .github/scripts/install-godot.sh
 
-      - name: Install Android SDK packages
+      - name: Verify Android SDK and configure Godot
         run: |
-          sdkmanager --sdk_root="$ANDROID_HOME" \
-            "platform-tools" "platforms;android-35" "build-tools;$ANDROID_BUILD_TOOLS"
+          command -v sdkmanager
+          sdkmanager --version
+          test -x "$ANDROID_HOME/platform-tools/adb"
+          test -x "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner"
+          test -x "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/aapt"
           python3 tools/ci/godot_ci.py configure
 
       - name: Check versions

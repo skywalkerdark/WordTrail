@@ -76,6 +76,10 @@ https://github.com/skywalkerdark/WordTrail/releases/download/beta/WordTrail-Beta
 - Скачаны Godot **4.7.2 stable** и соответствующий Android release-шаблон,
   проверенные по официальным SHA-512. Загрузки кэшируются.
 - Используются Java 17, Android SDK 35 и build-tools 35.0.1.
+  `android-actions/setup-android@v4` явно устанавливает Command-line Tools 16
+  (12266719), нужные SDK-пакеты и добавляет `sdkmanager` в `PATH`.
+  Перед настройкой Godot проверяются `sdkmanager`, `adb`, `apksigner` и `aapt`:
+  workflow не зависит от наличия этих команд в исходном образе runner.
   Проект экспортирует готовый APK без Gradle и сборки нативного движка.
 - Проходят проверки CI-скриптов, импорт ресурсов и все `tests/*_test.gd`.
   Ошибки Godot считаются провалом даже при нулевом коде завершения процесса.
