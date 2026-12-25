@@ -274,28 +274,27 @@ func _build_result(root: Control) -> void:
 	_result_repeat.custom_minimum_size.y = 52
 	_result_repeat.add_theme_font_size_override("font_size", 21)
 	column.add_child(_result_repeat)
-	UI.center_half_width(_result_repeat)
 	_result_repeat.pressed.connect(func(): repeat_pronunciation_requested.emit())
 	_result_repeat.hide()
 	_next_button = _result_button("Наступне слово", "next")
 	column.add_child(_next_button)
-	UI.center_half_width(_next_button)
 	_next_button.pressed.connect(func(): next_word_requested.emit())
 	_modules_button = _result_button("До рівнів", "modules")
 	column.add_child(_modules_button)
-	UI.center_half_width(_modules_button)
 	_modules_button.pressed.connect(func(): modules_requested.emit())
 	_modules_button.hide()
 	_exit_button = _result_button("Вийти з гри", "exit")
 	column.add_child(_exit_button)
-	UI.center_half_width(_exit_button)
 	_exit_button.pressed.connect(func(): exit_requested.emit())
 	_exit_button.hide()
 
 
 func _result_button(caption: String, action: String) -> Button:
 	var button := UI.button(caption, false, action)
-	button.custom_minimum_size.y = 68
+	# Keep result actions equally wide, with room for both the icon and caption.
+	button.custom_minimum_size = Vector2(360, 68)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
 	button.add_theme_font_size_override("font_size", 25)
 	UI.apply_button(button)
 	return button
