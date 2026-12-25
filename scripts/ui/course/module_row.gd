@@ -17,7 +17,7 @@ var _description: Label
 var _title_label: Label
 
 
-func configure(index: int) -> void:
+func configure(index: int, create_levels: bool = true) -> void:
 	module_index = index
 	var record: Dictionary = CourseProgress.profile.modules[index]
 	var available: bool = CourseProgress.unlocked(index)
@@ -64,18 +64,9 @@ func configure(index: int) -> void:
 	_tiles.add_theme_constant_override("separation", 12)
 	_tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	horizontal.add_child(_tiles)
-	for slot in range(10):
-		var id: String = record.order[slot]
-		var completed: bool = record.scores.has(id)
-		var tile := TILE.new()
-		_tiles.add_child(tile)
-		tile.configure(BANK.entry(id), slot, CourseProgress.can_start(index, slot), completed, record.scores.get(id, 0))
-		tile.pressed.connect(func(): level_requested.emit(index, slot))
-		tile.focus_entered.connect(func(): tile_focused.emit(index, slot))
-		level_buttons.append(tile)
-	for slot in range(10):
-		if slot > 0: level_buttons[slot].focus_neighbor_left = level_buttons[slot - 1].get_path()
-		if slot < 9: level_buttons[slot].focus_neighbor_right = level_buttons[slot + 1].get_path()
+	if create_levels:
+		for slot in range(10): append_level(slot)
+		finish_levels()
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
 	_column.add_child(footer)
@@ -98,6 +89,25 @@ func configure(index: int) -> void:
 		footer.add_child(restart)
 		restart.pressed.connect(func(): restart_requested.emit(index))
 	horizontal.resized.connect(_fit_tiles)
+	_fit_tiles.call_deferred()
+
+
+func append_level(slot: int) -> void:
+	var index := module_index
+	var record: Dictionary = CourseProgress.profile.modules[index]
+	var id: String = record.order[slot]
+	var tile := TILE.new()
+	_tiles.add_child(tile)
+	tile.configure(BANK.entry(id), slot, CourseProgress.can_start(index, slot), record.scores.has(id), record.scores.get(id, 0))
+	tile.pressed.connect(func(): level_requested.emit(index, slot))
+	tile.focus_entered.connect(func(): tile_focused.emit(index, slot))
+	level_buttons.append(tile)
+
+
+func finish_levels() -> void:
+	for slot in range(level_buttons.size()):
+		if slot > 0: level_buttons[slot].focus_neighbor_left = level_buttons[slot - 1].get_path()
+		if slot + 1 < level_buttons.size(): level_buttons[slot].focus_neighbor_right = level_buttons[slot + 1].get_path()
 	_fit_tiles.call_deferred()
 
 

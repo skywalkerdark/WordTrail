@@ -5,6 +5,10 @@ signal level_requested
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const BANK = preload("res://data/words/romanian_bank.gd")
 const SHELF = preload("res://scripts/ui/course/course_shelf.gd")
+const LOADER = preload("res://scripts/ui/course/course_loading.gd")
+var _loading: ColorRect
+var _course_loading := false
+var _loading_layout_frames := -1
 var _shelf: ScrollContainer
 var _scroll: ScrollContainer
 var _content: VBoxContainer
@@ -76,10 +80,20 @@ func _ready() -> void:
 		_open_quiz()
 	)
 	_shelf.restart_requested.connect(_restart_module)
+	_shelf.population_finished.connect(_on_course_built)
+	_loading = LOADER.new()
+	add_child(_loading)
+	_shelf.population_progress.connect(func(completed, total):
+		if _course_loading: _loading.set_progress(completed, total)
+	)
+	visibility_changed.connect(func():
+		if not visible: _cancel_loading()
+	)
 	CourseProgress.save_failed.connect(func(_error):
 		if visible: _status.text = "Не вдалося зберегти прогрес. Перевір вільне місце."
 	)
 	hide()
+	set_process(false)
 
 
 func open(module: int = -1, reset_only: bool = false) -> void:
@@ -95,6 +109,7 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 
 
 func _clear(title: String, status: String) -> void:
+	_cancel_loading()
 	_shelf.hide()
 	_scroll.show()
 	_scroll.scroll_vertical = 0
@@ -125,7 +140,7 @@ func _button(parent: Node, caption: String, action: Callable, primary: bool = fa
 func _show_language() -> void:
 	_screen = "language"
 	_clear("Що будемо вивчати?", "10 модулів · 100 слів · Від перших слів до складного правопису")
-	_button(_content, "Румунська мова", _show_modules, true)
+	_button(_content, "Румунська мова", _load_course.bind(maxi(0, _module)), true)
 
 
 func _show_modules() -> void:
@@ -157,14 +172,76 @@ func _show_modules() -> void:
 		_module_buttons.append(button)
 
 
-func _show_course(index: int = 0) -> void:
+func _prepare_course(index: int) -> void:
 	_module = clampi(index, 0, 9)
-	_screen = "course"
 	_clear("Румунська мова · Слова", "Рахунок: %s ★ · Гортай модулі ↕ та слова ↔" % CourseProgress.money(CourseProgress.profile.wallet))
 	_scroll.hide()
+	_shelf.selected_module = _module
 	_shelf.show()
+
+
+func _show_course(index: int = 0) -> void:
+	_prepare_course(index)
+	_screen = "course"
 	_shelf.populate(_module)
 	_select_module(_module)
+
+
+func _load_course(index: int = 0) -> void:
+	if _course_loading: return
+	_prepare_course(index)
+	_screen = "loading"
+	_course_loading = true
+	_loading_layout_frames = -1
+	_back.disabled = true
+	_shelf.set_process_input(false)
+	_loading.set_progress(0, 100)
+	_loading.show()
+	_loading.grab_focus()
+	set_process(true)
+	# Wait for the first painted loader, then let the shelf build on later frames.
+	if DisplayServer.get_name() == "headless":
+		get_tree().process_frame.connect(_on_loader_painted, CONNECT_ONE_SHOT)
+	else:
+		RenderingServer.frame_post_draw.connect(_on_loader_painted, CONNECT_ONE_SHOT)
+
+
+func _on_loader_painted() -> void:
+	if _course_loading and visible:
+		_shelf.start_population(_module)
+
+
+func _on_course_built() -> void:
+	if _course_loading: _loading_layout_frames = 3
+
+
+func _process(_delta: float) -> void:
+	if not _course_loading or _loading_layout_frames < 0: return
+	_loading_layout_frames -= 1
+	if _loading_layout_frames > 0: return
+	_select_module(_module)
+	_screen = "course"
+	_course_loading = false
+	_loading.hide()
+	_back.disabled = false
+	_shelf.set_process_input(true)
+	_back.grab_focus()
+	set_process(false)
+
+
+func _cancel_loading() -> void:
+	_course_loading = false
+	_loading_layout_frames = -1
+	set_process(false)
+	if RenderingServer.frame_post_draw.is_connected(_on_loader_painted):
+		RenderingServer.frame_post_draw.disconnect(_on_loader_painted)
+	if is_inside_tree() and get_tree().process_frame.is_connected(_on_loader_painted):
+		get_tree().process_frame.disconnect(_on_loader_painted)
+	if is_instance_valid(_loading): _loading.hide()
+	if is_instance_valid(_back): _back.disabled = false
+	if is_instance_valid(_shelf):
+		_shelf.cancel_population()
+		_shelf.set_process_input(true)
 
 
 func _select_module(index: int) -> void:
@@ -176,7 +253,7 @@ func _select_module(index: int) -> void:
 
 
 func _restart_module(index: int) -> void:
-	if not CourseProgress.unlocked(index): return
+	if _course_loading or not CourseProgress.unlocked(index): return
 	_confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func():
 		CourseProgress.restart_module(index)
 		_show_course(index)
@@ -184,7 +261,7 @@ func _restart_module(index: int) -> void:
 
 
 func _choose_level(slot: int) -> void:
-	if _starting or not CourseProgress.can_start(_module, slot): return
+	if _course_loading or _starting or not CourseProgress.can_start(_module, slot): return
 	var record: Dictionary = CourseProgress.profile.modules[_module]
 	var id: String = record.order[slot]
 	# Continuing a saved attempt must never deduct its previous reward again.
@@ -208,7 +285,9 @@ func _choose_level(slot: int) -> void:
 	else: start.call()
 
 
+
 func _open_quiz() -> void:
+	if _course_loading: return
 	if CourseProgress.begin_quiz(_module): _show_quiz()
 
 
@@ -365,6 +444,10 @@ func _dismiss_confirmation() -> void:
 
 func go_back() -> void:
 	GameAudio.stop_word()
+	if _course_loading:
+		_show_language()
+		_back.grab_focus()
+		return
 	if is_instance_valid(_confirmation):
 		_dismiss_confirmation()
 	elif _screen == "review": _show_quiz_result()
@@ -376,5 +459,6 @@ func go_back() -> void:
 
 
 func _exit_tree() -> void:
+	_cancel_loading()
 	# A confirmation callback may capture this browser; release it on teardown.
 	_confirm_action = Callable()

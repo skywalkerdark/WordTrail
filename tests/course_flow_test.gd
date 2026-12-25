@@ -58,6 +58,10 @@ func _run() -> void:
 	var browser = menu._course_menu
 	check(browser.visible and browser._screen == "language", "Play must show the Romanian language choice.")
 	browser._content.get_child(0).pressed.emit()
+	check(browser._course_loading and browser._loading.visible, "Romanian must acknowledge the tap with a loader before building its tiles.")
+	for frame in range(300):
+		if not browser._course_loading: break
+		await process_frame
 	check(browser._screen == "course" and browser._shelf.rows.size() == 10 and browser._shelf.rows[1].get_meta("module_state") == "locked", "Romanian must open one illustrated course screen with ten graded module rows.")
 	check(browser._level_buttons.size() == 10 and browser._level_buttons[1].disabled, "The first row must show ten stable levels and preserve level unlock rules.")
 	browser._level_buttons[0].pressed.emit()
