@@ -1,0 +1,15 @@
+{
+  "id": "jaguar",
+  "triangles": 22892,
+  "vertices": 11544,
+  "bones": 21,
+  "materials": 8,
+  "dimensions_blender_metres": [
+    0.622,
+    1.934,
+    1.199
+  ],
+  "animation": "Idle, approximately 10 seconds at 24 FPS",
+  "textures_embedded": true,
+  "generator": "Blender 5.3.0"
+}

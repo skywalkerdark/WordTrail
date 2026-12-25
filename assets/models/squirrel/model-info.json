@@ -1,0 +1,15 @@
+{
+  "id": "squirrel",
+  "triangles": 23512,
+  "vertices": 11844,
+  "bones": 21,
+  "materials": 8,
+  "dimensions_blender_metres": [
+    0.548,
+    1.413,
+    1.465
+  ],
+  "animation": "Idle, approximately 10 seconds at 24 FPS",
+  "textures_embedded": true,
+  "generator": "Blender 5.3.0"
+}

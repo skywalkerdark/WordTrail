@@ -1,0 +1,15 @@
+{
+  "id": "panda",
+  "triangles": 22712,
+  "vertices": 11434,
+  "bones": 21,
+  "materials": 8,
+  "dimensions_blender_metres": [
+    0.743,
+    1.329,
+    1.272
+  ],
+  "animation": "Idle, approximately 10 seconds at 24 FPS",
+  "textures_embedded": true,
+  "generator": "Blender 5.3.0"
+}

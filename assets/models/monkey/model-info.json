@@ -1,0 +1,15 @@
+{
+  "id": "monkey",
+  "triangles": 25140,
+  "vertices": 12672,
+  "bones": 21,
+  "materials": 7,
+  "dimensions_blender_metres": [
+    0.848,
+    1.218,
+    1.371
+  ],
+  "animation": "Idle, approximately 10 seconds at 24 FPS",
+  "textures_embedded": true,
+  "generator": "Blender 5.3.0"
+}
