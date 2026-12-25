@@ -1,5 +1,5 @@
-﻿extends SceneTree
-## Exercise the actual playable bunny rather than just its imported mesh.
+extends SceneTree
+## Keep the preserved bunny scene functional independently of the active actor.
 var checks := 0
 var failures := 0
 var game: Node3D
@@ -22,6 +22,12 @@ func _run() -> void:
 	settings.storage_path = "res://.godot/verification/bunny-settings.cfg"
 	settings.study_mode = 0
 	game = load("res://scenes/main.tscn").instantiate()
+	var previous := game.get_node("Fox")
+	game.remove_child(previous)
+	previous.free()
+	var bunny: CharacterBody3D = load("res://scenes/characters/bunny.tscn").instantiate()
+	bunny.name = "Fox"
+	game.add_child(bunny)
 	var world := game.get_node("World")
 	world.generation_seed = 42
 	world.hill_height = 0.0

@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/characters/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://assets/models/fawn_organic/fawn_rigged.glb" id="2_model"]
+[ext_resource type="Script" path="res://scripts/characters/fawn_animator.gd" id="3_animator"]
+[ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="4_camera"]
+[ext_resource type="Script" path="res://scripts/audio/fox_audio.gd" id="5_audio"]
+
+[sub_resource type="CapsuleShape3D" id="BodyShape"]
+radius = 0.3
+height = 0.9
+
+[node name="Fawn" type="CharacterBody3D"]
+script = ExtResource("1_player")
+model_path = NodePath("Model")
+animator_path = NodePath("FawnAnimator")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]
+rotation = Vector3(0, 3.1415927, 0)
+scale = Vector3(0.8, 0.8, 0.8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.45, 0)
+shape = SubResource("BodyShape")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="."]
+position = Vector3(0, 2.5, 0)
+spring_length = 5.0
+script = ExtResource("4_camera")
+
+[node name="Camera3D" type="Camera3D" parent="SpringArm3D"]
+
+[node name="FawnAnimator" type="Node" parent="."]
+script = ExtResource("3_animator")
+
+[node name="CharacterAudio" type="Node" parent="."]
+script = ExtResource("5_audio")

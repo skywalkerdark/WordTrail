@@ -58,7 +58,7 @@ func request_hint() -> bool:
 	_player.set_tracking(true, sniff_duration)
 	_set_buttons(true)
 	GameAudio.play_sniff()
-	_game.hud.show_scent_notice("Зайчик шукає запах…")
+	_game.hud.show_scent_notice("Оленятко шукає запах…")
 	return true
 
 func _physics_process(delta: float) -> void:
