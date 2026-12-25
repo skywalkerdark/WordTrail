@@ -157,7 +157,7 @@ func _run() -> void:
 	_check(_count(_audio.JUMP) == 1 and _steps().is_empty(), "Jump takeoff must play once, without footsteps in the air.")
 	await _frames(65)
 	_check(_count(_audio.LAND) == 1, "A real jump must produce one landing sound.")
-	var fox_audio: Node = _game.player.get_node("FoxAudio")
+	var fox_audio: Node = _game.player.get_node("CharacterAudio")
 	fox_audio._on_land(1.0)
 	_check(_count(_audio.LAND) == 1, "A tiny ground adjustment must not trigger another landing.")
 	fox_audio._on_land(2.0)

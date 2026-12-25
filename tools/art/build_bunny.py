@@ -278,12 +278,23 @@ for side in [-1,1]:
     s='L' if side==1 else 'R'
     bone('ear_base.'+s,(side*.143,-.408,1.092),(side*.21,-.37,1.48),'head')
     bone('ear_tip.'+s,(side*.21,-.37,1.48),(side*.276,-.278,1.882),'ear_base.'+s)
-    bone('front_upper.'+s,(side*.162,-.255,.49),(side*.162,-.31,.205),'chest')
-    bone('front_foot.'+s,(side*.162,-.31,.205),(side*.162,-.46,.065),'front_upper.'+s)
+    bone('front_upper.'+s,(side*.162,-.255,.49),(side*.162,-.31,.25),'chest')
+    bone('front_shin.'+s,(side*.162,-.31,.25),(side*.162,-.37,.09),'front_upper.'+s)
+    bone('front_foot.'+s,(side*.162,-.37,.09),(side*.162,-.46,.065),'front_shin.'+s)
     bone('hind_thigh.'+s,(side*.251,.34,.49),(side*.274,.32,.22),'spine')
     bone('hind_shin.'+s,(side*.274,.32,.22),(side*.274,.23,.09),'hind_thigh.'+s)
     bone('hind_foot.'+s,(side*.274,.23,.09),(side*.274,-.04,.08),'hind_shin.'+s)
 bpy.ops.object.mode_set(mode='OBJECT')
+# Blend the continuous foreleg across its elbow instead of rotating it as a rod.
+for side, suffix in [(-1, 'R'), (1, 'L')]:
+    foreleg = bpy.data.objects['Front foreleg '+suffix]
+    upper = foreleg.vertex_groups['front_upper.'+suffix]
+    lower = foreleg.vertex_groups.new(name='front_shin.'+suffix)
+    for vertex in foreleg.data.vertices:
+        height = vertex.co.z + foreleg.location.z
+        lower_weight = max(0, min(1, (.32-height)/.14))
+        upper.add([vertex.index], 1-lower_weight, 'REPLACE')
+        lower.add([vertex.index], lower_weight, 'REPLACE')
 for obj in meshes:
     mod=obj.modifiers.new('Bunny skin','ARMATURE')
     mod.object=rig

@@ -10,7 +10,7 @@ var _last_position := Vector3.ZERO
 func _ready() -> void:
 	_actor = get_parent()
 	_last_position = _actor.global_position
-	_actor.get_node("FoxAnimator").paw_landed.connect(_on_paw_landed)
+	_actor.get_node(_actor.animator_path).paw_landed.connect(_on_paw_landed)
 	_actor.jumped.connect(_on_jump)
 	_actor.landed.connect(_on_land)
 	_actor.running_mode_changed.connect(_on_mode_changed)
@@ -33,7 +33,7 @@ func _can_play() -> bool:
 func _on_paw_landed(foot: StringName, run_weight: float) -> void:
 	if not _can_play() or not _actor.is_on_floor() or _step_lock > 0.0 or _landing_lock > 0.0:
 		return
-	GameAudio.play_step(run_weight, String(foot).ends_with("0"))
+	GameAudio.play_step(run_weight, String(foot).ends_with("0") or String(foot).begins_with("front_"))
 	_step_lock = 0.025
 
 

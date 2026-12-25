@@ -86,7 +86,7 @@ func _run() -> void:
 	game._on_word_finished()
 	check(game.lesson.course.run == run_id, "Queued Next taps must not skip the celebration.")
 	await frames(40)
-	check(animator.state == &"celebrate" and not model.transform.is_equal_approx(base), "The fox must animate its rig and turn during the celebration.")
+	check(animator.state == &"celebrate" and not model.transform.is_equal_approx(base), "The character must animate its rig and turn during the celebration.")
 	check(party.elapsed < 1.0, "Duplicate completion callbacks must not add another presentation.")
 	var pause = game.get_node("PauseMenu")
 	pause.set_paused(true)
@@ -94,15 +94,15 @@ func _run() -> void:
 	var pose: Transform3D = model.transform
 	var time_left: float = game.lesson.seconds_left
 	await frames(35)
-	check(party.elapsed == elapsed and model.transform == pose and not party.visible, "Pause must freeze the fox and confetti and hide the celebration beneath the pause menu.")
+	check(party.elapsed == elapsed and model.transform == pose and not party.visible, "Pause must freeze the character and confetti and hide the celebration beneath the pause menu.")
 	pause.set_paused(false)
 	await frames(12)
 	check(party.visible and party.elapsed > elapsed, "Resume must continue the same celebration.")
 	await capture("dance")
-	var tail: int = animator._bones["tail1"]
+	var tail: int = animator._bones.get("tail", animator._bones.get("tail1", -1))
 	var old_tail: Quaternion = animator._skeleton.get_bone_pose_rotation(tail)
 	await frames(8)
-	check(not old_tail.is_equal_approx(animator._skeleton.get_bone_pose_rotation(tail)), "The fox must wag its tail.")
+	check(not old_tail.is_equal_approx(animator._skeleton.get_bone_pose_rotation(tail)), "The character must wag its tail.")
 	for i in range(15):
 		await frames(2)
 		check(model.transform.is_finite() and absf(model.position.y - base.origin.y) <= 0.14, "Dance hops must remain finite and small.")

@@ -19,6 +19,10 @@ const TRACKING_ROTATION_SPEED = 2.5
 @export var deceleration := 13.0
 @export_range(0.0, 0.2) var jump_anticipation := 0.09
 
+@export_group("Visual rig")
+@export var model_path: NodePath = ^"bake3d-fox-animated"
+@export var animator_path: NodePath = ^"FoxAnimator"
+
 var camera_dragging = false
 var controls_enabled := true
 var tracking_active := false
@@ -30,8 +34,9 @@ var _charging_jump := false
 @onready var _settings = get_node("/root/GameSettings")
 @onready var spring_arm = $SpringArm3D
 @onready var joystick = $"../MobileControls/Joystick"
-@onready var animation_player: AnimationPlayer = $"bake3d-fox-animated/AnimationPlayer"
-@onready var fox_animator = $FoxAnimator
+@onready var animation_player: AnimationPlayer = get_node(model_path).find_child("AnimationPlayer", true, false)
+# Retained as the gameplay animation interface for existing scene/save integrations.
+@onready var fox_animator = get_node(animator_path)
 
 func _ready():
 	floor_snap_length = 0.5

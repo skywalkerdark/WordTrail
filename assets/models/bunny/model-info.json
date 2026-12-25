@@ -1,7 +1,7 @@
 {
   "triangles": 32820,
   "vertices": 16554,
-  "bones": 19,
+  "bones": 21,
   "materials": 11,
   "animation": "Idle, approximately 10 seconds, 24 FPS",
   "dimensions_metres": [

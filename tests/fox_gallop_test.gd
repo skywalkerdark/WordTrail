@@ -34,6 +34,10 @@ func _feet() -> Array[Vector3]:
 
 func _run() -> void:
 	_game = load("res://scenes/main.tscn").instantiate()
+	var original_actor := _game.get_node("Fox")
+	_game.remove_child(original_actor)
+	original_actor.free()
+	_game.add_child(load("res://scenes/characters/fox.tscn").instantiate())
 	var world = _game.get_node("World")
 	world.generation_seed = 42
 	world.hill_height = 0.0
