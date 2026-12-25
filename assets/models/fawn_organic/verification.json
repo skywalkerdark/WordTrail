@@ -1,0 +1,31 @@
+{
+  "checks": {
+    "source_manifold": true,
+    "body_single_component": true,
+    "glb_self_contained": true,
+    "packed_blender_textures": true,
+    "native_godot_passed": true,
+    "headless_godot_passed": true,
+    "native_preview_visually_inspected": true
+  },
+  "triangles": 34132,
+  "export_meshes": 1,
+  "export_materials": 9,
+  "embedded_png_images": 2,
+  "previews": [
+    "preview.png",
+    "front.png",
+    "side.png",
+    "back.png",
+    "face.png",
+    "turntable.png"
+  ],
+  "rendering": "Godot 4.7.2, GL Compatibility, NVIDIA GTX 1050; simple lights, soft studio contact shadow",
+  "phone_checked": false,
+  "sha256": {
+    "fawn.glb": "90ec4fb76c7c0d7203162d65f5ac3236f2b00807c44a877206cb4a528af4a920",
+    "source/fawn.blend": "3c761b19ca806b13fa0e4b0d49cbd34e60f829fc6c47ebbd3c06cfe657af6de7",
+    "coat.png": "b63537ec38751d460bcb12c757ef411b1da218d029320a3a892d662965065210",
+    "details.png": "29f2a49c52933f416ed3d80cf9d1421724890910a916b9b26a3d7634c65a2f66"
+  }
+}

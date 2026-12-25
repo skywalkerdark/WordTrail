@@ -1,0 +1,229 @@
+{
+  "id": "fawn_organic",
+  "authoring": "Original local Blender surfaces; no Meshy geometry",
+  "generator": "tools/art/build_organic_fawn.py",
+  "blender": "5.3.0",
+  "triangles": 34132,
+  "vertices": 17132,
+  "source_objects": 30,
+  "export_meshes": 1,
+  "height_metres": 1.65,
+  "godot_axes": "Y up, forward +Z, soles at Y=0",
+  "body_connected_components": 1,
+  "non_manifold_edges": 0,
+  "textures": "coat.png 2048x2048 and details.png 512x512; embedded in GLB and packed in blend",
+  "skeleton": false,
+  "animations": false,
+  "surfaces": [
+    {
+      "name": "Fawn continuous sculpted skin",
+      "vertices": 9002,
+      "triangles": 18000,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Inset almond eye -1",
+      "vertices": 514,
+      "triangles": 1024,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Deep pupil -1",
+      "vertices": 194,
+      "triangles": 384,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Large eye reflection -1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Small eye reflection -1",
+      "vertices": 114,
+      "triangles": 224,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Upper lash -1",
+      "vertices": 296,
+      "triangles": 588,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Lower eyelid -1",
+      "vertices": 296,
+      "triangles": 588,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Outer eyelash -1",
+      "vertices": 56,
+      "triangles": 108,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Inset almond eye 1",
+      "vertices": 514,
+      "triangles": 1024,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Deep pupil 1",
+      "vertices": 194,
+      "triangles": 384,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Large eye reflection 1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Small eye reflection 1",
+      "vertices": 114,
+      "triangles": 224,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Upper lash 1",
+      "vertices": 296,
+      "triangles": 588,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Lower eyelid 1",
+      "vertices": 296,
+      "triangles": 588,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Outer eyelash 1",
+      "vertices": 56,
+      "triangles": 108,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Soft triangular nose",
+      "vertices": 418,
+      "triangles": 832,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Nostril -1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Nostril 1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Short philtrum",
+      "vertices": 56,
+      "triangles": 108,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Gentle smile -1",
+      "vertices": 80,
+      "triangles": 156,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Gentle smile 1",
+      "vertices": 80,
+      "triangles": 156,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Fore cloven hoof -1 -1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Fore cloven hoof -1 1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Hind cloven hoof -1 -1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Hind cloven hoof -1 1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Fore cloven hoof 1 -1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Fore cloven hoof 1 1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Hind cloven hoof 1 -1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Hind cloven hoof 1 1",
+      "vertices": 182,
+      "triangles": 360,
+      "non_manifold_edges": 0,
+      "components": 1
+    },
+    {
+      "name": "Fawn ears and amber irises",
+      "vertices": 2372,
+      "triangles": 4728,
+      "non_manifold_edges": 0,
+      "components": 4
+    }
+  ]
+}
