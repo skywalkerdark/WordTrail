@@ -25,6 +25,7 @@ func start_session() -> void:
 	prompt_word = entry.prompt
 	speech_id = entry.id
 	letter_index = 0
+	letter_search_elapsed = 0.0
 	word_errors = 0
 	total_errors = 0
 	word_score = 0
@@ -58,6 +59,7 @@ func advance_time(delta: float) -> void:
 		return
 	if state != State.PLAYING or not _clock_started or delta <= 0.0 or get_tree().paused:
 		return
+	letter_search_elapsed += delta
 	seconds_left = maxf(0.0, seconds_left - delta)
 	timer_changed.emit()
 	if seconds_left == 0.0 and not _expired:
@@ -97,6 +99,7 @@ func submit_letter(glyph: String) -> bool:
 	if glyph != expected_letter():
 		_register_error()
 		return false
+	letter_search_elapsed = 0.0
 	letter_index += 1
 	var complete := letter_index == current_word.length()
 	if complete:
@@ -133,11 +136,12 @@ func export_progress() -> Dictionary:
 		"entry_id": _entry_id, "letter_index": letter_index, "word_errors": word_errors,
 		"total_errors": total_errors, "word_score": word_score, "total_score": total_score,
 		"seconds_left": seconds_left, "search_active": search_active,
-		"clock_started": _clock_started, "expired": _expired,
+		"letter_search_elapsed": letter_search_elapsed, "clock_started": _clock_started, "expired": _expired,
 		"rng_seed": _rng.seed, "rng_state": _rng.state}
 
 
 static func validate_course(data: Dictionary) -> bool:
+	if not validate_search_elapsed(data): return false
 	var context_value = data.get("course")
 	if not (context_value is Dictionary): return false
 	for key in ["module", "slot"]:
@@ -167,6 +171,7 @@ func import_progress(data: Dictionary) -> bool:
 		return super.import_progress(data)
 	if not validate_course(data) or not _course_progress.matches(data.course): return false
 	course = data.course.duplicate(true)
+	letter_search_elapsed = data.get("letter_search_elapsed", 0.0)
 	for key in ["state", "study_mode", "letter_index", "word_errors", "total_errors", "word_score", "seconds_left", "search_active"]:
 		set(key, data[key])
 	_entry_id = data.entry_id

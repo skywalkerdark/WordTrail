@@ -63,6 +63,8 @@ func _run() -> void:
 	for pickup in _game.get_node("Letters").get_children():
 		var distance := Vector2(pickup.position.x, pickup.position.z).length()
 		_check(distance >= 4.32 and distance <= 28.8, "New letters must stay within the 15 to 100 percent annulus.")
+	_game.lesson.advance_time(tracker.search_delay)
+	await _frames()
 	var at: Vector3 = _game.player.position
 	var camera_yaw: float = _game.player.spring_arm.global_rotation.y
 	var mode: bool = _game.player.running_enabled
@@ -151,7 +153,10 @@ func _run() -> void:
 	_right()._on_body_entered(_game.player)
 	_check(not tracker.trail.visible and not _game.player.tracking_active, "Picking a letter must clear the previous wave's scent immediately.")
 	await _frames()
-	_check(tracker.request_hint(), "The next letter must support another hint.")
+	_check(not tracker.request_hint(), "A new letter must restart the thinking delay.")
+	_game.lesson.advance_time(tracker.search_delay)
+	await _frames()
+	_check(tracker.request_hint(), "The next letter must support a hint after its delay.")
 	await _frames(210)
 	tracker._start_path()
 	_check(tracker._path_task >= 0, "Cancellation must also handle a submitted worker job.")

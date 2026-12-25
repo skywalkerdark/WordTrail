@@ -81,6 +81,8 @@ func _run() -> void:
 	check(game.lesson.seconds_left == seconds, "Pausing must freeze the course word timer.")
 	game.get_node("PauseMenu").set_paused(false)
 	var tracker = game.get_node("ScentTracker")
+	check(not tracker.request_hint(), "Each new letter must enforce its own delay.")
+	game.lesson.advance_time(tracker.search_delay)
 	check(tracker.request_hint(), "The existing scent hint must remain available in a course level.")
 	seconds = game.lesson.seconds_left
 	await frames(590)

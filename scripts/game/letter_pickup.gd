@@ -2,8 +2,11 @@ extends Area3D
 
 signal touched(pickup: Area3D)
 
-const LETTER_COLOR := Color("7b38e8")
-const GLOW_COLOR := Color("a56bff")
+const VOWELS := "AEIOUĂÂÎАЕЄИІЇОУЮЯ"
+const VOWEL_COLOR := Color("e6a52b")
+const VOWEL_GLOW := Color("ffd675")
+const CONSONANT_COLOR := Color("7b38e8")
+const CONSONANT_GLOW := Color("b58aff")
 const MESH_LIBRARY = preload("res://assets/letters/ukrainian_letters.res")
 const ROMANIAN_MESH_LIBRARY = preload("res://assets/letters/romanian_letters.res")
 
@@ -17,9 +20,12 @@ var _flash := 0.0
 var _visual: Node3D
 var _material: StandardMaterial3D
 var _halo: Sprite3D
+var _letter_color := CONSONANT_COLOR
+var _glow_color := CONSONANT_GLOW
 static var _ring_mesh: TorusMesh
 static var _outline_material: StandardMaterial3D
 static var _halo_texture: GradientTexture2D
+static var _halo_material: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -36,11 +42,13 @@ func _ready() -> void:
 	_visual.name = "LetterVisual"
 	add_child(_visual)
 	_material = StandardMaterial3D.new()
-	_material.albedo_color = LETTER_COLOR
+	_letter_color = VOWEL_COLOR if is_vowel(glyph) else CONSONANT_COLOR
+	_glow_color = VOWEL_GLOW if is_vowel(glyph) else CONSONANT_GLOW
+	_material.albedo_color = _letter_color
 	_material.metallic = 0.0
 	_material.roughness = 0.32
 	_material.emission_enabled = true
-	_material.emission = GLOW_COLOR
+	_material.emission = _glow_color
 	_material.emission_energy_multiplier = 0.25
 	var letter := MeshInstance3D.new()
 	letter.name = "Glyph"
@@ -88,20 +96,22 @@ func reset_for_wave(next_glyph: String, next_wave: int, at: Vector3) -> void:
 		var mesh: Mesh = _mesh_for(glyph)
 		_visual.get_node("Glyph").mesh = mesh
 		_visual.get_node("Outline").mesh = mesh
-		_material.albedo_color = LETTER_COLOR
-		_material.emission = GLOW_COLOR
-		_halo.modulate = Color.WHITE
+		_letter_color = VOWEL_COLOR if is_vowel(glyph) else CONSONANT_COLOR
+		_glow_color = VOWEL_GLOW if is_vowel(glyph) else CONSONANT_GLOW
+		_material.albedo_color = _letter_color
+		_material.emission = _glow_color
+		_halo.modulate = _glow_color
 		_visual.scale = Vector3.ONE
 	set_process(true)
 	set_deferred("monitoring", true)
 
 
 func _create_halo() -> void:
-	# An additive-looking soft sprite also works in the Android Compatibility renderer.
+	# One additive, unshaded billboard material for all ten pooled letters.
 	if _halo_texture == null:
 		var gradient := Gradient.new()
-		gradient.offsets = PackedFloat32Array([0.0, 0.25, 0.65, 1.0])
-		gradient.colors = PackedColorArray([Color(0.75, 0.55, 1, 0.28), Color(0.8, 0.65, 1, 0.18), Color(0.9, 0.8, 1, 0.04), Color(1, 1, 1, 0)])
+		gradient.offsets = PackedFloat32Array([0.0, 0.20, 0.43, 0.72, 1.0])
+		gradient.colors = PackedColorArray([Color(1, 1, 1, 0.52), Color(1, 1, 1, 0.46), Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.07), Color(1, 1, 1, 0)])
 		_halo_texture = GradientTexture2D.new()
 		_halo_texture.gradient = gradient
 		_halo_texture.width = 128
@@ -109,10 +119,26 @@ func _create_halo() -> void:
 		_halo_texture.fill = GradientTexture2D.FILL_RADIAL
 		_halo_texture.fill_from = Vector2(0.5, 0.5)
 		_halo_texture.fill_to = Vector2(0.5, 0.0)
+	if _halo_material == null:
+		_halo_material = StandardMaterial3D.new()
+		_halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_halo_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_halo_material.vertex_color_use_as_albedo = true
+		_halo_material.albedo_texture = _halo_texture
+		_halo_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_halo_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_halo_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_halo = Sprite3D.new()
+	_halo.name = "Halo"
 	_halo.texture = _halo_texture
+	_halo.material_override = _halo_material
 	_halo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_halo.pixel_size = 0.018
+	_halo.pixel_size = 0.025
+	_halo.shaded = false
+	_halo.modulate = _glow_color
+	_halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_halo.position.z = -0.16
 	_visual.add_child(_halo)
 
 
@@ -129,9 +155,10 @@ func _process(delta: float) -> void:
 		facing = atan2(direction.x, direction.z)
 	_visual.rotation = Vector3(0.0, facing + sin(_clock * 0.9) * 0.6, sin(_clock * 1.1) * 0.025)
 	var flash_weight := _flash / 0.6
-	_material.albedo_color = LETTER_COLOR.lerp(Color("ff786e"), flash_weight)
-	_material.emission = GLOW_COLOR.lerp(Color("ff524c"), flash_weight)
-	_halo.modulate = Color.WHITE.lerp(Color("ff8880"), flash_weight)
+	_material.albedo_color = _letter_color.lerp(Color("ff786e"), flash_weight)
+	_material.emission = _glow_color.lerp(Color("ff524c"), flash_weight)
+	_halo.modulate = _glow_color.lerp(Color("ff8880"), flash_weight)
+	_halo.scale = Vector3.ONE * (1.0 + sin(_clock * 2.0) * 0.06)
 	_visual.scale = Vector3.ONE * (1.0 + sin(flash_weight * PI) * 0.1)
 
 
@@ -154,6 +181,10 @@ func reject() -> void:
 func deactivate() -> void:
 	active = false
 	set_deferred("monitoring", false)
+
+
+static func is_vowel(value: String) -> bool:
+	return value.length() == 1 and VOWELS.contains(value.to_upper())
 
 
 func _mesh_for(value: String) -> Mesh:

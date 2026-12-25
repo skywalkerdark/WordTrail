@@ -39,6 +39,8 @@ var word_score := 0
 var search_limit := INITIAL_SEARCH_SECONDS
 var seconds_left := INITIAL_SEARCH_SECONDS
 var search_active := false
+## Active time spent on the current letter; also used by the scent hint gate.
+var letter_search_elapsed := 0.0
 var word_number := 1
 var last_penalty := 0
 var _last_penalized_word := -1
@@ -80,6 +82,7 @@ func _start_word() -> void:
 	prompt_word = entry.prompt
 	speech_id = entry.id if is_translation_mode() else ""
 	letter_index = 0
+	letter_search_elapsed = 0.0
 	word_errors = 0
 	word_score = 0
 	search_limit = maxf(10.0, INITIAL_SEARCH_SECONDS - completed_words.size() * WORD_TIME_DECREASE)
@@ -102,6 +105,7 @@ func begin_search() -> void:
 func advance_time(delta: float) -> void:
 	if state != State.PLAYING or not search_active or delta <= 0.0 or get_tree().paused:
 		return
+	letter_search_elapsed += delta
 	seconds_left = maxf(0.0, seconds_left - delta)
 	timer_changed.emit()
 	if seconds_left <= 0.0:
@@ -203,6 +207,7 @@ func submit_letter(glyph: String) -> bool:
 	total_score += earned
 	word_score += earned
 	search_active = false
+	letter_search_elapsed = 0.0
 	letter_index += 1
 	letter_scored.emit(earned, saved_seconds)
 	if letter_index < current_word.length():
@@ -239,7 +244,7 @@ func set_child_mode(enabled: bool) -> void:
 
 
 func export_progress() -> Dictionary:
-	var snapshot := {"entry_id": _entry_id, "deck": [], "completed": completed_words.duplicate(), "rng_seed": _rng.seed, "rng_state": _rng.state}
+	var snapshot := {"letter_search_elapsed": letter_search_elapsed, "entry_id": _entry_id, "deck": [], "completed": completed_words.duplicate(), "rng_seed": _rng.seed, "rng_state": _rng.state}
 	for entry in _deck:
 		snapshot.deck.append(entry.id)
 	for key in PROGRESS_FIELDS:
@@ -247,7 +252,14 @@ func export_progress() -> Dictionary:
 	return snapshot
 
 
+static func validate_search_elapsed(data: Dictionary) -> bool:
+	# Optional for saves made before the hint delay was introduced.
+	var value = data.get("letter_search_elapsed", 0.0)
+	return (value is float or value is int) and is_finite(float(value)) and value >= 0.0 and value <= 1e12
+
+
 static func validate_progress(data: Dictionary) -> bool:
+	if not validate_search_elapsed(data): return false
 	for key in ["state", "study_mode", "letter_index", "word_errors", "total_errors", "total_score", "word_score", "word_number", "last_penalty", "_last_penalized_word", "rng_seed", "rng_state"]:
 		if not (data.get(key) is int):
 			return false
@@ -313,6 +325,7 @@ static func validate_progress(data: Dictionary) -> bool:
 func import_progress(data: Dictionary) -> bool:
 	if not validate_progress(data):
 		return false
+	letter_search_elapsed = data.get("letter_search_elapsed", 0.0)
 	for key in PROGRESS_FIELDS:
 		set(key, data[key])
 	var catalog := {}

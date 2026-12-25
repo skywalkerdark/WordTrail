@@ -29,17 +29,24 @@ func _run() -> void:
 	root.add_child(pickup)
 	var shape_id: int = pickup.get_child(0).shape.get_instance_id()
 	var material_id: int = pickup._material.get_instance_id()
-	for i in range(BANK.ALPHABET.length()):
+	var halo_id: int = pickup._halo.get_instance_id()
+	var texture_id: int = pickup._halo.texture.get_instance_id()
+	var halo_material_id: int = pickup._halo.material_override.get_instance_id()
+	var alphabet: String = BANK.ALPHABET + BANK.ROMANIAN.ALPHABET
+	for i in range(alphabet.length()):
 		pickup.reject()
 		pickup.deactivate()
 		pickup._inside = true
-		var glyph := BANK.ALPHABET.substr(i, 1)
+		var glyph := alphabet.substr(i, 1)
 		pickup.reset_for_wave(glyph, i, Vector3(i, 1, 0))
 		var mesh: Mesh = pickup.get_node("LetterVisual/Glyph").mesh
 		_check(mesh is ArrayMesh and mesh.resource_name == glyph, "Every alphabet glyph must use baked geometry.")
 		_check(mesh.get_surface_count() > 0 and mesh.get_aabb().size.z > 0.17 and mesh.get_aabb().size.x > 0.01, "Baked letters must preserve visible extrusion.")
 		_check(pickup.get_node("LetterVisual/Outline").mesh == mesh, "Outlines must share baked letter geometry.")
 		_check(pickup.active and not pickup._inside and pickup._flash == 0.0, "Reuse must reset collection and rejection state.")
+		var vowel := "АЕЄИІЇОУЮЯAEIOUĂÂÎ".contains(glyph)
+		_check(pickup._material.albedo_color == (pickup.VOWEL_COLOR if vowel else pickup.CONSONANT_COLOR), "Both alphabets must receive the correct vowel/consonant colour.")
+		_check(pickup._halo.get_instance_id() == halo_id and pickup._halo.texture.get_instance_id() == texture_id and pickup._halo.material_override.get_instance_id() == halo_material_id, "Glyph changes must reuse the halo sprite and its shared texture.")
 		_check(pickup.get_child(0).shape.get_instance_id() == shape_id and pickup._material.get_instance_id() == material_id, "Reuse must retain collisions and materials.")
 	await _frames()
 	_check(pickup.monitoring, "Reused collision areas must resume monitoring.")

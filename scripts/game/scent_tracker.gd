@@ -1,5 +1,7 @@
 extends Node
 ## One cancellable hint per current wave. All clocks inherit the game's pause.
+## Initial thinking time for each new letter; errors do not restart the wait.
+@export_range(0.0, 60.0, 1.0) var search_delay := 20.0
 @export_range(4.0, 12.0) var sniff_duration := 10.0
 @export_range(0.45, 1.5) var circle_radius := 0.9
 @export_range(0.1, 0.95, 0.05) var path_fraction := 0.8
@@ -18,8 +20,13 @@ var _retired_tasks: Array[Dictionary] = []
 @onready var _player = _game.get_node("Fox")
 @onready var trail = $ScentTrail
 
+func wait_seconds() -> float:
+	var remaining: float = search_delay - _game.lesson.letter_search_elapsed
+	return remaining if remaining > 0.000001 else 0.0
+
+
 func can_request() -> bool:
-	return not _game.menu_preview and not sniffing and _path_task < 0 and not get_tree().paused and _player.controls_enabled and _player.is_on_floor() and not _game._rebuilding_wave and _game.lesson.state == _game.RULES.State.PLAYING and _game.lesson.search_active
+	return not _game.menu_preview and wait_seconds() <= 0.0 and not sniffing and _path_task < 0 and not get_tree().paused and _player.controls_enabled and _player.is_on_floor() and not _game._rebuilding_wave and _game.lesson.state == _game.RULES.State.PLAYING and _game.lesson.search_active
 
 func request_hint() -> bool:
 	if not can_request():

@@ -8,8 +8,10 @@ const HINT_DURATION := 20.0
 var _hint_panel: PanelContainer
 var _hint_label: Label
 var _hint_pulse: Tween
-var _search_elapsed := 0.0
-var _visible_elapsed := 0.0
+var _next_hint_at := HINT_DELAY
+var _last_search_elapsed := 0.0
+var _tracked_word := ""
+var _hint_until := 0.0
 var _hint_visible := false
 var _hint_used := false
 var _tracked_letter := -1
@@ -22,9 +24,12 @@ func _ready() -> void:
 	_create_hint_prompt()
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	disabled = not _tracker.can_request()
-	set_action("Шукаю сліди" if _tracker.sniffing else "Вистежити", icon, "Шукаю сліди" if _tracker.sniffing else "Вистежити потрібну букву (F)")
+	var remaining := ceili(_tracker.wait_seconds())
+	var caption := "Шукаю сліди" if _tracker.sniffing else "Нюхати · %d с" % remaining if remaining > 0 else "Вистежити"
+	var hint := "Шукаю сліди" if _tracker.sniffing else "Спробуй знайти букву сама. Принюхування через %d с (F)" % remaining if remaining > 0 else "Вистежити потрібну букву (F)"
+	set_action(caption, icon, hint)
 	var game = _tracker.get_parent()
 	var lesson = game.lesson
 	var settings = get_node_or_null("/root/GameSettings")
@@ -32,27 +37,27 @@ func _process(delta: float) -> void:
 	if not eligible:
 		_set_hint_visible(false)
 		return
-	if lesson.letter_index != _tracked_letter:
+	if lesson.letter_index != _tracked_letter or lesson.current_word != _tracked_word or lesson.letter_search_elapsed < _last_search_elapsed:
 		_tracked_letter = lesson.letter_index
-		_search_elapsed = 0.0
-		_visible_elapsed = 0.0
+		_tracked_word = lesson.current_word
+		_next_hint_at = maxf(HINT_DELAY, _tracker.search_delay)
+		_hint_until = 0.0
 		_hint_used = false
 		_set_hint_visible(false)
+	_last_search_elapsed = lesson.letter_search_elapsed
 	if _tracker.sniffing:
 		_hint_used = true
 		_set_hint_visible(false)
 		return
 	if _hint_used:
 		return
-	_search_elapsed += delta
 	if _hint_visible:
-		_visible_elapsed += delta
-		if _visible_elapsed >= HINT_DURATION:
-			_search_elapsed = 0.0
-			_visible_elapsed = 0.0
+		if lesson.letter_search_elapsed >= _hint_until:
+			_next_hint_at = lesson.letter_search_elapsed + HINT_DELAY
+			_hint_until = 0.0
 			_set_hint_visible(false)
-	elif _search_elapsed >= HINT_DELAY:
-		_visible_elapsed = 0.0
+	elif lesson.letter_search_elapsed >= _next_hint_at and _tracker.can_request():
+		_hint_until = lesson.letter_search_elapsed + HINT_DURATION
 		_set_hint_visible(true)
 
 
@@ -107,8 +112,7 @@ func _set_hint_visible(value: bool) -> void:
 func _request() -> void:
 	if _tracker.request_hint():
 		_hint_used = true
-		_search_elapsed = 0.0
-		_visible_elapsed = 0.0
+		_hint_until = 0.0
 		_set_hint_visible(false)
 		GameAudio.play_click()
 
