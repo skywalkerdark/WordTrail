@@ -1,0 +1,14 @@
+{
+  "triangles": 32820,
+  "vertices": 16554,
+  "bones": 19,
+  "materials": 11,
+  "animation": "Idle, approximately 10 seconds, 24 FPS",
+  "dimensions_metres": [
+    0.886,
+    1.581,
+    1.882
+  ],
+  "external_textures": false,
+  "generator": "Blender 5.3.0"
+}
