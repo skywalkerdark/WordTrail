@@ -23,9 +23,10 @@
   "rendering": "Godot 4.7.2, GL Compatibility, NVIDIA GTX 1050; simple lights, soft studio contact shadow",
   "phone_checked": false,
   "sha256": {
-    "fawn.glb": "90ec4fb76c7c0d7203162d65f5ac3236f2b00807c44a877206cb4a528af4a920",
-    "source/fawn.blend": "3c761b19ca806b13fa0e4b0d49cbd34e60f829fc6c47ebbd3c06cfe657af6de7",
-    "coat.png": "b63537ec38751d460bcb12c757ef411b1da218d029320a3a892d662965065210",
-    "details.png": "29f2a49c52933f416ed3d80cf9d1421724890910a916b9b26a3d7634c65a2f66"
-  }
+    "fawn.glb": "c5775857da66b891704af64c9ffe3532d3ce5da23da182440c45f7c3f570c08e",
+    "source/fawn.blend": "ebe7dfe3194ebc0ad8ba55b1284a2536a1e3da54adea1b64b6bb5cedec49a979",
+    "coat.png": "d94548e1d26bb808363a290bf0c397e62d49d14f6affd501ceef7b777f665bd2",
+    "details.png": "9a394301e4f8f4b48cacbae41c788d35d02c5e1781577b3c8c6139d9b9971f32"
+  },
+  "eye_profile": "Recessed sockets with flattened sclera/iris; final close-up and three-quarter views inspected."
 }

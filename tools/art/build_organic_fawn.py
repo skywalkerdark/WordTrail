@@ -121,6 +121,42 @@ def loft(name, profile, mat=FUR, sides=40, steps=5, body=False):
     return mesh_object(name, verts, faces, mat, body)
 
 
+def eye_frame(side):
+    n=Vector((side*.63,-.775,.035)).normalized()
+    u=Vector((.775,side*.63,0)).normalized()
+    v=n.cross(u).normalized()
+    if v.z<0:u=-u;v=-v
+    center=Vector((side*.145,-.680,1.686))-n*.008
+    return center,u,v,n
+
+
+def ellipsoid(name,center,scale,mat,basis=None,segments=32,rings=16):
+    # Closed surface for anatomical details and temporary orbital cutters.
+    verts=[];faces=[]
+    for i in range(1,rings):
+        a=pi*i/rings
+        for j in range(segments):
+            b=2*pi*j/segments
+            p=Vector((sin(a)*cos(b)*scale[0],sin(a)*sin(b)*scale[1],cos(a)*scale[2]))
+            if basis:
+                p=basis[0]*p.x+basis[1]*p.y+basis[2]*p.z
+            verts.append(Vector(center)+p)
+    for i in range(rings-2):
+        for j in range(segments):
+            a=i*segments+j;b=i*segments+(j+1)%segments
+            faces.append((a,b,b+segments,a+segments))
+    # Latitude rings run from +Z to -Z; connect each cap to its nearest pole.
+    for s in (1,-1):
+        p=Vector((0,0,scale[2]*s))
+        if basis:p=basis[2]*p.z
+        verts.append(Vector(center)+p)
+    for j in range(segments):
+        faces.append((len(verts)-2,j,(j+1)%segments))
+        a=(rings-2)*segments
+        faces.append((len(verts)-1,a+(j+1)%segments,a+j))
+    return mesh_object(name,verts,faces,mat)
+
+
 # Blender: X left/right, -Y face forward, Z up; GLB exports Y up, +Z forward.
 loft("Sculpt - barrel and haunches", [
  (0,-.46,.99,.012,.035),(0,-.36,.99,.155,.21),
@@ -176,6 +212,18 @@ smooth = body.modifiers.new("Sculpt relaxation", "SMOOTH")
 smooth.factor = .75
 smooth.iterations = 8
 bpy.ops.object.modifier_apply(modifier=smooth.name)
+# Recess the eyes into the sculpt rather than hiding a convex globe in solid
+# skin. Each exact difference is a closed cavity with a narrow anatomical rim.
+for side in (-1,1):
+    center,u,v,n=eye_frame(side)
+    cutter=ellipsoid("Temporary orbital cutter",center+n*.018,
+                     (.071,.066,.075),FUR,(u,v,n),segments=48,rings=24)
+    activate(body)
+    socket=body.modifiers.new("Recessed eye socket","BOOLEAN")
+    socket.operation="DIFFERENCE";socket.solver="EXACT";socket.object=cutter
+    bpy.ops.object.modifier_apply(modifier=socket.name)
+    MODEL.remove(cutter)
+    bpy.data.objects.remove(cutter,do_unlink=True)
 body.data.calc_loop_triangles()
 reduce = body.modifiers.new("Game surface reduction", "DECIMATE")
 reduce.ratio = min(1, 18000 / len(body.data.loop_triangles))
@@ -386,64 +434,32 @@ def curve(name,coords,radius,mat):
     return obj
 
 
-def ellipsoid(name,center,scale,mat,basis=None,segments=32,rings=16):
-    # Used only for naturally separate details: nostrils, the nose and catchlights.
-    verts=[];faces=[]
-    for i in range(1,rings):
-        a=pi*i/rings
-        for j in range(segments):
-            b=2*pi*j/segments
-            p=Vector((sin(a)*cos(b)*scale[0],sin(a)*sin(b)*scale[1],cos(a)*scale[2]))
-            if basis:
-                p=basis[0]*p.x+basis[1]*p.y+basis[2]*p.z
-            verts.append(Vector(center)+p)
-    for i in range(rings-2):
-        for j in range(segments):
-            a=i*segments+j;b=i*segments+(j+1)%segments
-            faces.append((a,b,b+segments,a+segments))
-    for s in (-1,1):
-        p=Vector((0,0,scale[2]*s))
-        if basis:p=basis[2]*p.z
-        verts.append(Vector(center)+p)
-    for j in range(segments):
-        faces.append((len(verts)-2,j,(j+1)%segments))
-        a=(rings-2)*segments
-        faces.append((len(verts)-1,a+(j+1)%segments,a+j))
-    return mesh_object(name,verts,faces,mat)
-
-
 for side in (-1,1):
-    center=Vector((side*.148,-.678,1.687))
-    n=Vector((side*.70,-.712,.04)).normalized()
-    u=Vector((.712,side*.70,0)).normalized()
-    v=n.cross(u).normalized()
-    if v.z<0:
-        u=-u;v=-v
-    center+=n*.001
-    almond("Inset almond eye "+str(side),center,u,v,n,.074,.072,.031,WHITE)
-    iris_center=center+n*.033+u*(side*.006)
-    iris=almond("Amber iris "+str(side),iris_center,u,v,n,.048,.056,.007,IRIS,radial=5,segments=64)
+    center,u,v,n=eye_frame(side)
+    almond("Inset almond eye "+str(side),center,u,v,n,.067,.060,.012,WHITE)
+    iris_center=center+n*.013+u*(side*.003)
+    iris=almond("Amber iris "+str(side),iris_center,u,v,n,.043,.048,.004,IRIS,radial=5,segments=64)
     c=[]
     for vv in iris.data.vertices:
         d=vv.co-iris_center
         a=math.atan2(d.dot(v),d.dot(u))
-        r=sqrt((d.dot(u)/.048)**2+(d.dot(v)/.056)**2)
+        r=sqrt((d.dot(u)/.043)**2+(d.dot(v)/.048)**2)
         amber=linear("b77729")*(.78+.22*cos(a*19)+.08*sin(a*37))
         darkedge=smoothstep(.82,1,r)*.8
         c.append(np.clip(amber*(1-darkedge)+linear("50321d")*darkedge,0,1))
     vertex_color(iris,np.array(c),"IrisColor")
-    almond("Deep pupil "+str(side),iris_center+n*.009,u,v,n,.026,.037,.004,PUPIL,radial=4,segments=48)
-    ellipsoid("Large eye reflection "+str(side),iris_center+n*.015-u*.014+v*.021,(.011,.014,.003),GLOW,(u,v,n),20,10)
-    ellipsoid("Small eye reflection "+str(side),iris_center+n*.016+u*.016-v*.020,(.004,.005,.002),GLOW,(u,v,n),16,8)
+    almond("Deep pupil "+str(side),iris_center+n*.005,u,v,n,.024,.030,.003,PUPIL,radial=4,segments=48)
+    ellipsoid("Large eye reflection "+str(side),iris_center+n*.010-u*.012+v*.016,(.009,.011,.002),GLOW,(u,v,n),20,10)
+    ellipsoid("Small eye reflection "+str(side),iris_center+n*.011+u*.012-v*.016,(.003,.004,.0015),GLOW,(u,v,n),16,8)
     # Lid curves follow the almond boundary: dark upper lash and subtle lower rim.
     for upper in (True,False):
         coords=[]
         for i in range(13):
             a=pi*i/12+(0 if upper else pi)
-            coords.append(center+u*(.075*cos(a))+v*(.073*sin(a)*(.76+.24*abs(sin(a)))+.007*cos(a))+n*.003)
-        curve(("Upper lash " if upper else "Lower eyelid ")+str(side),coords,.0065 if upper else .0055,DARK if upper else LID)
+            coords.append(center+u*(.068*cos(a))+v*(.061*sin(a)*(.76+.24*abs(sin(a)))+.007*cos(a))+n*.007)
+        curve(("Upper lash " if upper else "Lower eyelid ")+str(side),coords,.0055 if upper else .0045,DARK if upper else LID)
     # A short outer lash is deliberately tiny, not a cartoon wire sticking out.
-    corner=center+u*(side*.074)+v*(side*.007)
+    corner=center+u*(side*.067)+v*(side*.007)
     curve("Outer eyelash "+str(side),[corner,corner+u*(side*.014)+v*.012,corner+u*(side*.019)+v*.020],.003,DARK)
 
 # Nose: small rounded, triangular leather form with two inset dark nostrils.

@@ -45,6 +45,20 @@ func _preview() -> void:
 	Input.action_press("ui_up")
 	await _frames(21)
 	await _capture()
+	if OS.get_cmdline_user_args().has("--gallop"):
+		await _frames(50)
+		var gallop_sheet := Image.create(3840, 1080, false, Image.FORMAT_RGB8)
+		DirAccess.make_dir_recursive_absolute("res://.godot/previews/fawn-gallop")
+		for i in range(24):
+			await _frames(2)
+			await RenderingServer.frame_post_draw
+			var shot := root.get_texture().get_image()
+			shot.convert(Image.FORMAT_RGB8)
+			shot.save_png("res://.godot/previews/fawn-gallop/frame-%02d.png" % i)
+			if i % 3 == 0:
+				var tile := i / 3
+				gallop_sheet.blit_rect(shot, Rect2i(0,0,960,540), Vector2i((tile % 4)*960,(tile / 4)*540))
+		gallop_sheet.save_png("res://.godot/previews/fawn-gallop-cycle.png")
 	_game.player.toggle_running_mode()
 	await _frames(30)
 	await _capture()

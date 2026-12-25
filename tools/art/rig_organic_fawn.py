@@ -151,6 +151,6 @@ report={"bones":len(bones),"bone_names":[b[0] for b in bones],
  "max_weights_per_vertex":4,"animation":"Idle (10 seconds); runtime IK supplies gameplay motion",
  "generator":"tools/art/rig_organic_fawn.py","source":"source/fawn.blend",
  "rigged_source":"source/fawn_rigged.blend","glb":"fawn_rigged.glb"}
-assert len(bones)==22 and report["triangles"]==34132 and max_error<1e-5
+assert len(bones)==22 and report["triangles"]==json.loads((OUT/"model-info.json").read_text(encoding="utf-8"))["triangles"] and max_error<1e-5
 (OUT/"rig-info.json").write_bytes((json.dumps(report,indent=2)+"\n").encode("utf-8"))
 print("FAWN_RIGGED:",len(bones),"bones;",report["triangles"],"triangles; normalized weights.",flush=True)

@@ -67,7 +67,32 @@ func _run() -> void:
 	animator.paw_landed.connect(func(_foot, _run): contacts[0] += 1)
 	var at: Vector3 = actor.position
 	Input.action_press("ui_up")
-	await frames(75)
+
+	await frames(30)
+	var min_height := INF
+	var max_height := -INF
+	var max_reach := 0.0
+	var flex := {"spine": 0.0, "neck": 0.0, "head": 0.0}
+	var first_pose := {}
+	for name in flex:
+		first_pose[name] = animator._skeleton.get_bone_pose_rotation(animator._bones[name])
+	for i in range(120):
+		await frames(1)
+		var height: float = animator._skeleton.get_bone_pose_position(animator._bones["root"]).y * animator._model_scale
+		min_height = minf(min_height, height)
+		max_height = maxf(max_height, height)
+		for name in flex:
+			var pose: Quaternion = animator._skeleton.get_bone_pose_rotation(animator._bones[name])
+			flex[name] = maxf(flex[name], (first_pose[name] as Quaternion).angle_to(pose))
+		for leg in animator._legs:
+			max_reach = maxf(max_reach, leg.reach_error)
+	check(max_height - min_height > 0.03, "The running body must visibly rise and absorb contacts through the gait.")
+	check(flex["spine"] > 0.06 and flex["neck"] > 0.04 and flex["head"] > 0.04,
+		"Torso, neck and head must articulate independently rather than remain a rigid running block.")
+	check(max_reach < 0.10, "Expressive body motion must stay within the legs' physical IK reach.")
+	print("FAWN GALLOP: lift=%.3fm, spine/neck/head=%.3f/%.3f/%.3frad, reach=%.3fm" %
+		[max_height - min_height, flex["spine"], flex["neck"], flex["head"], max_reach])
+
 	check(animator.state == &"run" and actor.position.distance_to(at) > 3.0, "Default running must move and animate the fawn.")
 	check(contacts[0] >= 4, "The bounding gait must produce real paw contacts for audio.")
 	for bone in range(animator._skeleton.get_bone_count()):
@@ -98,9 +123,14 @@ func _run() -> void:
 	check(animator.state == &"sniff_ground" and animator._look_pitch > 0.5, "The fawn must lower its nose during the ground search.")
 	var head: int = animator._bones["head"]
 	var pose: Transform3D = animator._skeleton.get_bone_pose(head)
+	var paused_body: Transform3D = animator._skeleton.get_bone_pose(animator._bones["spine"])
+	var paused_neck: Transform3D = animator._skeleton.get_bone_pose(animator._bones["neck"])
 	paused = true
 	await frames(15)
 	check(animator._skeleton.get_bone_pose(head).is_equal_approx(pose), "Pause must freeze the fawn's bones.")
+	check(animator._skeleton.get_bone_pose(animator._bones["spine"]).is_equal_approx(paused_body)
+		and animator._skeleton.get_bone_pose(animator._bones["neck"]).is_equal_approx(paused_neck),
+		"Pause must freeze body and neck motion as well as the head.")
 	paused = false
 	actor.set_tracking(false)
 	await frames(40)
