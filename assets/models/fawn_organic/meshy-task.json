@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "service": "Meshy 3D",
+  "task_id": "01a2aebf-bd40-7001-81aa-19e75894724e",
+  "task_type": "image-to-3d",
+  "request_id": "wordtrail-organic-fawn-20261225-01",
+  "status": "SUCCEEDED",
+  "created_at_ms": 1798228132858,
+  "source_image": "reference.png",
+  "parameters": {
+    "ai_model": "meshy-t2.5",
+    "target_polycount": 30000,
+    "topology": "triangle",
+    "should_texture": true,
+    "texture_model": "meshy-n1"
+  },
+  "returned": {
+    "ai_model": "meshy-t2.5",
+    "model_type": "smart-topology",
+    "topology": "triangle",
+    "textured": true,
+    "size_in_service_units": [
+      0.40869100391864777,
+      0.9511719942092896,
+      0.6982420086860657
+    ],
+    "download_formats": null,
+    "license": null
+  },
+  "credits": {
+    "balance_before": 100,
+    "balance_after": 85,
+    "spent": 15,
+    "geometry": 5,
+    "texture": 10
+  },
+  "delivery": {
+    "preview": "meshy-preview.png",
+    "glb": null,
+    "reason": "Succeeded task did not expose download formats. No model download or Godot import was attempted."
+  },
+  "verification": {
+    "preview_visually_inspected": true,
+    "preview_note": "Organic silhouette resembles reference. A thin dark line is visible from chin towards foreleg; its cause cannot be confirmed from one preview.",
+    "mesh_measured": false,
+    "watertightness_checked": false,
+    "rigged": false,
+    "animated": false,
+    "godot_checked": false
+  },
+  "continuation": "Continue from task_id; do not generate a duplicate. Check get_task for available formats, then download GLB if offered."
+}
