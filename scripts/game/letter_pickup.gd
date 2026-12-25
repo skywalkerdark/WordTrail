@@ -3,8 +3,8 @@ extends Area3D
 signal touched(pickup: Area3D)
 
 const VOWELS := "AEIOUĂÂÎАЕЄИІЇОУЮЯ"
-const VOWEL_COLOR := Color("e6a52b")
-const VOWEL_GLOW := Color("ffd675")
+const VOWEL_COLOR := Color("ff6b16")
+const VOWEL_GLOW := Color("ff9c40")
 const CONSONANT_COLOR := Color("7b38e8")
 const CONSONANT_GLOW := Color("b58aff")
 const MESH_LIBRARY = preload("res://assets/letters/ukrainian_letters.res")
