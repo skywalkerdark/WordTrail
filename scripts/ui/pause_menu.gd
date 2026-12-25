@@ -93,6 +93,7 @@ func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
 func _button(text_value: String, action: String) -> Button:
 	var button := UI.button(text_value, false, action)
 	button.add_theme_font_size_override("font_size", 23)
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return button
 
 
@@ -146,19 +147,15 @@ func _build_menu() -> void:
 	column.add_child(subtitle)
 	_resume_button = _button("Повернутися до гри", "play")
 	column.add_child(_resume_button)
-	UI.center_half_width(_resume_button)
 	_resume_button.pressed.connect(func(): set_paused(false))
 	var restart := _button("Рівень спочатку", "restart")
 	column.add_child(restart)
-	UI.center_half_width(restart)
 	restart.pressed.connect(_restart)
 	_main_menu_button = _button("До головного меню", "home")
 	column.add_child(_main_menu_button)
-	UI.center_half_width(_main_menu_button)
 	_main_menu_button.pressed.connect(_return_to_main_menu)
 	var quit := _button("Вийти з гри", "exit")
 	column.add_child(quit)
-	UI.center_half_width(quit)
 	quit.pressed.connect(get_parent()._quit_game)
 	var hint := Label.new()
 	hint.text = "Esc — повернутися до гри"
