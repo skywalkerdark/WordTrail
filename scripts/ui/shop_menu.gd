@@ -58,7 +58,7 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("h_separation", 18)
 	_grid.add_theme_constant_override("v_separation", 18)
 	scroll.add_child(_grid)
-	for item in CATALOG.ENTRIES: _add_card(item)
+	for item in CATALOG.shop_entries(): _add_card(item)
 	var credits := HBoxContainer.new()
 	credits.alignment = BoxContainer.ALIGNMENT_CENTER
 	credits.add_theme_constant_override("separation", 12)
@@ -196,7 +196,7 @@ func _resize() -> void:
 
 func _refresh() -> void:
 	_wallet.text = "%s ★" % CourseProgress.money(CourseProgress.profile.wallet)
-	for item in CATALOG.ENTRIES:
+	for item in CATALOG.shop_entries():
 		var card: Dictionary = _cards[item.id]
 		var owned: bool = CourseProgress.owns_companion(item.id)
 		var selected: bool = CourseProgress.selected_companion() == item.id
@@ -207,10 +207,11 @@ func _refresh() -> void:
 		card.panel.get_theme_stylebox("panel").border_color = UI.GOLD if selected else Color("799b81")
 	if _confirm.visible:
 		var item := CATALOG.entry(_pending_id)
-		_buy.disabled = item.is_empty() or CourseProgress.profile.wallet < item.get("price", 0)
+		_buy.disabled = not CATALOG.is_available(_pending_id) or item.is_empty() or CourseProgress.profile.wallet < item.get("price", 0)
 
 
 func _activate(id: String) -> void:
+	if not CATALOG.is_available(id): return
 	if CourseProgress.owns_companion(id):
 		CourseProgress.select_companion(id)
 		return
@@ -256,7 +257,7 @@ func go_back() -> void:
 func _show_model_credits() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Автори моделей"
-	dialog.dialog_text = "Реалістичні моделі тварин — iRahulRajput\nОленятко, олениця, олень, щурик, муфлон,\nвовченя та кролик.\n\nCC BY 4.0 — creativecommons.org/licenses/by/4.0/\nАвтор: sketchfab.com/rt699448\n\nЗміни WordTrail: масштаб і напрямок, текстури,\nскелети, прив’язка шкіри та ігрові анімації."
+	dialog.dialog_text = "Реалістичні моделі тварин — iRahulRajput\nОленятко, олень та кролик.\n\nCC BY 4.0 — creativecommons.org/licenses/by/4.0/\nАвтор: sketchfab.com/rt699448\n\nЗміни WordTrail: масштаб і напрямок, текстури,\nскелети, прив’язка шкіри та ігрові анімації."
 	dialog.add_button("Сторінка автора", false, "source")
 	dialog.custom_action.connect(func(_action): OS.shell_open("https://sketchfab.com/rt699448"))
 	dialog.confirmed.connect(dialog.queue_free)

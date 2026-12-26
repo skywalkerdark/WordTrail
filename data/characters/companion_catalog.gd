@@ -1,6 +1,8 @@
 extends RefCounted
 ## Prices are integer cents, like the earned course wallet. Fox is the free starter.
 const STARTER := "fox"
+# Keep the full registry for old inventories and retained model assets.
+const AVAILABLE_IDS := ["fox", "rabbit", "fawn", "stag"]
 const ENTRIES := [
 	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 3.0},
 	{"id": "bunny", "name": "Зайчик", "price": 1500, "scale": 0.85},
@@ -24,6 +26,16 @@ static func entry(id: String) -> Dictionary:
 	for item in ENTRIES:
 		if item.id == id: return item
 	return {}
+
+
+static func is_available(id: String) -> bool:
+	return AVAILABLE_IDS.has(id)
+
+
+static func shop_entries() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	for id in AVAILABLE_IDS: items.append(entry(id))
+	return items
 
 
 static func model_path(id: String) -> String:

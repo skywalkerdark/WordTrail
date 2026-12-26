@@ -39,12 +39,13 @@ func owns_companion(id: String) -> bool:
 
 
 func selected_companion() -> String:
-	return profile.get("selected_companion", COMPANIONS.STARTER)
+	var id: String = profile.get("selected_companion", COMPANIONS.STARTER)
+	return id if COMPANIONS.is_available(id) and owns_companion(id) else COMPANIONS.STARTER
 
 
 func purchase_companion(id: String) -> bool:
 	var item := COMPANIONS.entry(id)
-	if item.is_empty() or owns_companion(id) or profile.wallet < item.price:
+	if not COMPANIONS.is_available(id) or item.is_empty() or owns_companion(id) or profile.wallet < item.price:
 		return false
 	# Inventory, active appearance and wallet are saved in the same atomic profile.
 	profile.wallet -= item.price
@@ -55,7 +56,7 @@ func purchase_companion(id: String) -> bool:
 
 
 func select_companion(id: String) -> bool:
-	if not owns_companion(id) or COMPANIONS.entry(id).is_empty(): return false
+	if not COMPANIONS.is_available(id) or not owns_companion(id) or COMPANIONS.entry(id).is_empty(): return false
 	if selected_companion() == id: return true
 	profile.selected_companion = id
 	_commit()
@@ -296,6 +297,9 @@ func _read(path: String) -> Dictionary:
 		if value.selected_companion == "fawn":
 			value.selected_companion = COMPANIONS.STARTER
 	value.companion_starter = COMPANIONS.STARTER
+	# Retain historical purchases and course data; archived appearances cannot play.
+	if not COMPANIONS.is_available(value.selected_companion):
+		value.selected_companion = COMPANIONS.STARTER
 	return value
 
 

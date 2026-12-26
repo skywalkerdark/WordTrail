@@ -12,6 +12,7 @@ func capture(name_value: String) -> void:
 
 func run() -> void:
 	root.size = Vector2i(1280, 720)
+	root.content_scale_size = Vector2i(1280, 720)
 	var course = root.get_node("CourseProgress")
 	course.storage_path = "res://.godot/verification/shop-preview.save"
 	course.persist_enabled = false
@@ -30,24 +31,28 @@ func run() -> void:
 	menu._shop_button.pressed.emit()
 	await frames()
 	await capture("open")
+	root.size = Vector2i(960, 540)
+	root.content_scale_size = Vector2i(960, 540)
+	await frames()
 	var touch_scroll: ScrollContainer = menu._shop_menu._grid.get_parent()
 	var touch := InputEventScreenTouch.new()
 	touch.index = 0
-	touch.position = Vector2(650, 590)
+	touch.position = touch_scroll.get_global_rect().get_center() + Vector2(0, 70)
+	var touch_origin := touch.position
 	touch.pressed = true
 	Input.parse_input_event(touch)
 	await frames(2)
 	for i in range(1, 13):
 		var drag := InputEventScreenDrag.new()
 		drag.index = 0
-		drag.position = Vector2(650, 590 - i * 25)
-		drag.relative = Vector2(0, -25)
+		drag.position = touch_origin - Vector2(0, i * 18)
+		drag.relative = Vector2(0, -18)
 		drag.screen_relative = drag.relative
 		Input.parse_input_event(drag)
 		await frames(1)
 	touch = InputEventScreenTouch.new()
 	touch.index = 0
-	touch.position = Vector2(650, 290)
+	touch.position = touch_origin - Vector2(0, 216)
 	touch.pressed = false
 	Input.parse_input_event(touch)
 	await frames()
@@ -55,6 +60,8 @@ func run() -> void:
 		push_error("Touch drag must scroll the shop")
 		failures += 1
 	print("SHOP TOUCH SCROLL: ", touch_scroll.scroll_vertical)
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = Vector2i(1280, 720)
 	touch_scroll.scroll_vertical = 0
 	await frames()
 	for card in menu._shop_menu._cards.values():
@@ -73,6 +80,7 @@ func run() -> void:
 	await frames()
 	await capture("fawn-main")
 	root.size = Vector2i(960, 540)
+	root.content_scale_size = Vector2i(960, 540)
 	menu._shop_button.pressed.emit()
 	await frames()
 	await capture("compact")

@@ -37,8 +37,8 @@ func unlock() -> void:
 	if not course.validate(course.profile):
 		fail("The updated inventory failed validation; the save was not changed.")
 		return
-	# Exercise selection without saving each intermediate appearance.
-	for item in CATALOG.ENTRIES:
+	# Exercise only the currently offered appearances without saving each switch.
+	for item in CATALOG.shop_entries():
 		if not course.owns_companion(item.id) or not course.select_companion(item.id):
 			fail("Companion is unavailable: " + item.id)
 			return
@@ -55,5 +55,5 @@ func unlock() -> void:
 	if not course.reload_saved() or course.profile != expected:
 		fail("The unlocked inventory could not be verified after saving.")
 		return
-	print("COMPANIONS UNLOCKED: %d/%d; wallet, modules and selected companion preserved." % [course.profile.owned_companions.size(), CATALOG.ENTRIES.size()])
+	print("COMPANIONS UNLOCKED: %d/%d; only current shop entries are selectable; wallet, modules and selected companion preserved." % [course.profile.owned_companions.size(), CATALOG.ENTRIES.size()])
 	quit()

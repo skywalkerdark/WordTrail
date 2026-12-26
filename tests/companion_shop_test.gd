@@ -53,6 +53,7 @@ func nose_position(animator: Node) -> Vector3:
 
 func run() -> void:
 	root.size = Vector2i(1280, 720)
+	root.content_scale_size = Vector2i(1280, 720)
 	var settings = root.get_node("GameSettings")
 	settings.storage_path = "res://.godot/verification/shop.cfg"
 	settings.set_option("sound_volume", 0.0)
@@ -67,18 +68,18 @@ func run() -> void:
 	check(course.owns_companion("fox") and course.selected_companion() == "fox" and CATALOG.entry("fox").price == 0 and not course.owns_companion("fawn"), "Fox must be the free starter; fawn must be a shop companion.")
 	check(not course.purchase_companion("wolf") and not course.select_companion("wolf") and not course.purchase_companion("unknown"), "Unowned, unaffordable and unknown characters must never unlock.")
 	course.profile.wallet = 10000
-	check(course.purchase_companion("bunny"), "An affordable companion must be purchased.")
+	check(course.purchase_companion("rabbit"), "An affordable companion must be purchased.")
 	var balance: int = course.profile.wallet
-	check(balance == 8500 and course.selected_companion() == "bunny", "A purchase must debit the exact price and select the companion.")
-	check(not course.purchase_companion("bunny") and course.profile.wallet == balance, "Double taps must never charge twice.")
-	check(course.select_companion("fox") and course.select_companion("bunny") and course.profile.wallet == balance, "Owned appearances must switch for free.")
+	check(balance == 8500 and course.selected_companion() == "rabbit", "A purchase must debit the exact price and select the companion.")
+	check(not course.purchase_companion("rabbit") and course.profile.wallet == balance, "Double taps must never charge twice.")
+	check(course.select_companion("fox") and course.select_companion("rabbit") and course.profile.wallet == balance, "Owned appearances must switch for free.")
 	course.flush()
-	check(course.reload_saved() and course.owns_companion("bunny") and course.selected_companion() == "bunny" and course.profile.wallet == balance, "Inventory, selection and wallet must survive a real reload.")
+	check(course.reload_saved() and course.owns_companion("rabbit") and course.selected_companion() == "rabbit" and course.profile.wallet == balance, "Inventory, selection and wallet must survive a real reload.")
 	var malformed: Dictionary = course.profile.duplicate(true)
 	malformed.selected_companion = "wolf"
 	check(not course.validate(malformed), "A saved selection must belong to the inventory.")
 	malformed = course.profile.duplicate(true)
-	malformed.owned_companions.append("bunny")
+	malformed.owned_companions.append("rabbit")
 	check(not course.validate(malformed), "Duplicate inventory entries must be rejected.")
 	var legacy: Dictionary = course.profile.duplicate(true)
 	legacy.erase("owned_companions")
@@ -112,6 +113,15 @@ func run() -> void:
 	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
 	var shop = menu._shop_menu
 	await frames()
+	check(shop._cards.keys() == ["fox", "rabbit", "fawn", "stag"], "The shop must show exactly the four retained companions, in order.")
+	for item in CATALOG.ENTRIES:
+		if CATALOG.is_available(item.id): continue
+		shop._activate(item.id)
+		check(not shop._confirm.visible and not course.purchase_companion(item.id) and not shop._cards.has(item.id), "Archived companions must have no card or purchase flow: " + item.id)
+	# Four cards fit without scrolling on a large window; test dragging in a compact layout.
+	root.size = Vector2i(960, 540)
+	root.content_scale_size = Vector2i(960, 540)
+	await frames()
 	var touch := InputEventScreenTouch.new()
 	touch.index = 0
 	touch.position = shop._scroll.get_global_rect().get_center()
@@ -128,29 +138,32 @@ func run() -> void:
 	shop._input(touch)
 	check(shop._scroll.scroll_vertical > 0 and not shop._confirm.visible and course.profile.wallet == 100000, "A touch swipe must scroll without purchasing a card.")
 	shop._scroll.scroll_vertical = 0
-	shop._activate("wolf")
-	check(shop._confirm.visible and not course.owns_companion("wolf"), "Opening a purchase confirmation must not charge or unlock.")
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = Vector2i(1280, 720)
+	await frames()
+	shop._activate("stag")
+	check(shop._confirm.visible and not course.owns_companion("stag"), "Opening a purchase confirmation must not charge or unlock.")
 	menu._go_back()
 	check(shop.visible and not shop._confirm.visible, "Back must cancel a purchase before closing the shop.")
-	shop._activate("wolf")
+	shop._activate("stag")
 	shop._buy.pressed.emit()
-	check(course.owns_companion("wolf") and menu.get_node("Backdrop").player.character_id == "wolf", "A confirmed purchase must change the real menu character.")
+	check(course.owns_companion("stag") and menu.get_node("Backdrop").player.character_id == "stag", "A confirmed purchase must change the real menu character.")
 	var paid_balance: int = course.profile.wallet
 	shop._activate("fox")
 	check(menu.get_node("Backdrop").player.has_node("bake3d-fox-animated") and course.profile.wallet == paid_balance, "Switching back from a purchased companion must restore the original fox for free.")
-	shop._activate("wolf")
+	shop._activate("stag")
 	shop._purchase()
 	check(course.profile.wallet == paid_balance, "Stale confirmation callbacks must not repeat a debit.")
 	menu._go_back()
 	check(menu._column.visible and not shop.visible, "Back must return to the main menu.")
 	course.restart_module(0)
-	check(course.owns_companion("wolf") and course.profile.wallet == paid_balance, "Resetting one module must preserve purchased friends and the wallet.")
+	check(course.owns_companion("stag") and course.profile.wallet == paid_balance, "Resetting one module must preserve purchased friends and the wallet.")
 	course.start_level(0, 0)
 	menu._start_game(true)
 	await scene_changed
 	var active_game = current_scene
 	await frames(20)
-	check(active_game.player.character_id == "wolf" and active_game.lesson.state == active_game.RULES.State.PLAYING and active_game.get_node("Letters").get_child_count() == 10, "A purchased selection must enter a real course level with its normal letter wave.")
+	check(active_game.player.character_id == "stag" and active_game.lesson.state == active_game.RULES.State.PLAYING and active_game.get_node("Letters").get_child_count() == 10, "A purchased selection must enter a real course level with its normal letter wave.")
 	active_game.free()
 	current_scene = null
 	await frames()
@@ -192,6 +205,27 @@ func run() -> void:
 		game.free()
 		current_scene = null
 		await frames()
+	# Old profiles can own all fifteen models. Never reject them or wipe the course.
+	var old_inventory: Array = []
+	for item in CATALOG.ENTRIES: old_inventory.append(item.id)
+	var archived: Dictionary = course.profile.duplicate(true)
+	archived.owned_companions = old_inventory
+	var preserved_modules: Array = archived.modules.duplicate(true)
+	var preserved_wallet: int = archived.wallet
+	course.flush()
+	for item in CATALOG.ENTRIES:
+		if CATALOG.is_available(item.id): continue
+		archived.selected_companion = item.id
+		check(course.validate(archived), "Historical inventories must remain valid: " + item.id)
+		file = FileAccess.open(course.storage_path, FileAccess.WRITE)
+		file.store_var(archived)
+		file.close()
+		check(course.reload_saved() and course.selected_companion() == "fox" and course.profile.selected_companion == "fox" and course.profile.wallet == preserved_wallet and course.profile.modules == preserved_modules and course.profile.owned_companions == old_inventory, "An archived selection must fall back to Fox without losing purchases, wallet or course: " + item.id)
+		check(not course.select_companion(item.id) and not course.purchase_companion(item.id), "Even owned archived animals must stay unavailable: " + item.id)
+	for id in CATALOG.AVAILABLE_IDS:
+		check(course.select_companion(id), "Retained owned companions must stay selectable: " + id)
+		course.flush()
+		check(course.reload_saved() and course.selected_companion() == id, "Retained selection must survive reload: " + id)
 	course.reset_all()
 	check(course.profile.wallet == 0 and course.profile.owned_companions == ["fox"] and course.selected_companion() == "fox", "A full progress reset must consistently reset the wallet and inventory.")
 	course.flush()
