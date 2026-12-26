@@ -1,5 +1,5 @@
 extends "res://scripts/characters/bunny_animator.gd"
-## Brown rabbit rebuilt from Bunny: low posture, short forelegs and long hind feet.
+## Original textured Wild Rabbit with an anatomical rig and procedural movement.
 var _ear_spring := 0.0
 var _neck_balance := 0.0
 
@@ -17,8 +17,7 @@ func _ready() -> void:
 	for leg in _legs:
 		var left := _skeleton.get_bone_name(leg.foot).ends_with(".L")
 		leg.run_offset = (0.0 if left else 0.9) if leg.front else (0.6 if left else 0.5)
-		# Support the low body below the shoulders and just ahead of the haunches.
-		leg.neutral.z = _skeleton.get_bone_global_pose(leg.upper).origin.z + (0.015 if leg.front else 0.08) / _model_scale
+		# Keep the new mesh's ankle positions: long hind feet extend ahead of the hocks.
 
 
 func _animate_body(delta: float, preparation: float, grounded: bool) -> void:

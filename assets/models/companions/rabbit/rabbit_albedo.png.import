@@ -2,23 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blc0ensryvfwv"
-path="res://.godot/imported/rabbit_coat.png-5497851b77df6e02c8f2af03eed747f9.ctex"
+uid="uid://sq6ie74jg4h"
+path.s3tc="res://.godot/imported/rabbit_albedo.png-9821892eb62e4b4d48b7a6413e465109.s3tc.ctex"
+path.etc2="res://.godot/imported/rabbit_albedo.png-9821892eb62e4b4d48b7a6413e465109.etc2.ctex"
 metadata={
-"vram_texture": false
-}
-generator_parameters={
-"md5": "44e2b8632144134a6fd2e5e46485a26d"
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
-source_file="res://assets/models/companions/rabbit/rabbit_coat.png"
-dest_files=["res://.godot/imported/rabbit_coat.png-5497851b77df6e02c8f2af03eed747f9.ctex"]
+source_file="res://assets/models/companions/rabbit/rabbit_albedo.png"
+dest_files=["res://.godot/imported/rabbit_albedo.png-9821892eb62e4b4d48b7a6413e465109.s3tc.ctex", "res://.godot/imported/rabbit_albedo.png-9821892eb62e4b4d48b7a6413e465109.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

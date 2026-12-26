@@ -14,6 +14,66 @@ func frames(count: int) -> void:
 	for i in range(count): await physics_frame
 	await process_frame
 
+
+# Evaluate the same four-weight skin used by the renderer, so a working skeleton
+# cannot hide a mesh that was accidentally exported without usable bindings.
+func skin_point(mesh: MeshInstance3D, skeleton: Skeleton3D, index: int, rest: bool = false) -> Vector3:
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var vertex: Vector3 = arrays[Mesh.ARRAY_VERTEX][index]
+	var result := Vector3.ZERO
+	for influence in range(4):
+		var offset := index * 4 + influence
+		var weight: float = arrays[Mesh.ARRAY_WEIGHTS][offset]
+		if weight <= 0.0: continue
+		var bind: int = arrays[Mesh.ARRAY_BONES][offset]
+		var bone := skeleton.find_bone(mesh.skin.get_bind_name(bind))
+		if bone < 0: bone = mesh.skin.get_bind_bone(bind)
+		var pose := skeleton.get_bone_global_rest(bone) if rest else skeleton.get_bone_global_pose(bone)
+		result += (pose * mesh.skin.get_bind_pose(bind) * vertex) * weight
+	return result
+
+
+func nearest_vertex(mesh: MeshInstance3D, point: Vector3) -> int:
+	var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var nearest := 0
+	var distance := INF
+	for i in range(vertices.size()):
+		var candidate := vertices[i].distance_squared_to(point)
+		if candidate < distance:
+			distance = candidate
+			nearest = i
+	return nearest
+
+
+func check_skin(mesh: MeshInstance3D, skeleton: Skeleton3D) -> void:
+	check(mesh.skin != null and mesh.mesh.get_surface_count() == 1, "The original textured Rabbit must have one skinned fur surface.")
+	if mesh.skin == null: return
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var valid := weights.size() == vertices.size() * 4 and bones.size() == weights.size()
+	for i in range(vertices.size()):
+		var total := 0.0
+		for influence in range(4):
+			var offset := i * 4 + influence
+			var weight := weights[offset]
+			total += weight
+			if weight <= 0.0: continue
+			var bind := bones[offset]
+			valid = valid and bind >= 0 and bind < mesh.skin.get_bind_count()
+			if bind >= 0 and bind < mesh.skin.get_bind_count():
+				valid = valid and (skeleton.find_bone(mesh.skin.get_bind_name(bind)) >= 0 or mesh.skin.get_bind_bone(bind) >= 0)
+		valid = valid and is_finite(total) and absf(total - 1.0) < 0.001
+	check(valid, "Every imported vertex must have normalized weights mapped to existing bones.")
+	var rest_error := 0.0
+	var transform_to_skeleton := skeleton.global_transform.affine_inverse() * mesh.global_transform
+	for i in range(0, vertices.size(), 127):
+		rest_error = maxf(rest_error, skin_point(mesh, skeleton, i, true).distance_to(transform_to_skeleton * vertices[i]))
+	check(rest_error < 0.001, "Skin inverse binds must preserve the original rest shape: %.5f" % rest_error)
+	var material := mesh.mesh.surface_get_material(0) as StandardMaterial3D
+	check(material != null and material.albedo_texture != null and material.normal_enabled and material.normal_texture != null, "Rabbit must keep its fur colour and normal textures after import.")
+
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var settings = root.get_node("GameSettings")
@@ -46,6 +106,10 @@ func run() -> void:
 	var skeleton: Skeleton3D = animator._skeleton
 	check(actor.character_id == "rabbit" and animator.get_script().resource_path.ends_with("rabbit_animator.gd"), "A purchased Rabbit must use its own gameplay animator.")
 	check(skeleton.get_bone_count() == 22 and animator._legs.size() == 4 and not actor.animation_player.active, "Rabbit must have a complete runtime rig without a conflicting imported clip.")
+	var skin_mesh := animator._model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	check_skin(skin_mesh, skeleton)
+	var nose_vertex := nearest_vertex(skin_mesh, Vector3(0, 0.77, 0.625))
+	var upright_nose := skin_point(skin_mesh, skeleton, nose_vertex)
 	actor.controls_enabled = true
 	var contacts := [0]
 	animator.paw_landed.connect(func(_paw, _running): contacts[0] += 1)
@@ -125,6 +189,8 @@ func run() -> void:
 	actor.set_tracking(true, 10.0)
 	await frames(90)
 	check(animator.state == &"sniff_ground" and animator._look_pitch > 0.5, "Rabbit must lower its head for the existing scent search.")
+	var lowered_nose := skin_point(skin_mesh, skeleton, nose_vertex)
+	check(lowered_nose.is_finite() and lowered_nose.y < upright_nose.y - 0.15 and lowered_nose.y * animator._model_scale > 0.025, "Scent search must actually lower the textured muzzle while keeping it above ground.")
 	var pose := skeleton.get_bone_pose(animator._bones.head)
 	paused = true
 	await frames(15)

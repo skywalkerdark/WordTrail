@@ -29,7 +29,7 @@ func nose_position(animator: Node) -> Vector3:
 			if material == null: continue
 			var material_name: String = material.resource_name.to_lower()
 			var id: String = animator._actor.character_id
-			var muzzle := material_name.contains("nose") or (id == "capybara" and material_name.contains("muzzle shade")) or (id == "bunny" and material_name.contains("inner ears"))
+			var muzzle := material_name.contains("nose") or (id == "capybara" and material_name.contains("muzzle shade")) or (id == "bunny" and material_name.contains("inner ears")) or id == "rabbit"
 			if not muzzle: continue
 			var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 			var forward := -INF

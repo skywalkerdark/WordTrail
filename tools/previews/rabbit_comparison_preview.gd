@@ -16,7 +16,7 @@ func run() -> void:
 	title.add_theme_font_size_override("font_size", 32)
 	title.add_theme_color_override("font_color", Color("ffdb8c"))
 	panel.add_child(title)
-	var names := ["Лисичка · оригінал", "Зайчик · без змін", "Кролик · нова копія"]
+	var names := ["Лисичка · оригінал", "Зайчик · без змін", "Кролик · Wild Rabbit"]
 	var index := 0
 	for id in ["fox", "bunny", "rabbit"]:
 		var portrait := TextureRect.new()

@@ -1,53 +1,76 @@
 {
   "id": "rabbit",
-  "derived_from": "assets/models/companions/bunny/source/bunny.blend",
-  "triangles": 23168,
+  "generation": "rigged_user_wild_rabbit_v1",
+  "source": "assets/models/companions/rabbit/source/rabbit_original.glb",
+  "source_sha256": "a49a2453c3517dd12737b6c6b3083e0aa8c37eaef5259040d232800dd297f2df",
+  "generator": "tools/art/build_rabbit.py",
+  "triangles": 30000,
+  "vertices_blender": 14796,
   "bones": [
     "root",
     "spine",
     "chest",
     "neck",
     "head",
-    "ear_base.R",
-    "ear_tip.R",
     "ear_base.L",
     "ear_tip.L",
-    "front_upper.R",
-    "front_shin.R",
-    "front_foot.R",
+    "ear_base.R",
+    "ear_tip.R",
     "front_upper.L",
     "front_shin.L",
     "front_foot.L",
-    "tail",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
     "hind_thigh.R",
     "hind_shin.R",
     "hind_foot.R",
-    "hind_thigh.L",
-    "hind_shin.L",
-    "hind_foot.L"
+    "tail"
   ],
   "max_weights_per_vertex": 4,
-  "max_weight_sum_error": 1.6472768038511276e-07,
-  "generator": "tools/art/build_rabbit.py",
+  "textures": [
+    {
+      "name": "albedo",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "roughness",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "normal",
+      "size": [
+        1024,
+        1024
+      ]
+    }
+  ],
+  "dimensions_blender_metres": [
+    0.7241,
+    1.335,
+    1.2943
+  ],
+  "nose_reference_blender": [
+    0,
+    -0.625,
+    0.77
+  ],
+  "surface": "Original closed textured mesh; coincident UV-split vertices welded without changing the atlas.",
+  "binding": "Anatomically fitted 22-bone heat binding with controlled ear, face, sole and tail weights.",
+  "animation": "Neutral Idle for import; procedural rabbit_animator.gd supplies all gameplay movement.",
   "protected_source_hashes": {
-    "assets\\models\\companions\\bunny\\source\\bunny.blend": "12dc9b96d0364a05746c94a8f6b76f06383a1be7fcaa8177b1265b1b6cdb4490",
     "assets\\models\\companions\\bunny\\bunny.glb": "e24c498728a6b74e30245f5512a95fb370b7273835a96b1c15247444724924fd",
+    "assets\\models\\companions\\bunny\\source\\bunny.blend": "12dc9b96d0364a05746c94a8f6b76f06383a1be7fcaa8177b1265b1b6cdb4490",
     "assets\\models\\fox\\bake3d-fox-animated.glb": "aebb175a0c5dfb89329b6d73945820c74d5515f3a0d58036f129f80350eb02c2",
     "scripts\\characters\\fox_animator.gd": "0ec499dac63f16a63dd8cb10e694f2b9accc5b3de19167cb6d4b67e881fe22a6"
-  },
-  "generation": "sculpted_continuous_rabbit_v3",
-  "style": "flowing sculpted anatomy, earth brown coat, large cartoon eyes",
-  "surface": "longitudinal torso-neck-muzzle loft, tapered limb sleeves, flattened paws, voxel-blended junctions",
-  "surface_topology": {
-    "connected_body_components": 1,
-    "non_manifold_body_edges": 0,
-    "body_triangles": 14000
-  },
-  "dimensions_blender_metres": [
-    0.6246,
-    1.5254,
-    1.338
-  ],
-  "proportions": "low horizontal body, short forelegs, full haunches, long hind feet, short neck",
-  "animation": "Idle for preview; rabbit_animator.gd fitted to the rebuilt anatomy"
+  }
 }
