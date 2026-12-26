@@ -74,6 +74,16 @@ func selected_location() -> String:
 	return id if owns_location(id) and not LOCATIONS.entry(id).is_empty() else LOCATIONS.DEFAULT
 
 
+func purchase_location(id: String) -> bool:
+	var item := LOCATIONS.entry(id)
+	if item.is_empty() or owns_location(id) or profile.wallet < item.price: return false
+	profile.wallet -= item.price
+	profile.owned_locations.append(id)
+	profile.selected_location = id
+	_commit()
+	return true
+
+
 func select_location(id: String) -> bool:
 	if LOCATIONS.entry(id).is_empty() or not owns_location(id): return false
 	if selected_location() == id: return true

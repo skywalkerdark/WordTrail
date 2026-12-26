@@ -27,11 +27,15 @@ func run() -> void:
 	course.storage_path = "res://.godot/verification/locations-course.save"
 	course.persist_enabled = true
 	course.reset_all()
+	check(course.profile.owned_locations == [LOCATIONS.DEFAULT] and course.selected_location() == LOCATIONS.DEFAULT and course.profile.owned_companions == ["fox"], "Only the meadow and fox must be owned in a fresh profile.")
+	check(not course.select_location("pine_woodland") and not course.select_location("unknown") and not course.purchase_location("unknown"), "Locked or unknown locations cannot be selected or purchased.")
+	course.profile.wallet = 9999
+	check(not course.purchase_location("pine_woodland") and course.profile.wallet == 9999 and not course.owns_location("pine_woodland"), "An unaffordable location must not change wallet or inventory.")
 	course.profile.wallet = 12345
-	check(course.owns_location(LOCATIONS.DEFAULT) and course.owns_location("pine_woodland"), "Both maps must be owned during the playtest.")
-	check(not course.select_location("unknown") and course.select_location("pine_woodland") and course.profile.wallet == 12345, "Location changes must validate IDs and never debit testing inventory.")
+	check(course.purchase_location("pine_woodland") and course.profile.wallet == 2345 and course.selected_location() == "pine_woodland", "Purchasing the forest must debit exactly 100 points and select it atomically.")
+	check(not course.purchase_location("pine_woodland") and course.select_location(LOCATIONS.DEFAULT) and course.select_location("pine_woodland") and course.profile.wallet == 2345, "Double purchases must not debit again; owned maps must switch for free.")
 	course.flush()
-	check(course.reload_saved() and course.selected_location() == "pine_woodland", "The selected map must survive a disk reload.")
+	check(course.reload_saved() and course.selected_location() == "pine_woodland" and course.profile.wallet == 2345 and course.owns_location("pine_woodland"), "The bought map, selection and wallet must survive a disk reload.")
 	var legacy: Dictionary = course.profile.duplicate(true)
 	legacy.erase("owned_locations")
 	legacy.erase("selected_location")
@@ -39,13 +43,15 @@ func run() -> void:
 	var file := FileAccess.open(course.storage_path, FileAccess.WRITE)
 	file.store_var(legacy)
 	file.close()
-	check(course.reload_saved() and course.owns_location("pine_woodland") and course.selected_location() == LOCATIONS.DEFAULT and course.profile.wallet == 12345 and course.profile.modules == modules, "A pre-location profile must migrate without changing its wallet or course.")
+	check(course.reload_saved() and not course.owns_location("pine_woodland") and course.selected_location() == LOCATIONS.DEFAULT and course.profile.wallet == 2345 and course.profile.modules == modules, "A pre-location profile must migrate without changing its wallet or course.")
 	for case in [0, 1, 2]:
 		var bad: Dictionary = course.profile.duplicate(true)
 		if case == 0: bad.selected_location = "unknown"
 		elif case == 1: bad.owned_locations = [LOCATIONS.DEFAULT, LOCATIONS.DEFAULT]
 		else: bad.owned_locations = ["pine_woodland"]
 		check(not course.validate(bad), "Malformed location inventories must be rejected.")
+	# Fund a separate real storefront purchase after testing pre-location migration.
+	course.profile.wallet = 12345
 	var generator = load("res://scripts/world/world_generator.gd")
 	for seed_value in [42, 2026]:
 		var world = generator.new()
@@ -108,11 +114,29 @@ func run() -> void:
 	shop._tab_buttons[1].pressed.emit()
 	await frames()
 	check(shop._location_grid.visible and not shop._grid.visible and shop._location_cards.size() == 2 and shop._cards.size() == 4, "The shop must offer two locations while retaining exactly four companions.")
+	var base_button: Button = shop._location_cards[LOCATIONS.DEFAULT].button
+	var forest_button: Button = shop._location_cards.pine_woodland.button
+	check(absf(base_button.get_global_rect().position.y - forest_button.get_global_rect().position.y) < 1 and is_equal_approx(base_button.size.x, forest_button.size.x), "Free and paid location actions must have matching alignment and widths.")
+	check(shop._location_cards.pine_woodland.button.text == "Придбати" and shop._location_cards.pine_woodland.status.text.contains("100,00"), "An unowned forest card must display its real price and Buy action.")
+	shop._location_cards.pine_woodland.button.pressed.emit()
+	check(shop._confirm.visible and not course.owns_location("pine_woodland") and course.profile.wallet == 12345, "Opening forest purchase confirmation must not debit or unlock.")
+	menu._go_back()
+	check(shop.visible and not shop._confirm.visible and course.profile.wallet == 12345, "Cancelling the location purchase must preserve inventory and wallet.")
+	shop._activate("pine_woodland", true)
+	course.profile.wallet = 0
+	course._commit()
+	shop._purchase()
+	check(shop._buy.disabled and not course.owns_location("pine_woodland") and course.profile.wallet == 0, "A stale confirmation must recheck the shared wallet at purchase time.")
+	course.profile.wallet = 12345
+	course._commit()
 	var meadow_environment: Environment = menu.get_node("Backdrop/WorldEnvironment").environment
 	var meadow_light_rotation: Vector3 = menu.get_node("Backdrop/DirectionalLight3D").rotation
 	menu._sniff_left = 5.0
 	menu.get_node("Backdrop").player.set_tracking(true, 10.0)
-	shop._location_cards.pine_woodland.button.pressed.emit()
+	shop._buy.pressed.emit()
+	check(course.profile.wallet == 2345 and course.owns_location("pine_woodland") and not shop._confirm.visible, "Confirmed forest purchase must unlock and debit exactly once.")
+	shop._purchase()
+	check(course.profile.wallet == 2345, "A stale repeat purchase callback must not charge twice.")
 	check(menu._loading.visible, "Location selection must show a loader before rebuilding terrain.")
 	await frames(12)
 	check(menu.get_node("Backdrop").world.location_id == "pine_woodland" and shop._location_cards.pine_woodland.button.disabled and not menu._loading.visible, "The selected forest must appear in the real menu backdrop.")
@@ -203,9 +227,9 @@ func run() -> void:
 	current_scene = null
 	await frames()
 	course.restart_module(0)
-	check(course.owns_location("pine_woodland") and course.profile.wallet == 12345, "Module reset must preserve locations and the wallet.")
+	check(course.owns_location("pine_woodland") and course.profile.wallet == 2345, "Module reset must preserve locations and the wallet.")
 	course.reset_all()
-	check(course.owns_location("pine_woodland") and course.selected_location() == LOCATIONS.DEFAULT, "Full reset must retain the testing grant and reset map selection.")
+	check(course.profile.owned_locations == [LOCATIONS.DEFAULT] and course.selected_location() == LOCATIONS.DEFAULT and course.profile.owned_companions == ["fox"] and course.profile.wallet == 0, "Full reset must restore only free starters and clear the wallet.")
 	course.flush()
 	progress.flush()
 	for voice in root.get_node("GameAudio").get_children():

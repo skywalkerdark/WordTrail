@@ -1,9 +1,9 @@
 extends RefCounted
-## Prices can be enabled later; both locations are owned during this playtest.
+## Prices are integer cents; only the meadow is owned in a fresh profile.
 const DEFAULT := "enchanted_meadow"
 const ENTRIES := [
-	{"id": DEFAULT, "name": "Зачарована галявина", "description": "Казкові дерева, квіти й лагідні пагорби", "test_owned": true},
-	{"id": "pine_woodland", "name": "Сосновий бір", "description": "Сосни, берези, папороті та лісова стежка", "test_owned": true},
+	{"id": DEFAULT, "name": "Зачарована галявина", "description": "Казкові дерева, квіти й лагідні пагорби", "price": 0},
+	{"id": "pine_woodland", "name": "Сосновий бір", "description": "Сосни, берези, папороті та лісова стежка", "price": 10000},
 ]
 const MEADOW_PARAMETERS := {
 	"world_size": Vector2(100, 100), "terrain_cell_size": 1.5, "hill_height": 3.5,
@@ -22,10 +22,7 @@ static func entry(id: String) -> Dictionary:
 	return {}
 
 static func initial_owned() -> Array:
-	var owned: Array = []
-	for item in ENTRIES:
-		if item.test_owned: owned.append(item.id)
-	return owned
+	return [DEFAULT]
 
 static func portrait_path(id: String) -> String:
 	return "res://assets/portraits/locations/%s.png" % id

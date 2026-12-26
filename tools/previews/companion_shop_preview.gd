@@ -31,6 +31,31 @@ func run() -> void:
 	menu._shop_button.pressed.emit()
 	await frames()
 	await capture("open")
+	var shop = menu._shop_menu
+	shop._tab_buttons[1].pressed.emit()
+	await frames()
+	await capture("locations-locked")
+	root.size = Vector2i(960, 540)
+	root.content_scale_size = root.size
+	await frames()
+	shop._scroll.scroll_vertical = 10000
+	await frames()
+	await capture("locations-compact")
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = root.size
+	shop._scroll.scroll_vertical = 0
+	course.profile.wallet = 12345
+	course._commit()
+	await frames()
+	shop._activate("pine_woodland", true)
+	await frames()
+	await capture("location-confirm")
+	shop._cancel()
+	course.profile.wallet = 7800
+	course._commit()
+	shop._tab_buttons[0].pressed.emit()
+	await frames()
+
 	root.size = Vector2i(960, 540)
 	root.content_scale_size = Vector2i(960, 540)
 	await frames()

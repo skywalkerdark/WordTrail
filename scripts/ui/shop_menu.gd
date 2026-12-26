@@ -17,6 +17,7 @@ var _confirm: ColorRect
 var _confirmation: Label
 var _buy: Button
 var _pending_id := ""
+var _pending_location := false
 var _location_grid: GridContainer
 var _location_cards := {}
 var _tab_buttons: Array[Button] = []
@@ -161,13 +162,15 @@ func _add_location_card(item: Dictionary) -> void:
 	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	description.custom_minimum_size.y = 52
 	column.add_child(description)
-	var status := UI.label("Твоя локація", 20, UI.CREAM)
+	var status := UI.label("", 18, Color("c8dcc5"))
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(status)
-	var action := UI.button("Обрати", false, "check")
+	status.custom_minimum_size.y = 56
+	var action := UI.button("", false, "shop")
 	action.custom_minimum_size.y = 54
 	column.add_child(action)
-	action.pressed.connect(func(): CourseProgress.select_location(item.id))
+	action.autowrap_mode = TextServer.AUTOWRAP_OFF
+	action.pressed.connect(func(): _activate(item.id, true))
 	_location_cards[item.id] = {"panel": panel, "button": action, "status": status}
 
 
@@ -274,39 +277,47 @@ func _refresh() -> void:
 		UI.set_action(card.button, "Обрано" if selected else "Обрати" if owned else "Придбати", "check" if owned else "shop")
 		card.button.disabled = selected or (not owned and not affordable)
 		card.panel.get_theme_stylebox("panel").border_color = UI.GOLD if selected else Color("799b81")
-	for id in _location_cards:
-		var card: Dictionary = _location_cards[id]
-		var selected: bool = CourseProgress.selected_location() == id
-		UI.set_action(card.button, "Обрано" if selected else "Обрати", "check")
-		card.button.disabled = selected or not CourseProgress.owns_location(id)
-		card.status.text = "Твоя локація" if CourseProgress.owns_location(id) else "Недоступно"
+	for item in LOCATIONS.ENTRIES:
+		var card: Dictionary = _location_cards[item.id]
+		var owned: bool = CourseProgress.owns_location(item.id)
+		var selected: bool = CourseProgress.selected_location() == item.id
+		var affordable: bool = CourseProgress.profile.wallet >= item.price
+		UI.set_action(card.button, "Обрано" if selected else "Обрати" if owned else "Придбати", "check" if owned else "shop")
+		card.button.disabled = selected or (not owned and not affordable)
+		card.status.text = "Твоя локація" if owned else "%s ★" % CourseProgress.money(item.price) + ("\nБракує %s ★" % CourseProgress.money(item.price - CourseProgress.profile.wallet) if not affordable else "")
 		card.panel.get_theme_stylebox("panel").border_color = UI.GOLD if selected else Color("799b81")
 	if _confirm.visible:
-		var item := CATALOG.entry(_pending_id)
-		_buy.disabled = not CATALOG.is_available(_pending_id) or item.is_empty() or CourseProgress.profile.wallet < item.get("price", 0)
+		var item: Dictionary = LOCATIONS.entry(_pending_id) if _pending_location else CATALOG.entry(_pending_id)
+		var available: bool = not item.is_empty() if _pending_location else CATALOG.is_available(_pending_id)
+		var owned: bool = CourseProgress.owns_location(_pending_id) if _pending_location else CourseProgress.owns_companion(_pending_id)
+		_buy.disabled = not available or item.is_empty() or owned or CourseProgress.profile.wallet < item.get("price", 0)
 
 
-func _activate(id: String) -> void:
-	if not CATALOG.is_available(id): return
-	if CourseProgress.owns_companion(id):
-		CourseProgress.select_companion(id)
+func _activate(id: String, location: bool = false) -> void:
+	var item: Dictionary = LOCATIONS.entry(id) if location else CATALOG.entry(id)
+	if item.is_empty() or (not location and not CATALOG.is_available(id)): return
+	var owned: bool = CourseProgress.owns_location(id) if location else CourseProgress.owns_companion(id)
+	if owned:
+		if location: CourseProgress.select_location(id)
+		else: CourseProgress.select_companion(id)
 		return
-	var item := CATALOG.entry(id)
-	if item.is_empty() or CourseProgress.profile.wallet < item.price: return
+	if CourseProgress.profile.wallet < item.price: return
 	_pending_id = id
+	_pending_location = location
 	_confirmation.text = "%s\n\nПридбати за %s ★?\nЗірочки спишуться з рахунку." % [item.name, CourseProgress.money(item.price)]
 	_confirm.show()
 	_buy.grab_focus()
 
 
 func _purchase() -> void:
-	# Re-check the wallet and ownership at the transaction boundary.
-	if CourseProgress.purchase_companion(_pending_id):
-		_cancel()
+	# Re-check the shared wallet and inventory at the transaction boundary.
+	var purchased: bool = CourseProgress.purchase_location(_pending_id) if _pending_location else CourseProgress.purchase_companion(_pending_id)
+	if purchased: _cancel()
 
 
 func _cancel() -> void:
 	_pending_id = ""
+	_pending_location = false
 	_confirm.hide()
 	_back.grab_focus()
 
