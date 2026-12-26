@@ -2,7 +2,7 @@ extends RefCounted
 ## Prices are integer cents, like the earned course wallet. Fox is the free starter.
 const STARTER := "fox"
 const ENTRIES := [
-	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 1.0},
+	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 3.0},
 	{"id": "bunny", "name": "Зайчик", "price": 1500, "scale": 0.85},
 	{"id": "fawn", "name": "Оленятко", "price": 2500, "scale": 0.8},
 	{"id": "squirrel", "name": "Білочка", "price": 3500, "scale": 0.9},
@@ -22,6 +22,7 @@ static func entry(id: String) -> Dictionary:
 
 
 static func model_path(id: String) -> String:
+	if id == "fox": return "res://assets/models/fox/bake3d-fox-animated.glb"
 	return "res://assets/models/fawn_organic/fawn_rigged.glb" if id == "fawn" else "res://assets/models/companions/%s/%s.glb" % [id, id]
 
 

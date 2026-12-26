@@ -43,12 +43,21 @@ func _enter_tree() -> void:
 	remove_child(old_model)
 	old_model.free()
 	var model: Node3D = load(COMPANIONS.model_path(character_id)).instantiate()
-	model.name = "Model"
+	var animator := get_node(animator_path)
+	# Keep the original fox's mesh, scale, node paths and established animation.
+	if character_id == "fox":
+		model.name = "bake3d-fox-animated"
+		model_path = ^"bake3d-fox-animated"
+		animator.name = "FoxAnimator"
+		animator_path = ^"FoxAnimator"
+		animator.set_script(preload("res://scripts/characters/fox_animator.gd"))
+	else:
+		model.name = "Model"
+		animator.set_script(preload("res://scripts/characters/companion_animator.gd"))
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * item.scale
 	add_child(model)
 	move_child(model, 0)
-	get_node(animator_path).set_script(preload("res://scripts/characters/companion_animator.gd"))
 
 
 var camera_dragging = false

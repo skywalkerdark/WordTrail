@@ -45,11 +45,13 @@ func run() -> void:
 	camera.current = true
 	root.msaa_3d = Viewport.MSAA_2X
 	for item in CATALOG.ENTRIES:
+		var requested := OS.get_cmdline_user_args()
+		if not requested.is_empty() and not requested.has(item.id): continue
 		var model: Node3D = load(CATALOG.model_path(item.id)).instantiate()
 		stage.add_child(model)
 		var animator := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if animator:
-			animator.play("Idle")
+			animator.play("Walk" if item.id == "fox" else "Idle")
 			animator.advance(0)
 			animator.pause()
 		await process_frame

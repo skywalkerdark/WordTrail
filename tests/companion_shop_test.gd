@@ -101,7 +101,7 @@ func run() -> void:
 	root.add_child(menu)
 	current_scene = menu
 	await frames(20)
-	check(menu.get_node("Backdrop").player.character_id == "fox" and menu.get_node("Backdrop").player.has_node("Model/CompanionRig"), "A fresh menu must render the fox model rather than just rename the fawn.")
+	check(menu.get_node("Backdrop").player.character_id == "fox" and menu.get_node("Backdrop").player.has_node("bake3d-fox-animated/Skeleton3D") and menu.get_node("Backdrop").player.fox_animator.get_script().resource_path == "res://scripts/characters/fox_animator.gd", "A fresh menu must use the original fox mesh and its original animator.")
 	check(menu._shop_button.get_global_rect().position.y > menu._wallet_panel.get_global_rect().end.y, "The shop button must sit below the wallet.")
 	menu._shop_button.pressed.emit()
 	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
@@ -131,6 +131,9 @@ func run() -> void:
 	shop._buy.pressed.emit()
 	check(course.owns_companion("wolf") and menu.get_node("Backdrop").player.character_id == "wolf", "A confirmed purchase must change the real menu character.")
 	var paid_balance: int = course.profile.wallet
+	shop._activate("fox")
+	check(menu.get_node("Backdrop").player.has_node("bake3d-fox-animated") and course.profile.wallet == paid_balance, "Switching back from a purchased companion must restore the original fox for free.")
+	shop._activate("wolf")
 	shop._purchase()
 	check(course.profile.wallet == paid_balance, "Stale confirmation callbacks must not repeat a debit.")
 	menu._go_back()
@@ -175,9 +178,12 @@ func run() -> void:
 		actor.set_tracking(true, 10.0)
 		await frames(90)
 		check(actor.tracking_active and animator._sniff_weight > 0.5, "Every companion must support the existing scent-search animation.")
-		var nose := nose_position(animator)
-		var clearance: float = nose.y - game.world.get_height_at(nose.x, nose.z)
-		check(is_finite(clearance) and clearance > 0.025 and nose.y < upright_nose.y, "Sniffing must lower the nose without burying the muzzle: %s, %.3f m" % [item.id, clearance])
+		if item.id == "fox":
+			check(actor.has_node("bake3d-fox-animated/Skeleton3D") and animator._bones.has("footL0") and animator._model.scale.is_equal_approx(Vector3.ONE * 3.0), "Shop selection must retain the original fox's rig, paw chains and scale.")
+		else:
+			var nose := nose_position(animator)
+			var clearance: float = nose.y - game.world.get_height_at(nose.x, nose.z)
+			check(is_finite(clearance) and clearance > 0.025 and nose.y < upright_nose.y, "Sniffing must lower the nose without burying the muzzle: %s, %.3f m" % [item.id, clearance])
 		game.free()
 		current_scene = null
 		await frames()
