@@ -99,9 +99,9 @@ func _bush(index: int) -> void:
 			for i in range(5):
 				var a := i * TAU / 5
 				_ball(Vector3(cos(a) * 0.40, 0.81, sin(a) * 0.40), Vector3(0.23, 0.22, 0.23), Color("b5a4e7").lightened(i * 0.035))
-		3: # A pointed leafy rosette, distinct from round berry bushes.
+		3: # Tall, broad leaves distinguish this solid shrub from walk-through grass.
 			for i in range(9):
-				_blade(Vector3.ZERO, i * TAU / 9, 0.72 + sin(i) * 0.13, 0.15, 0.65, Color("4caf7e").lightened((i % 3) * 0.08))
+				_blade(Vector3.ZERO, i * TAU / 9, 1.35 + sin(i) * 0.15, 0.19, 0.65, Color("4caf7e").lightened((i % 3) * 0.08))
 
 
 func _rock(index: int) -> void:
