@@ -5,6 +5,7 @@ signal save_failed(error: int)
 const BANK = preload("res://data/words/romanian_bank.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 var storage_path := "user://course.save"
 var persist_enabled := not OS.get_cmdline_args().has("--script")
@@ -31,7 +32,8 @@ func _empty_profile() -> Dictionary:
 		modules.append(_empty_module(i))
 	return {"version": VERSION, "wallet": 0, "modules": modules,
 		"owned_companions": [COMPANIONS.STARTER], "selected_companion": COMPANIONS.STARTER,
-		"companion_starter": COMPANIONS.STARTER}
+		"companion_starter": COMPANIONS.STARTER,
+		"owned_locations": LOCATIONS.initial_owned(), "selected_location": LOCATIONS.DEFAULT}
 
 
 func owns_companion(id: String) -> bool:
@@ -59,6 +61,23 @@ func select_companion(id: String) -> bool:
 	if not COMPANIONS.is_available(id) or not owns_companion(id) or COMPANIONS.entry(id).is_empty(): return false
 	if selected_companion() == id: return true
 	profile.selected_companion = id
+	_commit()
+	return true
+
+
+func owns_location(id: String) -> bool:
+	return profile.get("owned_locations", LOCATIONS.initial_owned()).has(id)
+
+
+func selected_location() -> String:
+	var id: String = profile.get("selected_location", LOCATIONS.DEFAULT)
+	return id if owns_location(id) and not LOCATIONS.entry(id).is_empty() else LOCATIONS.DEFAULT
+
+
+func select_location(id: String) -> bool:
+	if LOCATIONS.entry(id).is_empty() or not owns_location(id): return false
+	if selected_location() == id: return true
+	profile.selected_location = id
 	_commit()
 	return true
 
@@ -300,6 +319,12 @@ func _read(path: String) -> Dictionary:
 	# Retain historical purchases and course data; archived appearances cannot play.
 	if not COMPANIONS.is_available(value.selected_companion):
 		value.selected_companion = COMPANIONS.STARTER
+	if not value.has("owned_locations"):
+		value.owned_locations = LOCATIONS.initial_owned()
+		value.selected_location = LOCATIONS.DEFAULT
+	else:
+		for id in LOCATIONS.initial_owned():
+			if not value.owned_locations.has(id): value.owned_locations.append(id)
 	return value
 
 
@@ -316,6 +341,14 @@ static func validate(data: Dictionary) -> bool:
 		var legacy_starter := not data.has("companion_starter") and seen_companions.has("fawn")
 		if not (seen_companions.has(COMPANIONS.STARTER) or legacy_starter) or not (data.get("selected_companion") is String) or not seen_companions.has(data.selected_companion): return false
 	if data.has("companion_starter") and (data.companion_starter != COMPANIONS.STARTER or not data.has("owned_companions")): return false
+	if data.has("owned_locations") or data.has("selected_location"):
+		var owned = data.get("owned_locations")
+		if not (owned is Array) or owned.is_empty() or owned.size() > LOCATIONS.ENTRIES.size(): return false
+		var seen_locations := {}
+		for id in owned:
+			if not (id is String) or LOCATIONS.entry(id).is_empty() or seen_locations.has(id): return false
+			seen_locations[id] = true
+		if not seen_locations.has(LOCATIONS.DEFAULT) or not (data.get("selected_location") is String) or not seen_locations.has(data.selected_location): return false
 	for i in range(10):
 		var record = data.modules[i]
 		if not (record is Dictionary) or not (record.get("order") is Array) or record.order.size() != 10 or not (record.get("scores") is Dictionary):

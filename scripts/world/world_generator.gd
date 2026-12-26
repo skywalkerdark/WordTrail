@@ -2,7 +2,11 @@ extends Node3D
 ## Procedural meadow. Counts are totals for the whole location, not per square metre.
 ## All distances are in Godot metres. Settings are also exposed in the Inspector.
 
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
+const WOODLAND = preload("res://scripts/world/woodland_biome.gd")
+
 @export_group("Location")
+@export var location_id: String = LOCATIONS.DEFAULT
 @export var world_size := Vector2(100.0, 100.0)
 @export_range(0.5, 4.0) var terrain_cell_size := 1.5
 @export_range(0.0, 6.0) var hill_height := 3.5
@@ -44,6 +48,12 @@ var _reachable_points: Array[Vector3] = []
 var _scent_obstacle_bins: Dictionary = {}
 
 
+func apply_location(id: String) -> void:
+	location_id = id if not LOCATIONS.entry(id).is_empty() else LOCATIONS.DEFAULT
+	var parameters: Dictionary = LOCATIONS.WOODLAND_PARAMETERS if location_id == "pine_woodland" else LOCATIONS.MEADOW_PARAMETERS
+	for key in parameters: set(key, parameters[key])
+
+
 func generate() -> void:
 	for child in get_children():
 		remove_child(child)
@@ -61,17 +71,20 @@ func generate() -> void:
 	active_seed = _rng.seed
 	_variant_rng.seed = active_seed ^ 0x574F5244
 	_noise.seed = _rng.randi()
-	_noise.frequency = 0.025
+	_noise.frequency = 0.018 if location_id == "pine_woodland" else 0.025
 	_noise.fractal_octaves = 2
 	_detail_noise.seed = _rng.randi()
 	_detail_noise.frequency = 0.065
 	_detail_noise.fractal_octaves = 1
 	_create_terrain()
-	_create_trees()
-	_create_bushes()
-	_create_rocks()
-	_create_grass()
-	_create_flowers()
+	if location_id == "pine_woodland":
+		WOODLAND.populate(self)
+	else:
+		_create_trees()
+		_create_bushes()
+		_create_rocks()
+		_create_grass()
+		_create_flowers()
 	_create_fence()
 	_flush_batches()
 	_bake_tree_shadows()
@@ -94,7 +107,10 @@ func _bake_tree_shadows() -> void:
 	# This follows every hill and costs no extra draw calls or shadow maps.
 	var shade := PackedFloat32Array()
 	shade.resize(_heights.size())
-	for transform: Transform3D in _batches["TreeTrunks"]["transforms"]:
+	var trunks: Array = []
+	for key in _batches:
+		if key == "TreeTrunks" or key.begins_with("WoodlandTrunk"): trunks.append_array(_batches[key].transforms)
+	for transform: Transform3D in trunks:
 		var scale_factor := transform.basis.get_scale().x
 		var center := Vector2(transform.origin.x, transform.origin.z) + Vector2(-0.75, 0.35) * scale_factor
 		var radius := Vector2(2.7, 2.2) * scale_factor
@@ -356,6 +372,7 @@ func _create_terrain() -> void:
 			# A lighter, winding meadow path through the glade.
 			var path_distance := absf(px - sin(pz * 0.08) * 4.0)
 			color = color.lerp(Color("dfce81"), (1.0 - smoothstep(1.2, 2.6, path_distance)) * 0.6)
+			if location_id == "pine_woodland": color = Color(1, 1, 1, (1.0 - smoothstep(1.0, 2.6, path_distance)) * 0.95)
 			surface.set_color(color)
 			surface.add_vertex(Vector3(px, height, pz))
 	for z in range(_rows):
@@ -373,7 +390,7 @@ func _create_terrain() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "MeadowTerrain"
 	ground.mesh = mesh
-	ground.material_override = material
+	ground.material_override = WOODLAND.floor_material() if location_id == "pine_woodland" else material
 	add_child(ground)
 	_terrain_body = StaticBody3D.new()
 	_terrain_body.name = "TerrainCollision"
@@ -455,7 +472,7 @@ func _flush_batches() -> void:
 	# A few draw calls for thousands of plants; geometry and materials are shared.
 	for key in _batches:
 		var batch: Dictionary = _batches[key]
-		batch["material"].vertex_color_use_as_albedo = true
+		if batch["material"] is StandardMaterial3D: batch["material"].vertex_color_use_as_albedo = true
 		var transforms: Array = batch["transforms"]
 		if transforms.is_empty():
 			continue
@@ -588,6 +605,7 @@ func _create_rocks() -> void:
 func _decoration_position() -> Vector3:
 	for attempt in range(60):
 		var point := _random_point(1.5)
+		if location_id == "pine_woodland" and absf(point.x - sin(point.y * 0.08) * 4.0) < 1.25: continue
 		if _is_open(point, 0.15, 0.05):
 			return Vector3(point.x, get_height_at(point.x, point.y) - 0.02, point.y)
 	return Vector3(INF, INF, INF)
@@ -655,10 +673,10 @@ func _create_flowers() -> void:
 
 func _create_fence() -> void:
 	# A visible garden fence marks the edge; tall collision keeps jumps inside.
-	_batch("FencePosts", _cylinder(0.09, 0.12, 1.15), _material(Color("c7ac86")))
+	_batch("FencePosts", _cylinder(0.09, 0.12, 1.15), _material(Color("786950") if location_id == "pine_woodland" else Color("c7ac86")))
 	var rail := BoxMesh.new()
 	rail.size = Vector3(1.0, 0.12, 0.1)
-	_batch("FenceRails", rail, _material(Color("dec39a")))
+	_batch("FenceRails", rail, _material(Color("98866a") if location_id == "pine_woodland" else Color("dec39a")))
 	for side in range(4):
 		var along_x := side < 2
 		var length := world_size.x if along_x else world_size.y

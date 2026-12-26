@@ -30,6 +30,9 @@ var _sniff_duration := 10.0
 var _sniff_start_yaw := 0.0
 var _sniff_direction := 1.0
 var _decoration_positions := PackedVector3Array()
+var _location_caption: Label
+var _backdrop_location := ""
+var _changing_location := false
 
 
 func _ready() -> void:
@@ -39,6 +42,9 @@ func _ready() -> void:
 	_next_sniff = _idle_rng.randf_range(4.5, 7.0)
 	_build_backdrop()
 	_build_menu()
+	_backdrop_location = $Backdrop.world.location_id
+	_location_caption.text = "Румунська мова · " + $Backdrop.LOCATIONS.entry(_backdrop_location).name
+	CourseProgress.changed.connect(_sync_location)
 	GameProgress.changed.connect(_sync_continue)
 	_sync_continue()
 	CourseProgress.changed.connect(_sync_continue)
@@ -135,7 +141,8 @@ func _build_menu() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_column.add_child(spacer)
-	_column.add_child(UI.label("Румунська мова · Зачарована галявина", 18, Color("c3d5b6")))
+	_location_caption = UI.label("", 18, Color("c3d5b6"))
+	_column.add_child(_location_caption)
 	var empty := Control.new()
 	empty.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	empty.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,7 +171,7 @@ func _build_menu() -> void:
 	_shop_button.offset_top = 108
 	_shop_button.offset_bottom = 172
 	_shop_button.pressed.connect(func():
-		if _transitioning: return
+		if _transitioning or _changing_location: return
 		_column.hide()
 		_shop_menu.open())
 	_column.visibility_changed.connect(func(): _shop_button.visible = _column.visible)
@@ -185,7 +192,7 @@ func _build_menu() -> void:
 	var center := CenterContainer.new()
 	_loading.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.add_child(UI.label("Готуємо галявину…", 32, UI.GOLD))
+	center.add_child(UI.label("Готуємо локацію…", 32, UI.GOLD))
 	_loading.hide()
 	_continue_button.visibility_changed.connect(_sync_menu_layout)
 	root.resized.connect(_sync_menu_layout)
@@ -208,20 +215,20 @@ func _sync_menu_layout() -> void:
 
 
 func _open_course() -> void:
-	if _transitioning: return
+	if _transitioning or _changing_location: return
 	_column.hide()
 	_course_menu.open()
 
 
 func _open_settings() -> void:
-	if _transitioning:
+	if _transitioning or _changing_location:
 		return
 	_column.hide()
 	_settings_menu.open()
 
 
 func _start_game(resuming: bool = false) -> void:
-	if _transitioning:
+	if _transitioning or _changing_location:
 		return
 	if not resuming:
 		GameSettings.set_option("study_mode", 1)
@@ -250,7 +257,7 @@ func _start_game(resuming: bool = false) -> void:
 
 
 func _go_back() -> void:
-	if _transitioning:
+	if _transitioning or _changing_location:
 		return
 	if _shop_menu.visible:
 		_shop_menu.go_back()
@@ -274,7 +281,7 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _transitioning:
+	if _transitioning or _changing_location:
 		return
 	var fox: CharacterBody3D = $Backdrop/Fox
 	if _sniff_left > 0.0:
@@ -347,8 +354,34 @@ func _sync_character() -> void:
 	_camera.current = true
 
 
+func _sync_location() -> void:
+	var id := CourseProgress.selected_location()
+	if _backdrop_location == id or _changing_location: return
+	_changing_location = true
+	_loading.show()
+	if DisplayServer.get_name() == "headless":
+		await get_tree().process_frame
+	else:
+		await RenderingServer.frame_post_draw
+	_backdrop_location = id
+	var backdrop = $Backdrop
+	backdrop.world.apply_location(id)
+	backdrop._configure_location_environment()
+	backdrop.world.generate()
+	backdrop.player.set_tracking(false)
+	backdrop.player.position = backdrop.world.get_spawn_position()
+	backdrop.player.velocity = Vector3.ZERO
+	_sniff_left = 0.0
+	_sniff_circle.clear()
+	_next_sniff = 5.5
+	_location_caption.text = "Румунська мова · " + backdrop.LOCATIONS.entry(id).name
+	_changing_location = false
+	_loading.hide()
+	if CourseProgress.selected_location() != id: _sync_location()
+
+
 func _continue_game() -> void:
-	if _transitioning or not GameProgress.prepare_resume():
+	if _transitioning or _changing_location or not GameProgress.prepare_resume():
 		return
 	var saved_mode: int = GameProgress._latest.lesson.study_mode
 	GameSettings.set_option("study_mode", saved_mode)

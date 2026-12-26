@@ -34,7 +34,7 @@ func run() -> void:
 	root.size = Vector2i(960, 540)
 	root.content_scale_size = Vector2i(960, 540)
 	await frames()
-	var touch_scroll: ScrollContainer = menu._shop_menu._grid.get_parent()
+	var touch_scroll: ScrollContainer = menu._shop_menu._scroll
 	var touch := InputEventScreenTouch.new()
 	touch.index = 0
 	touch.position = touch_scroll.get_global_rect().get_center() + Vector2(0, 70)
@@ -84,7 +84,7 @@ func run() -> void:
 	menu._shop_button.pressed.emit()
 	await frames()
 	await capture("compact")
-	var scroll: ScrollContainer = menu._shop_menu._grid.get_parent()
+	var scroll: ScrollContainer = menu._shop_menu._scroll
 	scroll.scroll_vertical = 10000
 	await frames()
 	await capture("bottom")

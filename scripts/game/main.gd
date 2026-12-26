@@ -1,5 +1,7 @@
 extends Node3D
 
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
+const WOODLAND_ENVIRONMENT = preload("res://data/locations/pine_woodland_environment.tres")
 const CELEBRATION = preload("res://scripts/ui/level_celebration.gd")
 const LETTER = preload("res://scripts/game/letter_pickup.gd")
 const RULES = preload("res://scripts/game/word_game.gd")
@@ -24,6 +26,10 @@ var _speech_revision := 0
 @onready var player: CharacterBody3D = $Fox
 @onready var lesson = $WordGame
 @onready var hud = $WordHUD
+@onready var _default_environment: Environment = $WorldEnvironment.environment
+@onready var _default_sun_rotation: Vector3 = $DirectionalLight3D.rotation
+@onready var _default_sun_color: Color = $DirectionalLight3D.light_color
+@onready var _default_sun_energy: float = $DirectionalLight3D.light_energy
 
 
 func _ready() -> void:
@@ -32,17 +38,23 @@ func _ready() -> void:
 	_letter_storage.visible = false
 	add_child(_letter_storage)
 	GameAudio.set_gameplay(not menu_preview)
-	_configure_graphics()
 	var saved := {} if menu_preview else GameProgress.consume_resume()
 	if not saved.is_empty() and not GameProgress.validate(saved):
 		saved = {}
 	if saved.has("lesson") and saved.lesson.has("course") and not CourseProgress.matches(saved.lesson.course):
 		saved = {}
 	if not saved.is_empty():
+		world.location_id = saved.world.get("location_id", LOCATIONS.DEFAULT)
+	elif world.location_id == LOCATIONS.DEFAULT and CourseProgress.selected_location() != LOCATIONS.DEFAULT:
+		world.apply_location(CourseProgress.selected_location())
+	_configure_location_environment()
+	_configure_graphics()
+	if not saved.is_empty():
 		for key in GameProgress.WORLD_PROPERTIES:
 			world.set(key, saved.world.parameters[key])
 		world.generation_seed = saved.world.seed
 	world.generate()
+	$PauseMenu.set_location_name(LOCATIONS.entry(world.location_id).name)
 	player.position = world.get_spawn_position()
 	player.floor_snap_length = 0.5
 	if menu_preview:
@@ -85,6 +97,16 @@ func _physics_process(_delta: float) -> void:
 		player.velocity = Vector3.ZERO
 	if _contact_shadow != null:
 		_update_contact_shadow()
+
+
+func _configure_location_environment() -> void:
+	# Reuse theme resources: repeatedly duplicating a rendered Sky leaks GL textures
+	# in the Compatibility renderer. The meadow's original resource is untouched.
+	var woodland: bool = world.location_id == "pine_woodland"
+	$WorldEnvironment.environment = WOODLAND_ENVIRONMENT if woodland else _default_environment
+	$DirectionalLight3D.light_color = Color("fff0d5") if woodland else _default_sun_color
+	$DirectionalLight3D.light_energy = 0.9 if woodland else _default_sun_energy
+	$DirectionalLight3D.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-32), 0) if woodland else _default_sun_rotation
 
 
 func _configure_graphics() -> void:
@@ -405,7 +427,7 @@ func checkpoint() -> void:
 	var snapshot := {
 		"version": GameProgress.VERSION,
 		"lesson": lesson.export_progress(),
-		"world": {"seed": world.active_seed, "rng_state": world._rng.state, "parameters": parameters},
+		"world": {"location_id": world.location_id, "seed": world.active_seed, "rng_state": world._rng.state, "parameters": parameters},
 		"player": {"position": player.position, "yaw": player.rotation.y, "vertical_velocity": player.velocity.y, "running": player.running_enabled, "camera_yaw": player.spring_arm._world_yaw, "camera_pitch": player.spring_arm._pitch},
 		"wave": {"id": _wave_id, "letters": letters, "radius": letter_spawn_radius, "minimum_ratio": letter_min_radius_ratio},
 	}

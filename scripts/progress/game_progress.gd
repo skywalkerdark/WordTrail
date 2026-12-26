@@ -6,6 +6,7 @@ const RULES = preload("res://scripts/game/word_game.gd")
 const COURSE_RULES = preload("res://scripts/game/module_lesson.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const WORLD_PROPERTIES := ["world_size", "terrain_cell_size", "hill_height", "tree_count", "bush_count", "rock_count", "grass_count", "flower_count", "start_clearing_radius", "obstacle_gap"]
 var storage_path := "user://progress.save"
 # Standalone test/preview scripts must opt in with an isolated path.
@@ -138,6 +139,8 @@ static func validate(snapshot: Dictionary) -> bool:
 	if not (snapshot.get("world") is Dictionary) or not (snapshot.get("player") is Dictionary) or not (snapshot.get("wave") is Dictionary):
 		return false
 	var world: Dictionary = snapshot.world
+	var location = world.get("location_id", LOCATIONS.DEFAULT)
+	if not (location is String) or LOCATIONS.entry(location).is_empty(): return false
 	if not (world.get("seed") is int) or not (world.get("rng_state") is int) or not (world.get("parameters") is Dictionary):
 		return false
 	var parameters: Dictionary = world.parameters

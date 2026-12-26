@@ -9,6 +9,7 @@ var _resume_button: Button
 var _main_menu_button: Button
 var enabled := true
 var _leaving := false
+var _location_label: Label
 
 
 func _ready() -> void:
@@ -18,6 +19,10 @@ func _ready() -> void:
 	_build_menu()
 	GameSettings.changed.connect(_sync_buttons)
 	_sync_buttons()
+
+
+func set_location_name(caption: String) -> void:
+	_location_label.text = caption + " · Пауза"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -141,7 +146,8 @@ func _build_menu() -> void:
 	title.add_theme_color_override("font_color", Color("f5dfae"))
 	column.add_child(title)
 	var subtitle := Label.new()
-	subtitle.text = "Зачарована галявина · Пауза"
+	_location_label = subtitle
+	subtitle.text = "Пауза"
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.add_theme_color_override("font_color", Color("b7cebf"))
 	column.add_child(subtitle)

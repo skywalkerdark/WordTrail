@@ -2,6 +2,7 @@ extends Control
 ## A light storefront: portraits load here; a skinned model loads only on selection.
 signal closed
 const UI = preload("res://scripts/ui/menu_theme.gd")
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const CATALOG = preload("res://data/characters/companion_catalog.gd")
 var _scroll: ScrollContainer
 var _pointer := -2
@@ -16,6 +17,10 @@ var _confirm: ColorRect
 var _confirmation: Label
 var _buy: Button
 var _pending_id := ""
+var _location_grid: GridContainer
+var _location_cards := {}
+var _tab_buttons: Array[Button] = []
+var _credits: HBoxContainer
 
 
 func _ready() -> void:
@@ -34,7 +39,7 @@ func _ready() -> void:
 	margin.add_child(column)
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
-	var title := UI.label("Крамниця · Друзі галявини", 32, UI.GOLD)
+	var title := UI.label("Крамниця", 32, UI.GOLD)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
 	_wallet = UI.label("", 25, UI.GOLD)
@@ -43,9 +48,20 @@ func _ready() -> void:
 	_back.custom_minimum_size = Vector2(160, 58)
 	heading.add_child(_back)
 	_back.pressed.connect(go_back)
-	var hint := UI.label("Купуй друзів за зароблені зірочки й обирай, ким грати!", 21, Color("c3d5b6"))
+	var hint := UI.label("Обирай друга та місце для нової пригоди!", 21, Color("c3d5b6"))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 12)
+	column.add_child(tabs)
+	for caption in ["Звірята", "Локації"]:
+		var button := UI.button(caption, false, "modules")
+		button.custom_minimum_size = Vector2(220, 52)
+		button.add_theme_font_size_override("font_size", 22)
+		tabs.add_child(button)
+		_tab_buttons.append(button)
+	_tab_buttons[0].pressed.connect(func(): _show_section(false))
+	_tab_buttons[1].pressed.connect(func(): _show_section(true))
 	var scroll := ScrollContainer.new()
 	_scroll = scroll
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -57,9 +73,19 @@ func _ready() -> void:
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 18)
 	_grid.add_theme_constant_override("v_separation", 18)
-	scroll.add_child(_grid)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	content.add_child(_grid)
+	_location_grid = GridContainer.new()
+	_location_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_location_grid.add_theme_constant_override("h_separation", 20)
+	_location_grid.add_theme_constant_override("v_separation", 20)
+	content.add_child(_location_grid)
+	for item in LOCATIONS.ENTRIES: _add_location_card(item)
 	for item in CATALOG.shop_entries(): _add_card(item)
 	var credits := HBoxContainer.new()
+	_credits = credits
 	credits.alignment = BoxContainer.ALIGNMENT_CENTER
 	credits.add_theme_constant_override("separation", 12)
 	column.add_child(credits)
@@ -74,6 +100,7 @@ func _ready() -> void:
 	resized.connect(_resize)
 	CourseProgress.changed.connect(_refresh)
 	_resize()
+	_show_section(false)
 	_refresh()
 	hide()
 
@@ -109,6 +136,47 @@ func _add_card(item: Dictionary) -> void:
 	column.add_child(action)
 	action.pressed.connect(func(): _activate(item.id))
 	_cards[item.id] = {"panel": panel, "status": status, "button": action}
+
+
+func _add_location_card(item: Dictionary) -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.add_theme_stylebox_override("panel", UI.style(Color("203f38"), Color("799b81"), 22))
+	_location_grid.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	panel.add_child(column)
+	var portrait := TextureRect.new()
+	portrait.custom_minimum_size.y = 200
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var path := LOCATIONS.portrait_path(item.id)
+	if ResourceLoader.exists(path): portrait.texture = load(path)
+	column.add_child(portrait)
+	var title := UI.label(item.name, 27, UI.GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title)
+	var description := UI.label(item.description, 18, Color("c8dcc5"))
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.custom_minimum_size.y = 52
+	column.add_child(description)
+	var status := UI.label("Твоя локація", 20, UI.CREAM)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(status)
+	var action := UI.button("Обрати", false, "check")
+	action.custom_minimum_size.y = 54
+	column.add_child(action)
+	action.pressed.connect(func(): CourseProgress.select_location(item.id))
+	_location_cards[item.id] = {"panel": panel, "button": action, "status": status}
+
+
+func _show_section(locations: bool) -> void:
+	_grid.visible = not locations
+	_location_grid.visible = locations
+	_credits.visible = not locations
+	_scroll.scroll_vertical = 0
+	for i in range(2): UI.apply_button(_tab_buttons[i], (i == 1) == locations)
 
 
 func _build_confirmation() -> void:
@@ -192,6 +260,7 @@ func _notification(what: int) -> void:
 func _resize() -> void:
 	if not is_instance_valid(_grid): return
 	_grid.columns = maxi(1, mini(4, int((size.x - 56) / 275.0)))
+	_location_grid.columns = 2 if size.x >= 860 else 1
 
 
 func _refresh() -> void:
@@ -204,6 +273,13 @@ func _refresh() -> void:
 		card.status.text = "Твій друг" if owned else "%s ★" % CourseProgress.money(item.price) + ("\nБракує %s ★" % CourseProgress.money(item.price - CourseProgress.profile.wallet) if not affordable else "")
 		UI.set_action(card.button, "Обрано" if selected else "Обрати" if owned else "Придбати", "check" if owned else "shop")
 		card.button.disabled = selected or (not owned and not affordable)
+		card.panel.get_theme_stylebox("panel").border_color = UI.GOLD if selected else Color("799b81")
+	for id in _location_cards:
+		var card: Dictionary = _location_cards[id]
+		var selected: bool = CourseProgress.selected_location() == id
+		UI.set_action(card.button, "Обрано" if selected else "Обрати", "check")
+		card.button.disabled = selected or not CourseProgress.owns_location(id)
+		card.status.text = "Твоя локація" if CourseProgress.owns_location(id) else "Недоступно"
 		card.panel.get_theme_stylebox("panel").border_color = UI.GOLD if selected else Color("799b81")
 	if _confirm.visible:
 		var item := CATALOG.entry(_pending_id)
