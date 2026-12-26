@@ -1,4 +1,4 @@
-"""Bind organized user-supplied animals to WordTrail's 22-bone runtime rig.
+"""Bind organized user-supplied animals to WordTrail's anatomical runtime rigs.
 
 Blender --background --python-exit-code 1 --python tools/art/build_imported_companions.py
 Optional arguments after -- select companion IDs. Original textured surfaces are
@@ -9,6 +9,7 @@ regenerated and the approved fox, bunny and rabbit are never modified.
 from pathlib import Path
 import bpy, bmesh, numpy as np
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 import json, math, hashlib, sys
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,10 +58,35 @@ def fit_feet(coords, profile):
     return result
 
 
+def make_shadow_proxy(skin,rig,weights,names,height):
+    # A sealed low-resolution volume follows the same skeleton. Hair cards and
+    # LOD gaps never become light leaks through the animal's body shadow.
+    proxy=bpy.data.objects.new('WolfShadowProxy',skin.data.copy())
+    bpy.context.collection.objects.link(proxy);activate(proxy)
+    remesh=proxy.modifiers.new('Sealed fur shadow envelope','REMESH')
+    remesh.mode='VOXEL';remesh.voxel_size=.028*height;remesh.use_smooth_shade=True
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
+    if len(proxy.data.polygons)>6000:
+        decimate=proxy.modifiers.new('Mobile shadow budget','DECIMATE');decimate.ratio=5000/len(proxy.data.polygons)
+        bpy.ops.object.modifier_apply(modifier=decimate.name)
+    bm=bmesh.new();bm.from_mesh(proxy.data);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces))
+    assert all(e.is_manifold for e in bm.edges),'Shadow envelope must be watertight.'
+    bm.to_mesh(proxy.data);bm.free()
+    tree=KDTree(len(skin.data.vertices))
+    for vertex in skin.data.vertices:tree.insert(vertex.co,vertex.index)
+    tree.balance();groups=[proxy.vertex_groups.new(name=n) for n in names]
+    for vertex in proxy.data.vertices:
+        row=weights[tree.find(vertex.co)[1]]
+        for j in np.flatnonzero(row>1e-7):groups[j].add([vertex.index],float(row[j]),'REPLACE')
+    proxy.data.materials.clear();material=bpy.data.materials.new('Opaque shadow envelope');material.diffuse_color=(.2,.2,.2,1);proxy.data.materials.append(material)
+    modifier=proxy.modifiers.new('Animated shadow binding','ARMATURE');modifier.object=rig;proxy.parent=rig
+    return proxy
+
+
 def build(key):
     cfg = PROFILES[key]
     out = ROOT/'assets/models/companions'/key
-    source = out/'source'/(key+'_original.glb')
+    source = out/cfg.get('prepared_source', 'source/'+key+'_original.glb')
     provenance = json.loads((out/'source/provenance.json').read_text())
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source))
@@ -84,6 +110,13 @@ def build(key):
         body = align(coords, settings['body'])
         face = align(coords, settings['head'])
         coords = body*(1-head[:,None]) + face*head[:,None]
+    if 'centerline' in cfg:
+        line=np.array(cfg['centerline']); y=coords[:,1]; correction=np.interp(y,line[:,0],line[:,1])
+        # Cubic blending between measured torso slices avoids a crooked neck.
+        for i in range(len(line)-1):
+            mask=(y>=line[i,0])&(y<=line[i+1,0]);t=smooth(line[i,0],line[i+1,0],y[mask])
+            correction[mask]=line[i,1]*(1-t)+line[i+1,1]*t
+        coords[:,0]-=correction
     height = cfg['height']
     feet = np.array(cfg['feet']) if key == 'rat' else fit_feet(coords,cfg)
     for vertex, point in zip(skin.data.vertices, coords*height): vertex.co = point
@@ -105,6 +138,9 @@ def build(key):
     for i, name in enumerate(['spine','chest','neck','head']):
         bone(name, p[i], p[i+1], ['root','spine','chest','neck'][i])
     bone('tail',*cfg['tail'],'spine')
+    if 'tail_points' in cfg:
+        for i in range(1,len(cfg['tail_points'])-1):
+            bone('tail_%02d'%i,cfg['tail_points'][i],cfg['tail_points'][i+1],'tail' if i==1 else 'tail_%02d'%(i-1))
     for side, sign in [('L',1),('R',-1)]:
         ear = cfg['ear']
         points = [(sign*v[0],v[1],v[2]) for v in ear]
@@ -162,7 +198,18 @@ def build(key):
         if ear_weight:
             fraction=float(smooth(.25,.85,np.dot(point-base,tip-base)/np.dot(tip-base,tip-base)))
             row*=1-ear_weight;row[indices['ear_base.'+side]]+=ear_weight*(1-fraction);row[indices['ear_tip.'+side]]+=ear_weight*fraction
-        if key!='rat':
+        is_tail=False
+        if 'tail_points' in cfg:
+            chain=np.array(cfg['tail_points']);vectors=chain[1:]-chain[:-1];lengths=np.linalg.norm(vectors,axis=1);arc=np.r_[0,np.cumsum(lengths)];centers=(arc[:-1]+arc[1:])*.5
+            fractions=np.clip(((point-chain[:-1])*vectors).sum(axis=1)/(vectors**2).sum(axis=1),0,1)
+            distances=np.linalg.norm(chain[:-1]+fractions[:,None]*vectors-point,axis=1);segment=int(np.argmin(distances))
+            is_tail=y>.48 and distances[segment]<.12
+            if is_tail:
+                along=arc[segment]+fractions[segment]*lengths[segment];mask=float(smooth(0,.08,along));row*=1-mask
+                k=int(np.searchsorted(centers,along));a=max(0,k-1);b=min(k,len(centers)-1)
+                fraction=float(np.clip((along-centers[a])/max(centers[b]-centers[a],1e-6),0,1)) if a!=b else 0
+                for index,value in [(a,1-fraction),(b,fraction)]:row[indices['tail' if index==0 else 'tail_%02d'%index]]+=mask*value
+        if not is_tail:
             sole=float(1-smooth(.035,.075,z))
             if sole:
                 foot_index=int(np.argmin(np.linalg.norm(feet[:,:2]-point[:2],axis=1)))
@@ -173,6 +220,9 @@ def build(key):
     groups=[skin.vertex_groups.new(name=n) for n in names]
     for i,row in enumerate(weights):
         for j in np.flatnonzero(row>1e-7):groups[j].add([i],float(row[j]),'REPLACE')
+    proxy=None
+    if key=='wolf':
+        proxy=make_shadow_proxy(skin,rig,weights,names,height)
     rig.show_in_front=True
     for image in bpy.data.images:
         if image.name!='Render Result': image.pack()
@@ -181,22 +231,27 @@ def build(key):
         b.rotation_mode='QUATERNION';b.rotation_quaternion=(1,0,0,0)
         for frame in (1,25):b.keyframe_insert(data_path='rotation_quaternion',frame=frame)
     scene=bpy.context.scene;scene.frame_start=1;scene.frame_end=25;scene.render.fps=24;scene.frame_set(1)
-    activate(skin);rig.select_set(True);bpy.context.view_layer.objects.active=rig
+    activate(skin);rig.select_set(True)
+    if proxy:proxy.select_set(True)
+    bpy.context.view_layer.objects.active=rig
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'source'/(key+'.blend')))
     bpy.ops.export_scene.gltf(filepath=str(out/(key+'.glb')),export_format='GLB',use_selection=True,export_yup=True,export_skins=True,export_animations=True,export_force_sampling=True,export_def_bones=True)
     skin.data.calc_loop_triangles()
     nose=cfg['nose'];nose_godot=[nose[0]*height,nose[2]*height,-nose[1]*height]
-    report={'id':key,'generation':'rigged_user_import','source':'source/'+key+'_original.glb',
+    report={'id':key,'generation':'rigged_user_import','source':source.relative_to(out).as_posix(),
             'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'upload':provenance['upload'],
             'upload_glb_sha256':provenance['sha256'],'credit':provenance['credit'],
             'generator':'tools/art/build_imported_companions.py','triangles_original':before,
             'triangles':len(skin.data.loop_triangles),'bones':names,'max_weights_per_vertex':4,
             'weight_sum_error':float(np.max(np.abs(weights.sum(axis=1)-1))),
             'dimensions_blender_metres':list(skin.dimensions),'nose_reference_godot':nose_godot,
-            'feet_blender_normalized':feet.tolist(),'alignment':cfg.get('alignment',{}),
+            'feet_blender_normalized':feet.tolist(),'alignment':cfg.get('alignment',{}),'centerline':cfg.get('centerline',[]),
+            'tail_segments':len(cfg.get('tail_points',[]))-1 if 'tail_points' in cfg else 1,
             'textures':provenance['textures'],'animation':'Neutral Idle; anatomical runtime IK for gameplay.'}
-    assert len(names)==22 and report['triangles']<=45000 and report['weight_sum_error']<1e-5
+    assert len(names)==(29 if key=='rat' else 22) and report['triangles']<=45000 and report['weight_sum_error']<1e-5
+    if proxy:
+        proxy.data.calc_loop_triangles();report['shadow_proxy']={'triangles':len(proxy.data.loop_triangles),'watertight':True,'rendering':'Shadow-only closed skinned envelope; visible fur casts no shadow.'}
     (out/'model-info.json').write_bytes((json.dumps(report,indent=2)+'\n').encode('utf-8'))
     print('IMPORTED_COMPANION_OK '+key+' '+json.dumps({'triangles':report['triangles'],'feet':feet.tolist()}),flush=True)
 

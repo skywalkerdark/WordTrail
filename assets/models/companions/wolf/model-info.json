@@ -41,11 +41,11 @@
     "hind_foot.R"
   ],
   "max_weights_per_vertex": 4,
-  "weight_sum_error": 2.220446049250313e-16,
+  "weight_sum_error": 3.3306690738754696e-16,
   "dimensions_blender_metres": [
-    1.0211892127990723,
+    0.9864576458930969,
     2.101252555847168,
-    1.403732180595398
+    1.4037322998046875
   ],
   "nose_reference_godot": [
     0.0,
@@ -54,22 +54,22 @@
   ],
   "feet_blender_normalized": [
     [
-      0.08654332448963806,
+      0.14946176938579417,
       -0.31151449950681076,
       0.05
     ],
     [
-      -0.33032362637460994,
+      -0.2538086045312824,
       -0.2923720190506541,
       0.05
     ],
     [
-      0.2450368140649401,
+      0.25879972779238725,
       0.31839771109522996,
       0.05
     ],
     [
-      -0.21295584056914016,
+      -0.2110243881478948,
       0.4438721829456777,
       0.05
     ]
@@ -90,6 +90,41 @@
       -0.4
     ]
   },
+  "centerline": [
+    [
+      -0.7,
+      0.007
+    ],
+    [
+      -0.5,
+      0.004
+    ],
+    [
+      -0.35,
+      -0.048
+    ],
+    [
+      -0.2,
+      -0.093
+    ],
+    [
+      0,
+      -0.1
+    ],
+    [
+      0.2,
+      -0.042
+    ],
+    [
+      0.4,
+      -0.002
+    ],
+    [
+      0.7,
+      0
+    ]
+  ],
+  "tail_segments": 1,
   "textures": [
     {
       "name": "albedo",
@@ -125,5 +160,10 @@
       ]
     }
   ],
-  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay.",
+  "shadow_proxy": {
+    "triangles": 10064,
+    "watertight": true,
+    "rendering": "Shadow-only closed skinned envelope; visible fur casts no shadow."
+  }
 }

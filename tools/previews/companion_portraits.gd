@@ -10,6 +10,7 @@ func bounds_of(node: Node3D) -> AABB:
 	var bounds := AABB()
 	var first := true
 	for mesh in node.find_children("*", "MeshInstance3D", true, false):
+		if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 		var box: AABB = mesh.global_transform * mesh.mesh.get_aabb()
 		bounds = box if first else bounds.merge(box)
 		first = false
@@ -58,6 +59,16 @@ func run() -> void:
 		var bounds := bounds_of(model)
 		var focus := bounds.get_center()
 		camera.size = maxf(bounds.size.y, bounds.size.z * 0.85) * 1.24
+		# Fit long-tailed quadrupeds to the actual camera projection.
+		if item.id == "rat":
+			var direction := Vector3(2.8, 1.25, 4.5).normalized()
+			var right := direction.cross(Vector3.UP).normalized()
+			var up := right.cross(direction).normalized()
+			var half_extent := 0.0
+			for i in range(8):
+				var offset := bounds.get_endpoint(i) - focus
+				half_extent = maxf(half_extent, maxf(absf(offset.dot(right)), absf(offset.dot(up))))
+			camera.size = half_extent * 2.25
 		camera.position = focus + Vector3(2.8, 1.25, 4.5).normalized() * 5
 		camera.look_at(focus)
 		for i in range(6): await process_frame

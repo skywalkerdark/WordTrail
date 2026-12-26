@@ -1,8 +1,8 @@
 {
   "id": "rat",
   "generation": "rigged_user_import",
-  "source": "source/rat_original.glb",
-  "source_sha256": "4b1e91a18bfffa9fb3e99c0f4c58cc3ae856b25bdabb8e7f71ef3e9fa7c78ef1",
+  "source": "source/rat_quadruped_base.glb",
+  "source_sha256": "5c2dbdc7c36f439747d2fb279945c1681716c46499d42407cd9a7e7b48639876",
   "upload": "low-poly-realistic-rat-3d-model-free.zip",
   "upload_glb_sha256": "08b801d92636352f637d08c5121ffe163ffe4df5b537832dd91c69f9cb450d6b",
   "credit": {
@@ -33,6 +33,13 @@
     "front_shin.R",
     "front_foot.R",
     "tail",
+    "tail_01",
+    "tail_02",
+    "tail_03",
+    "tail_04",
+    "tail_05",
+    "tail_06",
+    "tail_07",
     "hind_thigh.L",
     "hind_shin.L",
     "hind_foot.L",
@@ -43,53 +50,40 @@
   "max_weights_per_vertex": 4,
   "weight_sum_error": 2.220446049250313e-16,
   "dimensions_blender_metres": [
-    1.1997312307357788,
-    1.2745685577392578,
-    1.1000001430511475
+    0.6248223781585693,
+    3.1780624389648438,
+    0.9284751415252686
   ],
   "nose_reference_godot": [
     0.0,
-    0.924,
-    0.462
+    0.55,
+    0.781
   ],
   "feet_blender_normalized": [
     [
       0.14,
-      -0.13,
-      0.28
+      -0.35,
+      0.065
     ],
     [
       -0.14,
-      -0.13,
-      0.28
+      -0.35,
+      0.065
     ],
     [
       0.17,
-      0.03,
-      0.035
+      0.32,
+      0.045
     ],
     [
       -0.17,
-      0.03,
-      0.035
+      0.32,
+      0.045
     ]
   ],
-  "alignment": {
-    "body": [
-      0,
-      -0.26,
-      0.15
-    ],
-    "head": [
-      0,
-      -0.26,
-      -0.3
-    ],
-    "neck_blend_y": [
-      -0.1,
-      -0.23
-    ]
-  },
+  "alignment": {},
+  "centerline": [],
+  "tail_segments": 8,
   "textures": [
     {
       "name": "albedo",

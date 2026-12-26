@@ -60,7 +60,7 @@ func run() -> void:
 		var animator = actor.fox_animator
 		var skeleton: Skeleton3D = animator._skeleton
 		var mesh: MeshInstance3D = animator._model.find_children("*", "MeshInstance3D", true, false)[0]
-		check(skeleton.get_bone_count() == 22 and mesh.skin != null, "Imported skin must use the complete anatomical rig: " + id)
+		check(skeleton.get_bone_count() == {"rat": 29, "wolf": 23}.get(id, 22) and mesh.skin != null, "Imported skin must use the complete anatomical rig: " + id)
 		var arrays := mesh.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
@@ -99,10 +99,10 @@ func run() -> void:
 		var nose := skeleton.global_transform * skin_point(mesh, skeleton, nearest)
 		check(nose.is_finite() and nose.y > 0.025 and nose.y < upright.y - 0.02, "The textured nose must actually lower above ground during search: %s %.3f -> %.3f" % [id, upright.y, nose.y])
 		if id == "rat":
-			var raised := true
+			var grounded_paws := true
 			for leg in animator._legs:
-				if leg.front: raised = raised and (leg.target as Vector3).y > actor.global_position.y + 0.10
-			check(raised, "The upright rat's hands must remain carried above the ground.")
+				if leg.front: grounded_paws = grounded_paws and (leg.target as Vector3).y < actor.global_position.y + 0.10
+			check(grounded_paws, "The quadruped rat must plant its front paws on the ground.")
 		print("IMPORTED SKIN ", id, " rest_error=", error, " nose=", nose.y)
 		game.free()
 		current_scene = null
