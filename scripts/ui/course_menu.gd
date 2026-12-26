@@ -264,7 +264,12 @@ func _choose_level(slot: int) -> void:
 	if _course_loading or _starting or not CourseProgress.can_start(_module, slot): return
 	var record: Dictionary = CourseProgress.profile.modules[_module]
 	var id: String = record.order[slot]
-	# Continuing a saved attempt must never deduct its previous reward again.
+	var start := func():
+		if _starting: return
+		if CourseProgress.start_level(_module, slot):
+			_starting = true
+			level_requested.emit()
+	# Continuing preserves the attempt; starting over uses the normal fresh-run path.
 	if record.active_slot == slot and GameProgress.has_save() and GameProgress._latest.lesson.get("course", {}) == CourseProgress.context(_module):
 		if GameProgress._latest.lesson.state == 0:
 			_confirm("Продовжити збережений пошук цього слова?", func():
@@ -273,13 +278,8 @@ func _choose_level(slot: int) -> void:
 				CourseProgress.selection = CourseProgress.context(_module)
 				GameProgress.prepare_resume()
 				level_requested.emit()
-			)
+			, start)
 			return
-	var start := func():
-		if _starting: return
-		if CourseProgress.start_level(_module, slot):
-			_starting = true
-			level_requested.emit()
 	if record.scores.has(id) and not record.finished:
 		_confirm("Повторити рівень? Попередні %s ★ буде знято з очок модуля, а нагороду розраховано заново." % CourseProgress.money(record.scores[id]), start)
 	else: start.call()
@@ -402,7 +402,7 @@ func _show_quiz_review() -> void:
 	_button(_content, "До результату", _show_quiz_result, true, "back")
 
 
-func _confirm(caption: String, action: Callable) -> void:
+func _confirm(caption: String, action: Callable, restart_action: Callable = Callable()) -> void:
 	if is_instance_valid(_confirmation): return
 	_confirm_action = action
 	_shelf.set_process_input(false)
@@ -414,22 +414,36 @@ func _confirm(caption: String, action: Callable) -> void:
 	_confirmation.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 650
+	panel.custom_minimum_size.x = minf(650.0, size.x - 48.0)
 	panel.add_theme_stylebox_override("panel", UI.style(Color("193f39"), UI.GOLD, 24))
 	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 18)
 	panel.add_child(column)
 	var text := UI.label(caption, 25)
-	text.custom_minimum_size.x = 600
+	text.custom_minimum_size.x = panel.custom_minimum_size.x - 48.0
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(text)
-	_button(column, "Так, продовжити", func():
+	# Dialog actions need more room than the generic half-column buttons.
+	var add_action := func(title: String, callback: Callable, primary: bool, icon_name: String) -> Button:
+		var button := UI.button(title, primary, icon_name)
+		button.custom_minimum_size.x = minf(460.0, text.custom_minimum_size.x)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		column.add_child(button)
+		button.pressed.connect(callback)
+		return button
+	add_action.call("Так, продовжити", func():
 		var callback := _confirm_action
 		_dismiss_confirmation()
 		callback.call()
 	, true, "check")
-	_button(column, "Скасувати", _dismiss_confirmation, false, "close").grab_focus()
+	if restart_action.is_valid():
+		add_action.call("Почати спочатку", func():
+			_dismiss_confirmation()
+			restart_action.call()
+		, false, "restart")
+	add_action.call("Скасувати", _dismiss_confirmation, false, "close").grab_focus()
 
 
 func _dismiss_confirmation() -> void:
