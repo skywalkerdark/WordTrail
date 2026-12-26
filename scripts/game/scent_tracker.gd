@@ -1,4 +1,5 @@
 extends Node
+const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 ## One cancellable hint per current wave. All clocks inherit the game's pause.
 ## Initial thinking time for each new letter; errors do not restart the wait.
 @export_range(0.0, 60.0, 1.0) var search_delay := 20.0
@@ -58,7 +59,7 @@ func request_hint() -> bool:
 	_player.set_tracking(true, sniff_duration)
 	_set_buttons(true)
 	GameAudio.play_sniff()
-	_game.hud.show_scent_notice("Оленятко шукає запах…")
+	_game.hud.show_scent_notice("%s шукає запах…" % COMPANIONS.entry(_player.character_id).name)
 	return true
 
 func _physics_process(delta: float) -> void:
