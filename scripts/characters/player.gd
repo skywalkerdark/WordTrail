@@ -53,7 +53,10 @@ func _enter_tree() -> void:
 		animator.set_script(preload("res://scripts/characters/fox_animator.gd"))
 	else:
 		model.name = "Model"
-		animator.set_script(preload("res://scripts/characters/companion_animator.gd"))
+		if character_id == "rabbit":
+			animator.set_script(preload("res://scripts/characters/rabbit_animator.gd"))
+		else:
+			animator.set_script(preload("res://scripts/characters/companion_animator.gd"))
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * item.scale
 	add_child(model)

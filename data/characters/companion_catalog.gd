@@ -4,6 +4,7 @@ const STARTER := "fox"
 const ENTRIES := [
 	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 3.0},
 	{"id": "bunny", "name": "Зайчик", "price": 1500, "scale": 0.85},
+	{"id": "rabbit", "name": "Кролик", "price": 1500, "scale": 0.85},
 	{"id": "fawn", "name": "Оленятко", "price": 2500, "scale": 0.8},
 	{"id": "squirrel", "name": "Білочка", "price": 3500, "scale": 0.9},
 	{"id": "capybara", "name": "Капібара", "price": 4500, "scale": 1.1},
