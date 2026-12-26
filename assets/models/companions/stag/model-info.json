@@ -90,6 +90,26 @@
       -0.28
     ]
   },
+  "centerline": [],
+  "tail_segments": 1,
+  "torso_binding": {
+    "front_blend": [
+      -0.13,
+      -0.02
+    ],
+    "rear_blend": [
+      0.18,
+      0.3
+    ],
+    "lower_blend": [
+      0.22,
+      0.29
+    ],
+    "chest_blend": [
+      -0.1,
+      0.22
+    ]
+  },
   "textures": [
     {
       "name": "albedo",

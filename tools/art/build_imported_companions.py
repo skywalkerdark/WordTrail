@@ -184,6 +184,15 @@ def build(key):
             d=np.linalg.norm(starts+t[:,None]*segments-point,axis=1);d[indices['root']]=100
             closest=np.argsort(d)[:3];row[closest]=1/np.maximum(d[closest],.005)**4
             row/=row.sum()
+        if 'torso_binding' in cfg:
+            torso=cfg['torso_binding']
+            # Heat binding can assign the thin underside to both moving legs.
+            # Keep the belly on spine/chest, feathering into shoulder and hip.
+            mask=float(smooth(*torso['front_blend'],y)*(1-smooth(*torso['rear_blend'],y))*smooth(*torso['lower_blend'],z))
+            chest=float(1-smooth(*torso['chest_blend'],y))
+            row*=1-mask
+            row[indices['spine']]+=mask*(1-chest)
+            row[indices['chest']]+=mask*chest
         head=float(smooth(head_y[0],head_y[1],y)*smooth(head_z[0],head_z[1],z))
         if key=='stag':head=max(head,float(smooth(.63,.72,z)))
         if key=='mouflon':head=max(head,float(smooth(-.16,-.25,y)*smooth(.68,.76,z)))
@@ -248,6 +257,7 @@ def build(key):
             'dimensions_blender_metres':list(skin.dimensions),'nose_reference_godot':nose_godot,
             'feet_blender_normalized':feet.tolist(),'alignment':cfg.get('alignment',{}),'centerline':cfg.get('centerline',[]),
             'tail_segments':len(cfg.get('tail_points',[]))-1 if 'tail_points' in cfg else 1,
+            'torso_binding':cfg.get('torso_binding',{}),
             'textures':provenance['textures'],'animation':'Neutral Idle; anatomical runtime IK for gameplay.'}
     assert len(names)==(29 if key=='rat' else 22) and report['triangles']<=45000 and report['weight_sum_error']<1e-5
     if proxy:
