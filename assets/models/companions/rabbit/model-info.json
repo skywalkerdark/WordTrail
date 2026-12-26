@@ -35,6 +35,13 @@
     "assets\\models\\fox\\bake3d-fox-animated.glb": "aebb175a0c5dfb89329b6d73945820c74d5515f3a0d58036f129f80350eb02c2",
     "scripts\\characters\\fox_animator.gd": "0ec499dac63f16a63dd8cb10e694f2b9accc5b3de19167cb6d4b67e881fe22a6"
   },
-  "style": "warm painted cinnamon, ivory bib, cocoa stockings, expressive almond eyes",
-  "animation": "Idle for preview; rabbit_animator.gd for fox-inspired gameplay"
+  "generation": "rebuilt_from_original_bunny_v2",
+  "style": "earth brown coat, natural rabbit proportions, large cartoon eyes",
+  "dimensions_blender_metres": [
+    0.6416,
+    1.3907,
+    1.3462
+  ],
+  "proportions": "low horizontal body, short forelegs, full haunches, long hind feet, short neck",
+  "animation": "Idle for preview; rabbit_animator.gd fitted to the rebuilt anatomy"
 }

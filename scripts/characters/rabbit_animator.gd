@@ -1,15 +1,14 @@
 extends "res://scripts/characters/bunny_animator.gd"
-## Separate Rabbit experiment: the fox's gait phases and body rhythm, fitted to
-## the copied rabbit anatomy. The original fox animator remains untouched.
+## Brown rabbit rebuilt from Bunny: low posture, short forelegs and long hind feet.
 var _ear_spring := 0.0
 var _neck_balance := 0.0
 
 
 func _init() -> void:
-	walk_stride = 0.75
-	run_stride = 1.55
-	walk_step_height = 0.075
-	run_step_height = 0.17
+	walk_stride = 0.50
+	run_stride = 1.10
+	walk_step_height = 0.055
+	run_step_height = 0.13
 	run_contact_ratio = 0.24
 
 
@@ -18,6 +17,8 @@ func _ready() -> void:
 	for leg in _legs:
 		var left := _skeleton.get_bone_name(leg.foot).ends_with(".L")
 		leg.run_offset = (0.0 if left else 0.9) if leg.front else (0.6 if left else 0.5)
+		# Support the low body below the shoulders and just ahead of the haunches.
+		leg.neutral.z = _skeleton.get_bone_global_pose(leg.upper).origin.z + (0.015 if leg.front else 0.08) / _model_scale
 
 
 func _animate_body(delta: float, preparation: float, grounded: bool) -> void:
@@ -29,9 +30,9 @@ func _animate_body(delta: float, preparation: float, grounded: bool) -> void:
 	var gallop := _run_weight * movement_weight * (1.0 - _sniff_weight) if grounded else 0.0
 	# The fox's gathered/extended suspension curve, scaled into rabbit metres.
 	var lift := _gallop_height(gait_phase) * 1.4 * gallop
-	var height := -0.06 + sin(_clock * 2.3) * 0.002 + lift
+	var height := -0.035 + sin(_clock * 2.3) * 0.002 + lift
 	height += cos(phase * 2.0) * 0.006 * movement_weight * (1.0 - _run_weight)
-	height -= preparation * 0.055 + _landing * 0.055 + _sniff_ground * 0.05
+	height -= preparation * 0.035 + _landing * 0.035 + _sniff_ground * 0.025
 	_body_height = lerpf(_body_height, height / _model_scale, 1.0 - exp(-30.0 * delta))
 	var root: int = _bones.root
 	_skeleton.set_bone_pose_position(root, _base_poses[root].origin + Vector3.UP * _body_height)
@@ -54,7 +55,7 @@ func _animate_expression(delta: float) -> void:
 	look += sin(_sniff_clock * TAU * 4.0) * (_sniff_ground * 0.22 + _sniff_air * 0.12)
 	_look_yaw = lerpf(_look_yaw, look, 1.0 - exp(-7.0 * delta))
 	_look_pitch = lerpf(_look_pitch, _pulse(t, 4.8, 2.0) * _bored_weight * 0.42
-		+ _sniff_ground * 1.10 - _sniff_air * 0.3, 1.0 - exp(-7.0 * delta))
+		+ _sniff_ground * 0.90 - _sniff_air * 0.3, 1.0 - exp(-7.0 * delta))
 	_rotate_global(_bones.neck, Quaternion(Vector3.UP, _look_yaw * 0.4)
 		* Quaternion(Vector3.RIGHT, _look_pitch * 0.55 + _neck_balance))
 	_rotate_global(_bones.head, Quaternion(Vector3.UP, _look_yaw * 0.6)
