@@ -17,6 +17,28 @@ func facing(actor: CharacterBody3D) -> Vector3:
 	var head := skeleton.to_global(skeleton.get_bone_global_pose(animator._bones.head).origin)
 	var hips := skeleton.to_global(skeleton.get_bone_global_pose(animator._bones.spine).origin)
 	return Vector3(head.x - hips.x, 0, head.z - hips.z).normalized()
+func check_geometry_axis(mesh: MeshInstance3D) -> void:
+	# Inspect actual rest vertices: checking bone directions alone missed the
+	# original turned torso because the old rig already pointed straight ahead.
+	var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var centers: Array[float] = []
+	var max_offset := 0.0
+	for source_y in [-0.05, 0.15, 0.35, 0.45]:
+		var xs: Array[float] = []
+		for vertex in vertices:
+			if absf(vertex.z + source_y) < 0.025 and vertex.y > 0.32 and vertex.y < 0.88:
+				xs.append(vertex.x)
+		check(xs.size() > 20, "Torso alignment must sample the actual textured surface.")
+		if xs.size() <= 20: return
+		xs.sort()
+		var center := (xs[int((xs.size() - 1) * 0.03)] + xs[int((xs.size() - 1) * 0.97)]) * 0.5
+		centers.append(center)
+		max_offset = maxf(max_offset, absf(center))
+	var crooked_angle := rad_to_deg(atan2(absf(centers.front() - centers.back()), 0.5))
+	check(max_offset < 0.03, "The actual torso mesh must be centred on the skeleton, not offset sideways: %.3f m" % max_offset)
+	check(crooked_angle < 3.0, "The actual torso mesh must point along the travel axis: %.1f degrees skew" % crooked_angle)
+	print("RABBIT MESH ALIGNMENT: offset=%.4f m skew=%.2f degrees" % [max_offset, crooked_angle])
+
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var settings = root.get_node("GameSettings")
@@ -37,6 +59,8 @@ func run() -> void:
 	await frames(30)
 	var actor = game.player
 	actor.controls_enabled = true
+	var mesh := actor.fox_animator._model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	check_geometry_axis(mesh)
 	# An oblique obstacle reproduces the observed sideways motion: the physics
 	# body slides along it while the movement input still points into the obstacle.
 	var wall := StaticBody3D.new()

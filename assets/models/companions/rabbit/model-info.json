@@ -1,6 +1,6 @@
 {
   "id": "rabbit",
-  "generation": "rigged_user_wild_rabbit_v1",
+  "generation": "aligned_rigged_user_wild_rabbit_v2",
   "source": "assets/models/companions/rabbit/source/rabbit_original.glb",
   "source_sha256": "a49a2453c3517dd12737b6c6b3083e0aa8c37eaef5259040d232800dd297f2df",
   "generator": "tools/art/build_rabbit.py",
@@ -55,14 +55,84 @@
     }
   ],
   "dimensions_blender_metres": [
-    0.7241,
-    1.335,
+    0.5649,
+    1.3136,
     1.2943
   ],
   "nose_reference_blender": [
     0,
     -0.625,
     0.77
+  ],
+  "geometry_alignment": {
+    "body": {
+      "yaw_degrees": 22.5,
+      "center_x": -0.06,
+      "center_y": 0.2
+    },
+    "head": {
+      "yaw_degrees": -12.0,
+      "center_x": 0.076,
+      "center_y": -0.47
+    },
+    "neck_blend_y": [
+      -0.08,
+      -0.34
+    ]
+  },
+  "paw_alignment": [
+    {
+      "leg": "hind.R",
+      "source_sole_center": [
+        -0.1994409785105873,
+        0.1609948316254099,
+        0.03247816936345771
+      ],
+      "target_sole_center": [
+        -0.2,
+        0.18,
+        0.03247816936345771
+      ]
+    },
+    {
+      "leg": "front.R",
+      "source_sole_center": [
+        -0.11127651906092054,
+        -0.27947907680233564,
+        0.03476604446768761
+      ],
+      "target_sole_center": [
+        -0.1,
+        -0.26,
+        0.03476604446768761
+      ]
+    },
+    {
+      "leg": "hind.L",
+      "source_sole_center": [
+        0.18653548437808382,
+        0.1953172023494952,
+        0.03213343396782875
+      ],
+      "target_sole_center": [
+        0.2,
+        0.18,
+        0.03213343396782875
+      ]
+    },
+    {
+      "leg": "front.L",
+      "source_sole_center": [
+        0.059668314965679994,
+        -0.2429558757901267,
+        0.030540836218278855
+      ],
+      "target_sole_center": [
+        0.1,
+        -0.26,
+        0.030540836218278855
+      ]
+    }
   ],
   "surface": "Original closed textured mesh; coincident UV-split vertices welded without changing the atlas.",
   "binding": "Anatomically fitted 22-bone heat binding with controlled ear, face, sole and tail weights.",
