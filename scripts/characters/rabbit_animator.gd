@@ -2,6 +2,8 @@ extends "res://scripts/characters/bunny_animator.gd"
 ## Original textured Wild Rabbit with an anatomical rig and procedural movement.
 var _ear_spring := 0.0
 var _neck_balance := 0.0
+var _base_model_yaw := PI
+var _travel_yaw := 0.0
 
 
 func _init() -> void:
@@ -14,11 +16,38 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	_base_model_yaw = _model.rotation.y
 	for leg in _legs:
 		var left := _skeleton.get_bone_name(leg.foot).ends_with(".L")
 		leg.run_offset = (0.0 if left else 0.9) if leg.front else (0.6 if left else 0.5)
 		# Keep the new mesh's ankle positions: long hind feet extend ahead of the hocks.
 
+
+func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
+		jump_preparation: float, landing_speed: float, input_active: bool) -> void:
+	if celebrating:
+		super.update_animation(delta, displacement, yaw_delta, jump_preparation, landing_speed, input_active)
+		return
+	# move_and_slide can deflect the real path along a rock, tree or bush even
+	# while input still points into it. Turn the whole visual rig towards that
+	# path before solving the feet, without steering the controller or camera.
+	var target_yaw := 0.0
+	if not _actor.is_on_floor():
+		target_yaw = _travel_yaw
+	elif not _actor.tracking_active:
+		var horizontal := Vector3(displacement.x, 0, displacement.z)
+		if horizontal.length() > delta * 0.15:
+			var local_travel := _actor.global_basis.inverse() * horizontal
+			# Preserve backwards walking: face opposite the backwards travel,
+			# instead of flipping the mesh by 180 degrees on the reverse key.
+			if local_travel.z > 0.0: local_travel = -local_travel
+			target_yaw = atan2(-local_travel.x, -local_travel.z)
+	var previous_yaw := _travel_yaw
+	_travel_yaw = lerp_angle(_travel_yaw, target_yaw, 1.0 - exp(-16.0 * delta))
+	_model.rotation.y = _base_model_yaw + _travel_yaw
+	# The shared gait must see the visual turn as well, for planted paws and lean.
+	var visual_turn := yaw_delta + angle_difference(previous_yaw, _travel_yaw)
+	super.update_animation(delta, displacement, visual_turn, jump_preparation, landing_speed, input_active)
 
 func _animate_body(delta: float, preparation: float, grounded: bool) -> void:
 	var normal := Vector3.UP
