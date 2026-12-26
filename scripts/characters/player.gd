@@ -125,8 +125,12 @@ func _physics_process(delta):
 		target_velocity = target_velocity.limit_length(walk_speed)
 		rotation.y = rotate_toward(rotation.y, _tracking_heading, TRACKING_ROTATION_SPEED * delta)
 	var rate := acceleration if absf(move_input) > 0.05 else deceleration
-	velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
-	velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
+	# Accelerate along the horizontal vector. Independent X/Z ramps bend a
+	# diagonal trajectory while starting, stopping or changing walk/run speed.
+	var horizontal_velocity := Vector2(velocity.x, velocity.z).move_toward(
+		Vector2(target_velocity.x, target_velocity.z), rate * delta)
+	velocity.x = horizontal_velocity.x
+	velocity.z = horizontal_velocity.y
 	if tracking_active:
 		# Follow the prevalidated loop through ordinary collision-aware movement.
 		velocity.x = target_velocity.x
