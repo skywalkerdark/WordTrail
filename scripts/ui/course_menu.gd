@@ -150,7 +150,7 @@ func _show_modules() -> void:
 	_screen = "modules"
 	_clear("Скидання прогресу", "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet))
 	_button(_content, "Скинути весь прогрес і рахунок", func():
-		_confirm("Очистити всі рівні, тести, рекорди та рахунок?", func(): CourseProgress.reset_all(); _show_modules())
+		_confirm("Очистити всі рівні, тести, рекорди та рахунок?\nКуплені друзі також будуть видалені.", func(): CourseProgress.reset_all(); _show_modules())
 	, false, "reset")
 	var grid := GridContainer.new()
 	grid.columns = 2

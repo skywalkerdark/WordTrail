@@ -25,6 +25,9 @@ extends Node3D
 @export var simple_tree_shadows := false
 @export_range(0.0, 0.6) var tree_shadow_strength := 0.3
 
+const VARIANTS = preload("res://scripts/world/meadow_variants.gd")
+var variant_counts: Dictionary = {}
+var _variant_rng := RandomNumberGenerator.new()
 var active_seed: int
 var placed_counts: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
@@ -48,6 +51,7 @@ func generate() -> void:
 	_obstacles.clear()
 	_batches.clear()
 	placed_counts.clear()
+	variant_counts.clear()
 	world_size.x = maxf(world_size.x, 20.0)
 	world_size.y = maxf(world_size.y, 20.0)
 	if generation_seed == 0:
@@ -55,6 +59,7 @@ func generate() -> void:
 	else:
 		_rng.seed = generation_seed
 	active_seed = _rng.seed
+	_variant_rng.seed = active_seed ^ 0x574F5244
 	_noise.seed = _rng.randi()
 	_noise.frequency = 0.025
 	_noise.fractal_octaves = 2
@@ -466,7 +471,7 @@ func _flush_batches() -> void:
 		node.name = key
 		node.multimesh = multimesh
 		node.material_override = batch["material"]
-		if key in ["Grass", "FlowerStems", "FlowerPetals", "FlowerCenters"]:
+		if key in ["Grass", "FlowerStems", "FlowerPetals", "FlowerCenters"] or key.begins_with("grassVariant") or key.begins_with("flowersVariant"):
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 
@@ -481,7 +486,32 @@ func _add_round_collision(at: Vector3, radius: float, height: float) -> void:
 	_terrain_body.add_child(collision)
 
 
+func _variant_batches(kind: String) -> void:
+	variant_counts[kind] = [0, 0, 0, 0]
+	for index in range(1, 4):
+		var material := _material(Color.WHITE)
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED if kind in ["grass", "bushes", "flowers"] else BaseMaterial3D.CULL_BACK
+		_batch("%sVariant%d" % [kind, index], VARIANTS.mesh(kind, index), material)
+
+
+func _choose_variant(kind: String) -> int:
+	var index := _variant_rng.randi_range(0, 3)
+	variant_counts[kind][index] += 1
+	return index
+
+
+func _variant_instance(kind: String, index: int, at: Vector3, scale_value: Vector3, yaw: float) -> void:
+	_instance("%sVariant%d" % [kind, index], at, scale_value, Color.WHITE, yaw)
+
+
+func _discard_variant_source(key: String, count: int) -> void:
+	var batch: Dictionary = _batches[key]
+	batch.transforms.resize(batch.transforms.size() - count)
+	batch.colors.resize(batch.colors.size() - count)
+
+
 func _create_trees() -> void:
+	_variant_batches("trees")
 	_batch("TreeTrunks", _cylinder(0.19, 0.3, 3.0), _material(Color.WHITE))
 	_batch("TreeCrowns", _sphere(), _material(Color.WHITE))
 	var palette := [Color("48c79a"), Color("87ce59"), Color("a18ae2"), Color("e28ebd")]
@@ -497,12 +527,17 @@ func _create_trees() -> void:
 		for offset in [Vector3(-0.7, 3.1, 0.0), Vector3(0.7, 3.5, 0.2), Vector3(0.0, 4.2, -0.1)]:
 			_instance("TreeCrowns", at + offset * scale_factor,
 				Vector3(1.35, 1.2, 1.2) * scale_factor, tint.lightened(_rng.randf_range(0.0, 0.12)))
+		var variant := _choose_variant("trees")
+		if variant > 0:
+			_discard_variant_source("TreeCrowns", 3)
+			_variant_instance("trees", variant, at, Vector3.ONE * scale_factor, _variant_rng.randf_range(0, TAU))
 		_add_round_collision(at, 0.32 * scale_factor, 2.9 * scale_factor)
 		actual += 1
 	_record_count("trees", actual, tree_count)
 
 
 func _create_bushes() -> void:
+	_variant_batches("bushes")
 	_batch("BushLeaves", _sphere(), _material(Color.WHITE))
 	_batch("BushBerries", _sphere(), _material(Color.WHITE))
 	var actual := 0
@@ -517,12 +552,18 @@ func _create_bushes() -> void:
 		for berry in range(4):
 			var offset := Vector3(_rng.randf_range(-0.5, 0.5), _rng.randf_range(0.7, 1.1), -0.4)
 			_instance("BushBerries", at + offset * scale_factor, Vector3.ONE * 0.065, Color("f26b9f"))
+		var variant := _choose_variant("bushes")
+		if variant > 0:
+			_discard_variant_source("BushLeaves", 3)
+			_discard_variant_source("BushBerries", 4)
+			_variant_instance("bushes", variant, at, Vector3.ONE * scale_factor, _variant_rng.randf_range(0, TAU))
 		_add_round_collision(at, 0.75 * scale_factor, 0.9 * scale_factor)
 		actual += 1
 	_record_count("bushes", actual, bush_count)
 
 
 func _create_rocks() -> void:
+	_variant_batches("rocks")
 	_batch("Rocks", _sphere(), _material(Color.WHITE))
 	var actual := 0
 	for i in range(maxi(rock_count, 0)):
@@ -533,6 +574,12 @@ func _create_rocks() -> void:
 		var height := _rng.randf_range(0.3, 0.65)
 		_instance("Rocks", at + Vector3.UP * height * 0.35, Vector3(radius, height, radius * 0.85),
 			Color("a4b5b2").lightened(_rng.randf_range(0.0, 0.2)), _rng.randf_range(0.0, TAU))
+		var variant := _choose_variant("rocks")
+		if variant > 0:
+			var transform: Transform3D = _batches["Rocks"].transforms.back()
+			_discard_variant_source("Rocks", 1)
+			_batches["rocksVariant%d" % variant].transforms.append(transform)
+			_batches["rocksVariant%d" % variant].colors.append(Color.WHITE)
 		_add_round_collision(at, radius, height * 1.35)
 		actual += 1
 	_record_count("rocks", actual, rock_count)
@@ -547,6 +594,7 @@ func _decoration_position() -> Vector3:
 
 
 func _create_grass() -> void:
+	_variant_batches("grass")
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for blade in range(3):
@@ -565,11 +613,18 @@ func _create_grass() -> void:
 			continue
 		_instance("Grass", at, Vector3.ONE * _rng.randf_range(0.55, 1.15),
 			Color("46a451").lerp(Color("a0cb57"), _rng.randf()), _rng.randf_range(0.0, TAU))
+		var variant := _choose_variant("grass")
+		if variant > 0:
+			var transform: Transform3D = _batches["Grass"].transforms.back()
+			_discard_variant_source("Grass", 1)
+			_batches["grassVariant%d" % variant].transforms.append(transform)
+			_batches["grassVariant%d" % variant].colors.append(Color.WHITE)
 		actual += 1
 	_record_count("grass", actual, grass_count)
 
 
 func _create_flowers() -> void:
+	_variant_batches("flowers")
 	_batch("FlowerStems", _cylinder(0.018, 0.023, 0.4), _material(Color("54885d")))
 	_batch("FlowerPetals", _sphere(), _material(Color.WHITE))
 	_batch("FlowerCenters", _sphere(), _material(Color("ffe29b")))
@@ -588,6 +643,12 @@ func _create_flowers() -> void:
 			_instance("FlowerPetals", at + offset, Vector3(0.12, 0.045, 0.08) * scale_factor, tint, -angle)
 		_instance("FlowerCenters", at + Vector3.UP * 0.45 * scale_factor,
 			Vector3(0.07, 0.045, 0.07) * scale_factor, Color.WHITE)
+		var variant := _choose_variant("flowers")
+		if variant > 0:
+			_discard_variant_source("FlowerStems", 1)
+			_discard_variant_source("FlowerPetals", 5)
+			_discard_variant_source("FlowerCenters", 1)
+			_variant_instance("flowers", variant, at, Vector3.ONE * scale_factor, _variant_rng.randf_range(0, TAU))
 		actual += 1
 	_record_count("flowers", actual, flower_count)
 

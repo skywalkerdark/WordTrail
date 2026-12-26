@@ -2,8 +2,11 @@ extends Node3D
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const SETTINGS = preload("res://scripts/ui/settings_menu.gd")
 const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
+const SHOP = preload("res://scripts/ui/shop_menu.gd")
 const PICKUP = preload("res://scripts/game/letter_pickup.gd")
 var _course_menu: Control
+var _shop_menu: Control
+var _shop_button: Button
 var _wallet: Label
 var _wallet_panel: PanelContainer
 var _play_button: Button
@@ -152,6 +155,22 @@ func _build_menu() -> void:
 	_wallet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_wallet_panel.add_child(_wallet)
 	_column.visibility_changed.connect(func(): _wallet_panel.visible = _column.visible)
+	_shop_button = UI.button("Крамниця", false, "shop")
+	root.add_child(_shop_button)
+	_shop_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_shop_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_shop_button.offset_left = -336
+	_shop_button.offset_right = -24
+	_shop_button.offset_top = 108
+	_shop_button.offset_bottom = 172
+	_shop_button.pressed.connect(func():
+		if _transitioning: return
+		_column.hide()
+		_shop_menu.open())
+	_column.visibility_changed.connect(func(): _shop_button.visible = _column.visible)
+	_shop_menu = SHOP.new()
+	root.add_child(_shop_menu)
+	_shop_menu.closed.connect(func(): _column.show(); _shop_button.grab_focus())
 	_course_menu = COURSE_MENU.new()
 	root.add_child(_course_menu)
 	_course_menu.closed.connect(func(): _column.show(); _play_button.grab_focus())
@@ -233,7 +252,9 @@ func _start_game(resuming: bool = false) -> void:
 func _go_back() -> void:
 	if _transitioning:
 		return
-	if _course_menu.visible:
+	if _shop_menu.visible:
+		_shop_menu.go_back()
+	elif _course_menu.visible:
 		_course_menu.go_back()
 	elif _settings_menu.visible:
 		_settings_menu.go_back()
@@ -290,6 +311,7 @@ func _follow_sniff_circle(fox: CharacterBody3D) -> void:
 
 
 func _sync_continue() -> void:
+	_sync_character()
 	_wallet.text = "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet)
 	var available := GameProgress.has_save()
 	if available and GameProgress._latest.lesson.has("course"):
@@ -303,6 +325,26 @@ func _sync_continue() -> void:
 	_play_button.add_theme_font_size_override("font_size", 24 if available else 30)
 	UI.apply_button(_play_button, not available)
 	_sync_menu_layout()
+
+
+func _sync_character() -> void:
+	var backdrop = $Backdrop
+	var old: CharacterBody3D = backdrop.player
+	if old.character_id == CourseProgress.selected_companion(): return
+	_sniff_left = 0.0
+	_sniff_circle.clear()
+	_next_sniff = 5.5
+	var actor: CharacterBody3D = load("res://scenes/characters/fawn.tscn").instantiate()
+	var at := old.transform
+	backdrop.remove_child(old)
+	old.free()
+	actor.name = "Fox"
+	actor.transform = at
+	actor.controls_enabled = false
+	backdrop.add_child(actor)
+	backdrop.move_child(actor, 0)
+	backdrop.player = actor
+	_camera.current = true
 
 
 func _continue_game() -> void:

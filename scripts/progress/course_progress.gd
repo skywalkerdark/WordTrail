@@ -5,6 +5,7 @@ signal save_failed(error: int)
 const BANK = preload("res://data/words/romanian_bank.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
+const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 var storage_path := "user://course.save"
 var persist_enabled := not OS.get_cmdline_args().has("--script")
 var profile: Dictionary = {}
@@ -28,7 +29,36 @@ func _empty_profile() -> Dictionary:
 	var modules: Array = []
 	for i in range(BANK.MODULES.size()):
 		modules.append(_empty_module(i))
-	return {"version": VERSION, "wallet": 0, "modules": modules}
+	return {"version": VERSION, "wallet": 0, "modules": modules,
+		"owned_companions": [COMPANIONS.STARTER], "selected_companion": COMPANIONS.STARTER}
+
+
+func owns_companion(id: String) -> bool:
+	return profile.get("owned_companions", [COMPANIONS.STARTER]).has(id)
+
+
+func selected_companion() -> String:
+	return profile.get("selected_companion", COMPANIONS.STARTER)
+
+
+func purchase_companion(id: String) -> bool:
+	var item := COMPANIONS.entry(id)
+	if item.is_empty() or owns_companion(id) or profile.wallet < item.price:
+		return false
+	# Inventory, active appearance and wallet are saved in the same atomic profile.
+	profile.wallet -= item.price
+	profile.owned_companions.append(id)
+	profile.selected_companion = id
+	_commit()
+	return true
+
+
+func select_companion(id: String) -> bool:
+	if not owns_companion(id) or COMPANIONS.entry(id).is_empty(): return false
+	if selected_companion() == id: return true
+	profile.selected_companion = id
+	_commit()
+	return true
 
 
 func _empty_module(index: int) -> Dictionary:
@@ -253,12 +283,25 @@ func _read(path: String) -> Dictionary:
 	if file == null or file.get_length() > 1048576:
 		return {}
 	var value = file.get_var(false)
-	return value if value is Dictionary and validate(value) else {}
+	if not (value is Dictionary) or not validate(value): return {}
+	# Version-one saves before the shop keep all course progress and their wallet.
+	if not value.has("owned_companions"):
+		value.owned_companions = [COMPANIONS.STARTER]
+		value.selected_companion = COMPANIONS.STARTER
+	return value
 
 
 static func validate(data: Dictionary) -> bool:
 	if data.get("version") != VERSION or not (data.get("wallet") is int) or data.wallet < 0 or not (data.get("modules") is Array) or data.modules.size() != 10:
 		return false
+	if data.has("owned_companions") or data.has("selected_companion"):
+		var owned = data.get("owned_companions")
+		if not (owned is Array) or owned.is_empty() or owned.size() > COMPANIONS.ENTRIES.size(): return false
+		var seen_companions := {}
+		for id in owned:
+			if not (id is String) or COMPANIONS.entry(id).is_empty() or seen_companions.has(id): return false
+			seen_companions[id] = true
+		if not seen_companions.has(COMPANIONS.STARTER) or not (data.get("selected_companion") is String) or not seen_companions.has(data.selected_companion): return false
 	for i in range(10):
 		var record = data.modules[i]
 		if not (record is Dictionary) or not (record.get("order") is Array) or record.order.size() != 10 or not (record.get("scores") is Dictionary):

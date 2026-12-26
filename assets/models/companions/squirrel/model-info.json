@@ -1,0 +1,37 @@
+{
+  "id": "squirrel",
+  "triangles": 22352,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "tail",
+    "ear_base.R",
+    "ear_tip.R",
+    "ear_base.L",
+    "ear_tip.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L"
+  ],
+  "continuous_skin": true,
+  "max_weights_per_vertex": 4,
+  "weight_sum_error": 2.220446049250313e-16,
+  "dimensions_blender_metres": [
+    0.545,
+    1.4127,
+    1.4636
+  ],
+  "generator": "tools/art/build_organic_companions.py"
+}

@@ -25,6 +25,14 @@ func _run() -> void:
 		world.generate()
 		_check(world.placed_counts == {"trees": world.tree_count, "bushes": world.bush_count, "rocks": world.rock_count, "grass": world.grass_count, "flowers": world.flower_count}, "Default counts must be placed in full.")
 		_check(world.get_spawn_position().is_equal_approx(Vector3(0, 0.25, 0)), "Start glade must be level and clear.")
+		for kind in world.variant_counts:
+			var variants: Array = world.variant_counts[kind]
+			var total := 0
+			for count in variants:
+				total += count
+				_check(count > 0, "Each meadow must include all four " + kind + " silhouettes at normal density.")
+			_check(total == world.placed_counts[kind], "Variants must preserve the configured aggregate count.")
+		var old_variants: Dictionary = world.variant_counts.duplicate(true)
 		_check_spacing(world)
 		_check_slopes(world)
 		var letters: Array[Vector3] = world.get_letter_positions(10, Vector3.ZERO, 24.0)
@@ -42,6 +50,7 @@ func _run() -> void:
 		var old_obstacles: Array = world._obstacles.duplicate()
 		world.generate()
 		_check(world._heights == old_heights and world._obstacles == old_obstacles, "Fixed seed must reproduce the location.")
+		_check(world.variant_counts == old_variants, "Fixed seeds must also reproduce the chosen decoration variants.")
 		world.free()
 
 	var resized = generator_script.new()

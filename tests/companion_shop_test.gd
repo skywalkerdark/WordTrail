@@ -1,0 +1,179 @@
+extends SceneTree
+const CATALOG = preload("res://data/characters/companion_catalog.gd")
+var checks := 0
+var failures := 0
+
+
+func _initialize() -> void:
+	run.call_deferred()
+
+
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)
+
+
+func frames(count: int = 5) -> void:
+	for i in range(count): await physics_frame
+	await process_frame
+
+
+func nose_position(animator: Node) -> Vector3:
+	var skeleton: Skeleton3D = animator._skeleton
+	var head: int = animator._bones["head"]
+	for mesh in animator._model.find_children("*", "MeshInstance3D", true, false):
+		for surface in range(mesh.mesh.get_surface_count()):
+			var material = mesh.mesh.surface_get_material(surface)
+			if material == null: continue
+			var material_name: String = material.resource_name.to_lower()
+			var id: String = animator._actor.character_id
+			var muzzle := material_name.contains("nose") or (id == "capybara" and material_name.contains("muzzle shade")) or (id == "bunny" and material_name.contains("inner ears"))
+			if not muzzle: continue
+			var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var forward := -INF
+			for vertex in vertices: forward = maxf(forward, vertex.z)
+			var center := Vector3.ZERO
+			var count := 0
+			for vertex in vertices:
+				if vertex.z > forward - 0.04:
+					center += vertex
+					count += 1
+			center /= count
+			var rest_point: Vector3 = skeleton.global_transform.affine_inverse() * mesh.global_transform * center
+			return skeleton.global_transform * skeleton.get_bone_global_pose(head) * skeleton.get_bone_global_rest(head).affine_inverse() * rest_point
+	return Vector3(0, INF, 0)
+
+
+func run() -> void:
+	root.size = Vector2i(1280, 720)
+	var settings = root.get_node("GameSettings")
+	settings.storage_path = "res://.godot/verification/shop.cfg"
+	settings.set_option("sound_volume", 0.0)
+	settings.set_option("music_volume", 0.0)
+	var course = root.get_node("CourseProgress")
+	course.storage_path = "res://.godot/verification/shop-course.save"
+	course.persist_enabled = true
+	var progress = root.get_node("GameProgress")
+	progress.storage_path = "res://.godot/verification/shop-world.save"
+	progress.persist_enabled = false
+	course.reset_all()
+	check(course.owns_companion("fawn") and course.selected_companion() == "fawn", "The current fawn must remain the free starter.")
+	check(not course.purchase_companion("wolf") and not course.select_companion("wolf") and not course.purchase_companion("unknown"), "Unowned, unaffordable and unknown characters must never unlock.")
+	course.profile.wallet = 10000
+	check(course.purchase_companion("bunny"), "An affordable companion must be purchased.")
+	var balance: int = course.profile.wallet
+	check(balance == 8500 and course.selected_companion() == "bunny", "A purchase must debit the exact price and select the companion.")
+	check(not course.purchase_companion("bunny") and course.profile.wallet == balance, "Double taps must never charge twice.")
+	check(course.select_companion("fawn") and course.select_companion("bunny") and course.profile.wallet == balance, "Owned appearances must switch for free.")
+	course.flush()
+	check(course.reload_saved() and course.owns_companion("bunny") and course.selected_companion() == "bunny" and course.profile.wallet == balance, "Inventory, selection and wallet must survive a real reload.")
+	var malformed: Dictionary = course.profile.duplicate(true)
+	malformed.selected_companion = "wolf"
+	check(not course.validate(malformed), "A saved selection must belong to the inventory.")
+	malformed = course.profile.duplicate(true)
+	malformed.owned_companions.append("bunny")
+	check(not course.validate(malformed), "Duplicate inventory entries must be rejected.")
+	var legacy: Dictionary = course.profile.duplicate(true)
+	legacy.erase("owned_companions")
+	legacy.erase("selected_companion")
+	var file := FileAccess.open(course.storage_path, FileAccess.WRITE)
+	file.store_var(legacy)
+	file.close()
+	check(course.reload_saved() and course.profile.wallet == balance and course.selected_companion() == "fawn", "Old course saves must migrate without losing earned points.")
+	course.profile.wallet = 100000
+	var menu = load("res://scenes/main_menu.tscn").instantiate()
+	root.add_child(menu)
+	current_scene = menu
+	await frames(20)
+	check(menu._shop_button.get_global_rect().position.y > menu._wallet_panel.get_global_rect().end.y, "The shop button must sit below the wallet.")
+	menu._shop_button.pressed.emit()
+	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
+	var shop = menu._shop_menu
+	await frames()
+	var touch := InputEventScreenTouch.new()
+	touch.index = 0
+	touch.position = shop._scroll.get_global_rect().get_center()
+	touch.pressed = true
+	shop._input(touch)
+	await frames(1)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = touch.position - Vector2(0, 180)
+	shop._input(drag)
+	await frames(1)
+	touch.position = drag.position
+	touch.pressed = false
+	shop._input(touch)
+	check(shop._scroll.scroll_vertical > 0 and not shop._confirm.visible and course.profile.wallet == 100000, "A touch swipe must scroll without purchasing a card.")
+	shop._scroll.scroll_vertical = 0
+	shop._activate("wolf")
+	check(shop._confirm.visible and not course.owns_companion("wolf"), "Opening a purchase confirmation must not charge or unlock.")
+	menu._go_back()
+	check(shop.visible and not shop._confirm.visible, "Back must cancel a purchase before closing the shop.")
+	shop._activate("wolf")
+	shop._buy.pressed.emit()
+	check(course.owns_companion("wolf") and menu.get_node("Backdrop").player.character_id == "wolf", "A confirmed purchase must change the real menu character.")
+	var paid_balance: int = course.profile.wallet
+	shop._purchase()
+	check(course.profile.wallet == paid_balance, "Stale confirmation callbacks must not repeat a debit.")
+	menu._go_back()
+	check(menu._column.visible and not shop.visible, "Back must return to the main menu.")
+	course.restart_module(0)
+	check(course.owns_companion("wolf") and course.profile.wallet == paid_balance, "Resetting one module must preserve purchased friends and the wallet.")
+	course.start_level(0, 0)
+	menu._start_game(true)
+	await scene_changed
+	var active_game = current_scene
+	await frames(20)
+	check(active_game.player.character_id == "wolf" and active_game.lesson.state == active_game.RULES.State.PLAYING and active_game.get_node("Letters").get_child_count() == 10, "A purchased selection must enter a real course level with its normal letter wave.")
+	active_game.free()
+	current_scene = null
+	await frames()
+	# Exercise actual rigs in the same controller, including searching and a moving gait.
+	for item in CATALOG.ENTRIES:
+		var game = load("res://scenes/main.tscn").instantiate()
+		game.menu_preview = true
+		game.get_node("World").tree_count = 0
+		game.get_node("World").bush_count = 0
+		game.get_node("World").rock_count = 0
+		game.get_node("World").grass_count = 0
+		game.get_node("World").flower_count = 0
+		game.get_node("Fox").character_override = item.id
+		root.add_child(game)
+		current_scene = game
+		await frames(20)
+		var actor = game.player
+		var animator = actor.fox_animator
+		check(actor.character_id == item.id and animator._legs.size() == 4 and animator._bones.has("neck"), "Every companion must load its complete animated rig.")
+		actor.controls_enabled = true
+		Input.action_press("ui_up")
+		await frames(40)
+		Input.action_release("ui_up")
+		check(animator.movement_weight > 0.6 and actor.global_transform.is_finite(), "Every companion must run through the real movement controller.")
+		var finite := true
+		for i in range(animator._skeleton.get_bone_count()):
+			finite = finite and animator._skeleton.get_bone_pose(i).is_finite()
+		check(finite, "All animated bone transforms must stay finite.")
+		var upright_nose := nose_position(animator)
+		actor.set_tracking(true, 10.0)
+		await frames(90)
+		check(actor.tracking_active and animator._sniff_weight > 0.5, "Every companion must support the existing scent-search animation.")
+		var nose := nose_position(animator)
+		var clearance: float = nose.y - game.world.get_height_at(nose.x, nose.z)
+		check(is_finite(clearance) and clearance > 0.025 and nose.y < upright_nose.y, "Sniffing must lower the nose without burying the muzzle: %s, %.3f m" % [item.id, clearance])
+		game.free()
+		current_scene = null
+		await frames()
+	course.reset_all()
+	check(course.profile.wallet == 0 and course.profile.owned_companions == ["fawn"] and course.selected_companion() == "fawn", "A full progress reset must consistently reset the wallet and inventory.")
+	course.flush()
+	for voice in root.get_node("GameAudio").get_children():
+		if voice is AudioStreamPlayer:
+			voice.stream_paused = false
+			voice.stop()
+			voice.stream = null
+	await frames()
+	print("COMPANION SHOP TESTS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

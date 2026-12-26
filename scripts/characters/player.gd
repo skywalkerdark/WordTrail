@@ -23,6 +23,33 @@ const TRACKING_ROTATION_SPEED = 2.5
 @export var model_path: NodePath = ^"bake3d-fox-animated"
 @export var animator_path: NodePath = ^"FoxAnimator"
 
+## Only the active game scene uses the shop; original character scenes remain usable.
+@export var use_shop_character := false
+@export var character_override := ""
+var character_id := "fawn"
+const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
+
+
+func _enter_tree() -> void:
+	if not use_shop_character: return
+	character_id = character_override if not character_override.is_empty() else CourseProgress.selected_companion()
+	var item := COMPANIONS.entry(character_id)
+	if item.is_empty():
+		character_id = COMPANIONS.STARTER
+		return
+	if character_id == COMPANIONS.STARTER: return
+	var old_model := get_node(model_path)
+	remove_child(old_model)
+	old_model.free()
+	var model: Node3D = load(COMPANIONS.model_path(character_id)).instantiate()
+	model.name = "Model"
+	model.rotation.y = PI
+	model.scale = Vector3.ONE * item.scale
+	add_child(model)
+	move_child(model, 0)
+	get_node(animator_path).set_script(preload("res://scripts/characters/companion_animator.gd"))
+
+
 var camera_dragging = false
 var controls_enabled := true
 var tracking_active := false
