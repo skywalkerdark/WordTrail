@@ -10,7 +10,8 @@
     "license": "CC-BY-4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
     "source_url": "https://sketchfab.com/3d-models/realistic-stag-deer-animal-3d-model-free-f27d14c45f2848059377cb9d7d35334f",
-    "changes": "Normalized scale/orientation, reduced texture size, fitted skeleton and procedural animations."
+    "changes": "Normalized scale/orientation, reduced texture size, fitted skeleton and procedural animations.",
+    "author_url": "https://sketchfab.com/rt699448"
   },
   "generator": "tools/art/build_imported_companions.py",
   "triangles_original": 31006,

@@ -1,0 +1,14 @@
+{
+  "id": "rabbit",
+  "upload": "wild-rabbit-textured-animal.zip",
+  "entry": "source/rabbit.glb",
+  "sha256": "a49a2453c3517dd12737b6c6b3083e0aa8c37eaef5259040d232800dd297f2df",
+  "credit": {
+    "author": "iRahulRajput",
+    "author_url": "https://sketchfab.com/rt699448",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
+    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations."
+  }
+}

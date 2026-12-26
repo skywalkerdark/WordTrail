@@ -55,6 +55,11 @@
   },
   "triangles_original": 335259,
   "credit": {
-    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
+    "author": "iRahulRajput",
+    "author_url": "https://sketchfab.com/rt699448",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations."
   }
 }

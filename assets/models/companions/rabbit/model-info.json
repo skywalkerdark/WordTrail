@@ -142,5 +142,13 @@
     "assets\\models\\companions\\bunny\\source\\bunny.blend": "12dc9b96d0364a05746c94a8f6b76f06383a1be7fcaa8177b1265b1b6cdb4490",
     "assets\\models\\fox\\bake3d-fox-animated.glb": "aebb175a0c5dfb89329b6d73945820c74d5515f3a0d58036f129f80350eb02c2",
     "scripts\\characters\\fox_animator.gd": "0ec499dac63f16a63dd8cb10e694f2b9accc5b3de19167cb6d4b67e881fe22a6"
+  },
+  "credit": {
+    "author": "iRahulRajput",
+    "author_url": "https://sketchfab.com/rt699448",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
+    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations."
   }
 }

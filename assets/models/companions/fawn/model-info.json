@@ -6,7 +6,12 @@
   "upload": "chital-deer-animal-3d-model-free.zip",
   "upload_glb_sha256": "2f62b5fa753a0557b6af176b73d9c034b37812641a595a3285cfe921c012e9e4",
   "credit": {
-    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
+    "author": "iRahulRajput",
+    "author_url": "https://sketchfab.com/rt699448",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations."
   },
   "generator": "tools/art/build_imported_companions.py",
   "triangles_original": 31546,

@@ -313,6 +313,7 @@ report = {
     'id': 'rabbit', 'generation': 'aligned_rigged_user_wild_rabbit_v2',
     'source': SOURCE.relative_to(ROOT).as_posix(),
     'source_sha256': hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+    'credit': json.loads((SOURCE.parent / 'provenance.json').read_text(encoding='utf-8'))['credit'],
     'generator': 'tools/art/build_rabbit.py',
     'triangles': len(skin.data.loop_triangles), 'vertices_blender': len(skin.data.vertices),
     'bones': names, 'max_weights_per_vertex': 4,
