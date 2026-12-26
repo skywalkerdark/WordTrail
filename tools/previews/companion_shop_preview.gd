@@ -63,7 +63,7 @@ func run() -> void:
 		if global.end.x > menu._shop_menu.size.x - 20:
 			push_error("Shop card overflows the viewport")
 			failures += 1
-	menu._shop_menu._activate("fox")
+	menu._shop_menu._activate("fawn")
 	await frames()
 	await capture("confirm")
 	menu._shop_menu._buy.pressed.emit()
@@ -71,7 +71,7 @@ func run() -> void:
 	await capture("purchased")
 	menu._go_back()
 	await frames()
-	await capture("fox-main")
+	await capture("fawn-main")
 	root.size = Vector2i(960, 540)
 	menu._shop_button.pressed.emit()
 	await frames()

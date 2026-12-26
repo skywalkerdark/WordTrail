@@ -26,7 +26,7 @@ const TRACKING_ROTATION_SPEED = 2.5
 ## Only the active game scene uses the shop; original character scenes remain usable.
 @export var use_shop_character := false
 @export var character_override := ""
-var character_id := "fawn"
+var character_id := "fox"
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 
 
@@ -36,8 +36,9 @@ func _enter_tree() -> void:
 	var item := COMPANIONS.entry(character_id)
 	if item.is_empty():
 		character_id = COMPANIONS.STARTER
-		return
-	if character_id == COMPANIONS.STARTER: return
+		item = COMPANIONS.entry(character_id)
+	# The packed scene contains the fawn, independently of the free starter.
+	if character_id == "fawn": return
 	var old_model := get_node(model_path)
 	remove_child(old_model)
 	old_model.free()

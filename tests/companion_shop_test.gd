@@ -59,14 +59,14 @@ func run() -> void:
 	progress.storage_path = "res://.godot/verification/shop-world.save"
 	progress.persist_enabled = false
 	course.reset_all()
-	check(course.owns_companion("fawn") and course.selected_companion() == "fawn", "The current fawn must remain the free starter.")
+	check(course.owns_companion("fox") and course.selected_companion() == "fox" and CATALOG.entry("fox").price == 0 and not course.owns_companion("fawn"), "Fox must be the free starter; fawn must be a shop companion.")
 	check(not course.purchase_companion("wolf") and not course.select_companion("wolf") and not course.purchase_companion("unknown"), "Unowned, unaffordable and unknown characters must never unlock.")
 	course.profile.wallet = 10000
 	check(course.purchase_companion("bunny"), "An affordable companion must be purchased.")
 	var balance: int = course.profile.wallet
 	check(balance == 8500 and course.selected_companion() == "bunny", "A purchase must debit the exact price and select the companion.")
 	check(not course.purchase_companion("bunny") and course.profile.wallet == balance, "Double taps must never charge twice.")
-	check(course.select_companion("fawn") and course.select_companion("bunny") and course.profile.wallet == balance, "Owned appearances must switch for free.")
+	check(course.select_companion("fox") and course.select_companion("bunny") and course.profile.wallet == balance, "Owned appearances must switch for free.")
 	course.flush()
 	check(course.reload_saved() and course.owns_companion("bunny") and course.selected_companion() == "bunny" and course.profile.wallet == balance, "Inventory, selection and wallet must survive a real reload.")
 	var malformed: Dictionary = course.profile.duplicate(true)
@@ -78,15 +78,30 @@ func run() -> void:
 	var legacy: Dictionary = course.profile.duplicate(true)
 	legacy.erase("owned_companions")
 	legacy.erase("selected_companion")
+	legacy.erase("companion_starter")
 	var file := FileAccess.open(course.storage_path, FileAccess.WRITE)
 	file.store_var(legacy)
 	file.close()
-	check(course.reload_saved() and course.profile.wallet == balance and course.selected_companion() == "fawn", "Old course saves must migrate without losing earned points.")
+	check(course.reload_saved() and course.profile.wallet == balance and course.selected_companion() == "fox", "Old course saves must migrate without losing earned points.")
+	var old_shop: Dictionary = course.profile.duplicate(true)
+	old_shop.erase("companion_starter")
+	old_shop.owned_companions = ["fawn", "bunny"]
+	old_shop.selected_companion = "fawn"
+	var old_modules: Array = old_shop.modules.duplicate(true)
+	file = FileAccess.open(course.storage_path, FileAccess.WRITE)
+	file.store_var(old_shop)
+	file.close()
+	check(course.reload_saved() and course.selected_companion() == "fox" and course.owns_companion("fawn") and course.owns_companion("bunny") and course.owns_companion("fox") and course.profile.wallet == balance and course.profile.modules == old_modules, "The previous shop starter must migrate to fox without losing friends, course progress or points.")
+	check(course.select_companion("fawn"), "The retained fawn must remain selectable after migration.")
+	course.flush()
+	check(course.reload_saved() and course.selected_companion() == "fawn", "Migration must run only once and preserve later explicit fawn selections.")
+	course.select_companion("fox")
 	course.profile.wallet = 100000
 	var menu = load("res://scenes/main_menu.tscn").instantiate()
 	root.add_child(menu)
 	current_scene = menu
 	await frames(20)
+	check(menu.get_node("Backdrop").player.character_id == "fox" and menu.get_node("Backdrop").player.has_node("Model/CompanionRig"), "A fresh menu must render the fox model rather than just rename the fawn.")
 	check(menu._shop_button.get_global_rect().position.y > menu._wallet_panel.get_global_rect().end.y, "The shop button must sit below the wallet.")
 	menu._shop_button.pressed.emit()
 	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
@@ -167,7 +182,7 @@ func run() -> void:
 		current_scene = null
 		await frames()
 	course.reset_all()
-	check(course.profile.wallet == 0 and course.profile.owned_companions == ["fawn"] and course.selected_companion() == "fawn", "A full progress reset must consistently reset the wallet and inventory.")
+	check(course.profile.wallet == 0 and course.profile.owned_companions == ["fox"] and course.selected_companion() == "fox", "A full progress reset must consistently reset the wallet and inventory.")
 	course.flush()
 	for voice in root.get_node("GameAudio").get_children():
 		if voice is AudioStreamPlayer:

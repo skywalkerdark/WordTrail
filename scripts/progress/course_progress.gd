@@ -30,7 +30,8 @@ func _empty_profile() -> Dictionary:
 	for i in range(BANK.MODULES.size()):
 		modules.append(_empty_module(i))
 	return {"version": VERSION, "wallet": 0, "modules": modules,
-		"owned_companions": [COMPANIONS.STARTER], "selected_companion": COMPANIONS.STARTER}
+		"owned_companions": [COMPANIONS.STARTER], "selected_companion": COMPANIONS.STARTER,
+		"companion_starter": COMPANIONS.STARTER}
 
 
 func owns_companion(id: String) -> bool:
@@ -288,6 +289,13 @@ func _read(path: String) -> Dictionary:
 	if not value.has("owned_companions"):
 		value.owned_companions = [COMPANIONS.STARTER]
 		value.selected_companion = COMPANIONS.STARTER
+	elif not value.has("companion_starter"):
+		# Upgrade the old free fawn once; retain every acquired friend and point.
+		if not value.owned_companions.has(COMPANIONS.STARTER):
+			value.owned_companions.append(COMPANIONS.STARTER)
+		if value.selected_companion == "fawn":
+			value.selected_companion = COMPANIONS.STARTER
+	value.companion_starter = COMPANIONS.STARTER
 	return value
 
 
@@ -301,7 +309,9 @@ static func validate(data: Dictionary) -> bool:
 		for id in owned:
 			if not (id is String) or COMPANIONS.entry(id).is_empty() or seen_companions.has(id): return false
 			seen_companions[id] = true
-		if not seen_companions.has(COMPANIONS.STARTER) or not (data.get("selected_companion") is String) or not seen_companions.has(data.selected_companion): return false
+		var legacy_starter := not data.has("companion_starter") and seen_companions.has("fawn")
+		if not (seen_companions.has(COMPANIONS.STARTER) or legacy_starter) or not (data.get("selected_companion") is String) or not seen_companions.has(data.selected_companion): return false
+	if data.has("companion_starter") and (data.companion_starter != COMPANIONS.STARTER or not data.has("owned_companions")): return false
 	for i in range(10):
 		var record = data.modules[i]
 		if not (record is Dictionary) or not (record.get("order") is Array) or record.order.size() != 10 or not (record.get("scores") is Dictionary):

@@ -27,6 +27,8 @@ func _preview() -> void:
 	root.get_node("CourseProgress").storage_path = "res://.godot/verification/fawn-preview-course.save"
 	root.get_node("GameProgress").storage_path = "res://.godot/verification/fawn-preview-world.save"
 	root.get_node("GameSettings").storage_path = "res://.godot/verification/fawn-preview.cfg"
+	root.get_node("CourseProgress").profile.owned_companions.append("fawn")
+	root.get_node("CourseProgress").select_companion("fawn")
 	root.get_node("CourseProgress").start_level(0, 0)
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game.get_node("World").generation_seed = 42

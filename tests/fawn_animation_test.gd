@@ -24,6 +24,7 @@ func _run() -> void:
 	root.get_node("CourseProgress").storage_path = "res://.godot/verification/fawn-course.save"
 	root.get_node("GameProgress").storage_path = "res://.godot/verification/fawn-world.save"
 	game = load("res://scenes/main.tscn").instantiate()
+	game.get_node("Fox").character_override = "fawn"
 	var world := game.get_node("World")
 	world.generation_seed = 42
 	world.hill_height = 0.0
