@@ -205,7 +205,7 @@ func run() -> void:
 		game.free()
 		current_scene = null
 		await frames()
-	# Old profiles can own all fifteen models. Never reject them or wipe the course.
+	# Profiles already past the playtest reset can retain historical inventories.
 	var old_inventory: Array = []
 	for item in CATALOG.ENTRIES: old_inventory.append(item.id)
 	var archived: Dictionary = course.profile.duplicate(true)

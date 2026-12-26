@@ -5,6 +5,7 @@ signal save_failed(error: int)
 const BANK = preload("res://data/words/romanian_bank.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
+const SHOP_INVENTORY_REVISION := 1
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 var storage_path := "user://course.save"
@@ -17,6 +18,7 @@ var _pending: Dictionary = {}
 var _task := -1
 var _job: RefCounted
 var _write_failed := false
+var _inventory_migrated := false
 
 
 func _ready() -> void:
@@ -31,6 +33,7 @@ func _empty_profile() -> Dictionary:
 	for i in range(BANK.MODULES.size()):
 		modules.append(_empty_module(i))
 	return {"version": VERSION, "wallet": 0, "modules": modules,
+		"shop_inventory_revision": SHOP_INVENTORY_REVISION,
 		"owned_companions": [COMPANIONS.STARTER], "selected_companion": COMPANIONS.STARTER,
 		"companion_starter": COMPANIONS.STARTER,
 		"owned_locations": LOCATIONS.initial_owned(), "selected_location": LOCATIONS.DEFAULT}
@@ -298,12 +301,14 @@ func flush() -> void:
 
 func reload_saved() -> bool:
 	flush()
+	_inventory_migrated = false
 	var saved := _read(storage_path)
 	if saved.is_empty():
 		saved = _read(storage_path + ".bak")
 	profile = _empty_profile() if saved.is_empty() else saved
 	selection = {}
-	changed.emit()
+	if _inventory_migrated: _commit()
+	else: changed.emit()
 	return not saved.is_empty()
 
 
@@ -335,12 +340,23 @@ func _read(path: String) -> Dictionary:
 	else:
 		for id in LOCATIONS.initial_owned():
 			if not value.owned_locations.has(id): value.owned_locations.append(id)
+	if value.get("shop_inventory_revision", 0) < SHOP_INVENTORY_REVISION:
+		# End the all-owned playtest once. Course, wallet and session data survive.
+		value.owned_companions = [COMPANIONS.STARTER]
+		value.selected_companion = COMPANIONS.STARTER
+		value.owned_locations = LOCATIONS.initial_owned()
+		value.selected_location = LOCATIONS.DEFAULT
+		value.shop_inventory_revision = SHOP_INVENTORY_REVISION
+		_inventory_migrated = true
 	return value
 
 
 static func validate(data: Dictionary) -> bool:
 	if data.get("version") != VERSION or not (data.get("wallet") is int) or data.wallet < 0 or not (data.get("modules") is Array) or data.modules.size() != 10:
 		return false
+	if data.has("shop_inventory_revision"):
+		var revision = data.shop_inventory_revision
+		if not (revision is int) or revision < 0 or revision > SHOP_INVENTORY_REVISION: return false
 	if data.has("owned_companions") or data.has("selected_companion"):
 		var owned = data.get("owned_companions")
 		if not (owned is Array) or owned.is_empty() or owned.size() > COMPANIONS.ENTRIES.size(): return false
