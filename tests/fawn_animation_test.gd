@@ -1,5 +1,5 @@
 extends SceneTree
-## Keep the active organic fawn functional with its skinned mesh and gameplay states.
+## Keep the imported spotted fawn functional with its skinned mesh and gameplay states.
 var checks := 0
 var failures := 0
 var game: Node3D

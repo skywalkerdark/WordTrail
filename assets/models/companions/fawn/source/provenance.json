@@ -1,0 +1,60 @@
+{
+  "id": "fawn",
+  "upload": "chital-deer-animal-3d-model-free.zip",
+  "entry": "source/Meshy_AI_Spotted_Fawn_1020023618_texture.glb",
+  "sha256": "2f62b5fa753a0557b6af176b73d9c034b37812641a595a3285cfe921c012e9e4",
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        8192,
+        8192
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "roughness",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "normal",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    }
+  ],
+  "normalization": {
+    "yaw_degrees": 0.0,
+    "source_min": [
+      -0.15991200506687164,
+      -0.46899399161338806,
+      -0.4753420054912567
+    ],
+    "source_max": [
+      0.15747100114822388,
+      0.47241199016571045,
+      0.4753420054912567
+    ],
+    "height": 1.0,
+    "forward": "Blender -Y / glTF +Z"
+  },
+  "triangles_original": 31546,
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  }
+}

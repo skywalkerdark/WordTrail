@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/player.gd" id="1_player"]
-[ext_resource type="PackedScene" path="res://assets/models/fawn_organic/fawn_rigged.glb" id="2_model"]
+[ext_resource type="PackedScene" path="res://assets/models/companions/fawn/fawn.glb" id="2_model"]
 [ext_resource type="Script" path="res://scripts/characters/fawn_animator.gd" id="3_animator"]
 [ext_resource type="Script" path="res://scripts/camera/follow_camera.gd" id="4_camera"]
 [ext_resource type="Script" path="res://scripts/audio/fox_audio.gd" id="5_audio"]

@@ -1,0 +1,38 @@
+{
+  "id": "doe",
+  "upload": "low-poly-chital-deer-animal-3d-model-free.zip",
+  "entry": "source/35cfe10-21T075746_484.glb",
+  "sha256": "ae67a8e2c00fbf468adee9d659c4a6ca1f919fc9c1e0c5d59c82bec9bf219d49",
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "normalization": {
+    "yaw_degrees": -90.0,
+    "source_min": [
+      -0.2632141709327698,
+      -0.5,
+      0.0
+    ],
+    "source_max": [
+      0.2632141709327698,
+      0.5,
+      1.0
+    ],
+    "height": 1.0,
+    "forward": "Blender -Y / glTF +Z"
+  },
+  "triangles_original": 19528,
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  }
+}

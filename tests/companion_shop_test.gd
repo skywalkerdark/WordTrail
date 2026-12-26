@@ -23,12 +23,17 @@ func frames(count: int = 5) -> void:
 func nose_position(animator: Node) -> Vector3:
 	var skeleton: Skeleton3D = animator._skeleton
 	var head: int = animator._bones["head"]
+	var id: String = animator.get_parent().character_id
+	if CATALOG.entry(id).get("imported", false):
+		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/companions/%s/model-info.json" % id))
+		var p: Array = info.nose_reference_godot
+		var rest := Vector3(p[0], p[1], p[2])
+		return skeleton.global_transform * skeleton.get_bone_global_pose(head) * skeleton.get_bone_global_rest(head).affine_inverse() * rest
 	for mesh in animator._model.find_children("*", "MeshInstance3D", true, false):
 		for surface in range(mesh.mesh.get_surface_count()):
 			var material = mesh.mesh.surface_get_material(surface)
 			if material == null: continue
 			var material_name: String = material.resource_name.to_lower()
-			var id: String = animator._actor.character_id
 			var muzzle := material_name.contains("nose") or (id == "capybara" and material_name.contains("muzzle shade")) or (id == "bunny" and material_name.contains("inner ears")) or id == "rabbit"
 			if not muzzle: continue
 			var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]

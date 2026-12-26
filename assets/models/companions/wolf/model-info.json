@@ -1,37 +1,124 @@
 {
   "id": "wolf",
-  "triangles": 20912,
+  "generation": "rigged_user_import",
+  "source": "source/wolf_original.glb",
+  "source_sha256": "d0f70021bc182707f67f66a99f06bda4c9d6e0701832b68288b146e60a463de8",
+  "upload": "midium-poly-wolf-animal-3d-model-free.zip",
+  "upload_glb_sha256": "e4dc8497dcd2a4003d79fedc686167696dc0205cec7d2cd5b0a49618d79d67f6",
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  },
+  "generator": "tools/art/build_imported_companions.py",
+  "triangles_original": 335259,
+  "triangles": 35000,
   "bones": [
     "root",
     "spine",
     "chest",
     "neck",
     "head",
-    "tail",
-    "ear_base.R",
-    "ear_tip.R",
     "ear_base.L",
     "ear_tip.L",
-    "front_upper.R",
-    "front_shin.R",
-    "front_foot.R",
+    "ear_base.R",
+    "ear_tip.R",
     "front_upper.L",
     "front_shin.L",
     "front_foot.L",
-    "hind_thigh.R",
-    "hind_shin.R",
-    "hind_foot.R",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "tail",
     "hind_thigh.L",
     "hind_shin.L",
-    "hind_foot.L"
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R"
   ],
-  "continuous_skin": true,
   "max_weights_per_vertex": 4,
   "weight_sum_error": 2.220446049250313e-16,
   "dimensions_blender_metres": [
-    0.6473,
-    1.9642,
-    1.4359
+    1.0211892127990723,
+    2.101252555847168,
+    1.403732180595398
   ],
-  "generator": "tools/art/build_organic_companions.py"
+  "nose_reference_godot": [
+    0.0,
+    0.8959999999999999,
+    0.952
+  ],
+  "feet_blender_normalized": [
+    [
+      0.08654332448963806,
+      -0.31151449950681076,
+      0.05
+    ],
+    [
+      -0.33032362637460994,
+      -0.2923720190506541,
+      0.05
+    ],
+    [
+      0.2450368140649401,
+      0.31839771109522996,
+      0.05
+    ],
+    [
+      -0.21295584056914016,
+      0.4438721829456777,
+      0.05
+    ]
+  ],
+  "alignment": {
+    "body": [
+      -30,
+      0.09,
+      0.16
+    ],
+    "head": [
+      0,
+      -0.25,
+      -0.469
+    ],
+    "neck_blend_y": [
+      -0.1,
+      -0.4
+    ]
+  },
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        8192,
+        8192
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "roughness",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "normal",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    }
+  ],
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
 }

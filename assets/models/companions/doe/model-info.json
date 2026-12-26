@@ -1,0 +1,102 @@
+{
+  "id": "doe",
+  "generation": "rigged_user_import",
+  "source": "source/doe_original.glb",
+  "source_sha256": "5eb71277e885450827b3744dad1ccd82c8655e8c422e73695b4b074589c4cddf",
+  "upload": "low-poly-chital-deer-animal-3d-model-free.zip",
+  "upload_glb_sha256": "ae67a8e2c00fbf468adee9d659c4a6ca1f919fc9c1e0c5d59c82bec9bf219d49",
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  },
+  "generator": "tools/art/build_imported_companions.py",
+  "triangles_original": 19528,
+  "triangles": 19528,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "tail",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R"
+  ],
+  "max_weights_per_vertex": 4,
+  "weight_sum_error": 2.220446049250313e-16,
+  "dimensions_blender_metres": [
+    0.7955531477928162,
+    1.669283390045166,
+    1.6500000953674316
+  ],
+  "nose_reference_godot": [
+    0.0,
+    1.2705,
+    0.8744999999999999
+  ],
+  "feet_blender_normalized": [
+    [
+      0.06207824027456588,
+      -0.12299283833463936,
+      0.035
+    ],
+    [
+      -0.14561565461421924,
+      -0.09416706180916279,
+      0.035
+    ],
+    [
+      0.1346792196330295,
+      0.33389432381766815,
+      0.035
+    ],
+    [
+      -0.2042292553399862,
+      0.44020258943120666,
+      0.035
+    ]
+  ],
+  "alignment": {
+    "body": [
+      10,
+      0.015,
+      0.149
+    ],
+    "head": [
+      -24,
+      0.0075,
+      -0.396
+    ],
+    "neck_blend_y": [
+      -0.13,
+      -0.31
+    ]
+  },
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
+}

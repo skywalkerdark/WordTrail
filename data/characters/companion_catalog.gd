@@ -5,10 +5,14 @@ const ENTRIES := [
 	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 3.0},
 	{"id": "bunny", "name": "Зайчик", "price": 1500, "scale": 0.85},
 	{"id": "rabbit", "name": "Кролик", "price": 1500, "scale": 0.85},
-	{"id": "fawn", "name": "Оленятко", "price": 2500, "scale": 0.8},
+	{"id": "fawn", "name": "Оленятко", "price": 2500, "scale": 0.8, "imported": true},
+	{"id": "doe", "name": "Олениця", "price": 3000, "scale": 0.85, "imported": true},
+	{"id": "stag", "name": "Олень", "price": 6000, "scale": 0.85, "imported": true},
+	{"id": "rat", "name": "Щурик", "price": 2000, "scale": 1.0, "imported": true},
+	{"id": "mouflon", "name": "Муфлон", "price": 5000, "scale": 1.0, "imported": true},
 	{"id": "squirrel", "name": "Білочка", "price": 3500, "scale": 0.9},
 	{"id": "capybara", "name": "Капібара", "price": 4500, "scale": 1.1},
-	{"id": "wolf", "name": "Вовченя", "price": 5500, "scale": 1.0},
+	{"id": "wolf", "name": "Вовченя", "price": 5500, "scale": 1.0, "imported": true},
 	{"id": "bear_cub", "name": "Ведмежатко", "price": 6500, "scale": 1.0},
 	{"id": "monkey", "name": "Мавпеня", "price": 7500, "scale": 0.95},
 	{"id": "panda", "name": "Панденя", "price": 8500, "scale": 1.0},
@@ -24,7 +28,7 @@ static func entry(id: String) -> Dictionary:
 
 static func model_path(id: String) -> String:
 	if id == "fox": return "res://assets/models/fox/bake3d-fox-animated.glb"
-	return "res://assets/models/fawn_organic/fawn_rigged.glb" if id == "fawn" else "res://assets/models/companions/%s/%s.glb" % [id, id]
+	return "res://assets/models/companions/%s/%s.glb" % [id, id]
 
 
 static func portrait_path(id: String) -> String:

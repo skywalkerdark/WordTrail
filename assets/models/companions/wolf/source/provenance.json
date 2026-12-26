@@ -1,0 +1,60 @@
+{
+  "id": "wolf",
+  "upload": "midium-poly-wolf-animal-3d-model-free.zip",
+  "entry": "source/kiu_1015162433_texture.glb",
+  "sha256": "e4dc8497dcd2a4003d79fedc686167696dc0205cec7d2cd5b0a49618d79d67f6",
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        8192,
+        8192
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "roughness",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "normal",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    }
+  ],
+  "normalization": {
+    "yaw_degrees": 0.0,
+    "source_min": [
+      -0.7346000075340271,
+      -1.0,
+      -0.721327006816864
+    ],
+    "source_max": [
+      0.7346000075340271,
+      1.0,
+      0.721327006816864
+    ],
+    "height": 1.0,
+    "forward": "Blender -Y / glTF +Z"
+  },
+  "triangles_original": 335259,
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  }
+}

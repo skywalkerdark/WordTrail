@@ -1,0 +1,106 @@
+{
+  "id": "stag",
+  "generation": "rigged_user_import",
+  "source": "source/stag_original.glb",
+  "source_sha256": "0934cc0084e03575f379a78b14f76611c9d881fb7050a7d7bc88d582f068a62c",
+  "upload": "realistic_stag_deer_animal_3d_model_free.glb",
+  "upload_glb_sha256": "c7709af1eb505505ed6eae0bb8fcde1a280dfa4b64deae257d3407de9d1ce686",
+  "credit": {
+    "author": "iRahulRajput",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://sketchfab.com/3d-models/realistic-stag-deer-animal-3d-model-free-f27d14c45f2848059377cb9d7d35334f",
+    "changes": "Normalized scale/orientation, reduced texture size, fitted skeleton and procedural animations."
+  },
+  "generator": "tools/art/build_imported_companions.py",
+  "triangles_original": 31006,
+  "triangles": 30987,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "tail",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R"
+  ],
+  "max_weights_per_vertex": 4,
+  "weight_sum_error": 2.220446049250313e-16,
+  "dimensions_blender_metres": [
+    0.7690725326538086,
+    1.6783013343811035,
+    2.0
+  ],
+  "nose_reference_godot": [
+    0.0,
+    1.24,
+    0.82
+  ],
+  "feet_blender_normalized": [
+    [
+      0.07731527637690305,
+      -0.12335117161273956,
+      0.025
+    ],
+    [
+      -0.06630972867831589,
+      -0.07376647368073463,
+      0.025
+    ],
+    [
+      0.08000212058424949,
+      0.3502689003944397,
+      0.025
+    ],
+    [
+      -0.06484356440603734,
+      0.2909134328365326,
+      0.025
+    ]
+  ],
+  "alignment": {
+    "body": [
+      0,
+      0.005,
+      0.137
+    ],
+    "head": [
+      22,
+      0.0625,
+      -0.354
+    ],
+    "neck_blend_y": [
+      -0.15,
+      -0.28
+    ]
+  },
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
+}

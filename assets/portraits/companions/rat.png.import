@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cs62sj7gfs886"
-path="res://.godot/imported/wolf_coat.png-f2e2aaf4ddd1a9d791a87dd59712d845.ctex"
+uid="uid://665mkug4ymve"
+path="res://.godot/imported/rat.png-d67e53a0eaf7a344bf441661f3cce21a.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "c6934dcf6c973a61f86cc794a5bc0aa2"
 }
 
 [deps]
 
-source_file="res://assets/models/companions/wolf/wolf_coat.png"
-dest_files=["res://.godot/imported/wolf_coat.png-f2e2aaf4ddd1a9d791a87dd59712d845.ctex"]
+source_file="res://assets/portraits/companions/rat.png"
+dest_files=["res://.godot/imported/rat.png-d67e53a0eaf7a344bf441661f3cce21a.ctex"]
 
 [params]
 
@@ -26,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

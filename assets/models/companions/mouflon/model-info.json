@@ -1,0 +1,102 @@
+{
+  "id": "mouflon",
+  "generation": "rigged_user_import",
+  "source": "source/mouflon_original.glb",
+  "source_sha256": "95c8f6d746824f0e9575c10b09b73d2ffe3f53c32109510ce8bb8d1df18c247c",
+  "upload": "wild-sheep-animal-3d-model-free.zip",
+  "upload_glb_sha256": "46513d84c2cc2506c4769073265d304524c195d2f8bf2e5ce8411bf1ebb54592",
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  },
+  "generator": "tools/art/build_imported_companions.py",
+  "triangles_original": 19004,
+  "triangles": 19004,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "tail",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R"
+  ],
+  "max_weights_per_vertex": 4,
+  "weight_sum_error": 2.220446049250313e-16,
+  "dimensions_blender_metres": [
+    0.8053805232048035,
+    1.961418867111206,
+    1.399999976158142
+  ],
+  "nose_reference_godot": [
+    0.0,
+    0.952,
+    1.022
+  ],
+  "feet_blender_normalized": [
+    [
+      0.045109115077175264,
+      -0.37054759421273953,
+      0.035
+    ],
+    [
+      -0.07400338217310151,
+      -0.18420667310649072,
+      0.035
+    ],
+    [
+      0.1371507429287423,
+      0.4925403658576297,
+      0.035
+    ],
+    [
+      -0.10879767670766896,
+      0.44238650100990873,
+      0.035
+    ]
+  ],
+  "alignment": {
+    "body": [
+      -11,
+      0.095,
+      0.142
+    ],
+    "head": [
+      -4,
+      -0.09,
+      -0.611
+    ],
+    "neck_blend_y": [
+      -0.24,
+      -0.48
+    ]
+  },
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
+}

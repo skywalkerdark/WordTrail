@@ -59,6 +59,17 @@ func _ready() -> void:
 	_grid.add_theme_constant_override("v_separation", 18)
 	scroll.add_child(_grid)
 	for item in CATALOG.ENTRIES: _add_card(item)
+	var credits := HBoxContainer.new()
+	credits.alignment = BoxContainer.ALIGNMENT_CENTER
+	credits.add_theme_constant_override("separation", 12)
+	column.add_child(credits)
+	credits.add_child(UI.label("Модель оленя: iRahulRajput ·", 15, Color("c3d5b6")))
+	var author := LinkButton.new()
+	author.text = "CC BY 4.0 · Автор і ліцензія"
+	author.add_theme_font_size_override("font_size", 15)
+	author.tooltip_text = "Модель нормалізовано, текстури зменшено, додано скелет та ігрові анімації."
+	credits.add_child(author)
+	author.pressed.connect(_show_model_credits)
 	_build_confirmation()
 	resized.connect(_resize)
 	CourseProgress.changed.connect(_refresh)
@@ -240,3 +251,15 @@ func go_back() -> void:
 	CourseProgress.flush()
 	hide()
 	closed.emit()
+
+
+func _show_model_credits() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "Автори моделей"
+	dialog.dialog_text = "Олень — iRahulRajput\nRealistic (Stag) Deer animal 3d model free\n\nCC BY 4.0 — creativecommons.org/licenses/by/4.0/\n\nЗміни WordTrail: масштаб і напрямок, текстури,\nскелет, прив’язка шкіри та ігрові анімації."
+	dialog.add_button("Джерело моделі", false, "source")
+	dialog.custom_action.connect(func(_action): OS.shell_open("https://sketchfab.com/3d-models/realistic-stag-deer-animal-3d-model-free-f27d14c45f2848059377cb9d7d35334f"))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()

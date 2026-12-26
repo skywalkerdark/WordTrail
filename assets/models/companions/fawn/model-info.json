@@ -1,0 +1,124 @@
+{
+  "id": "fawn",
+  "generation": "rigged_user_import",
+  "source": "source/fawn_original.glb",
+  "source_sha256": "09de1aec993e33224d617e255e034a9389ee9939f5b114cad9fc5cb0a1ac790d",
+  "upload": "chital-deer-animal-3d-model-free.zip",
+  "upload_glb_sha256": "2f62b5fa753a0557b6af176b73d9c034b37812641a595a3285cfe921c012e9e4",
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  },
+  "generator": "tools/art/build_imported_companions.py",
+  "triangles_original": 31546,
+  "triangles": 31546,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "tail",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R"
+  ],
+  "max_weights_per_vertex": 4,
+  "weight_sum_error": 2.220446049250313e-16,
+  "dimensions_blender_metres": [
+    0.563592791557312,
+    1.6630463600158691,
+    1.6500000953674316
+  ],
+  "nose_reference_godot": [
+    0.0,
+    1.287,
+    0.891
+  ],
+  "feet_blender_normalized": [
+    [
+      0.10886339828372002,
+      -0.10220851004123689,
+      0.035
+    ],
+    [
+      -0.10737956274300814,
+      -0.09040827061980963,
+      0.035
+    ],
+    [
+      0.10989055767655373,
+      0.34264224767684937,
+      0.035
+    ],
+    [
+      -0.12108009472489356,
+      0.458397313952446,
+      0.035
+    ]
+  ],
+  "alignment": {
+    "body": [
+      0,
+      0.0275,
+      0.155
+    ],
+    "head": [
+      -35,
+      -0.075,
+      -0.399
+    ],
+    "neck_blend_y": [
+      -0.14,
+      -0.31
+    ]
+  },
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        8192,
+        8192
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "name": "roughness",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "name": "normal",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        1024,
+        1024
+      ]
+    }
+  ],
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
+}

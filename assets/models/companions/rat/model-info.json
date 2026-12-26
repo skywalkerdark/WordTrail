@@ -1,0 +1,102 @@
+{
+  "id": "rat",
+  "generation": "rigged_user_import",
+  "source": "source/rat_original.glb",
+  "source_sha256": "4b1e91a18bfffa9fb3e99c0f4c58cc3ae856b25bdabb8e7f71ef3e9fa7c78ef1",
+  "upload": "low-poly-realistic-rat-3d-model-free.zip",
+  "upload_glb_sha256": "08b801d92636352f637d08c5121ffe163ffe4df5b537832dd91c69f9cb450d6b",
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  },
+  "generator": "tools/art/build_imported_companions.py",
+  "triangles_original": 17918,
+  "triangles": 17918,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "tail",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R"
+  ],
+  "max_weights_per_vertex": 4,
+  "weight_sum_error": 2.220446049250313e-16,
+  "dimensions_blender_metres": [
+    1.1997312307357788,
+    1.2745685577392578,
+    1.1000001430511475
+  ],
+  "nose_reference_godot": [
+    0.0,
+    0.924,
+    0.462
+  ],
+  "feet_blender_normalized": [
+    [
+      0.14,
+      -0.13,
+      0.28
+    ],
+    [
+      -0.14,
+      -0.13,
+      0.28
+    ],
+    [
+      0.17,
+      0.03,
+      0.035
+    ],
+    [
+      -0.17,
+      0.03,
+      0.035
+    ]
+  ],
+  "alignment": {
+    "body": [
+      0,
+      -0.26,
+      0.15
+    ],
+    "head": [
+      0,
+      -0.26,
+      -0.3
+    ],
+    "neck_blend_y": [
+      -0.1,
+      -0.23
+    ]
+  },
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "animation": "Neutral Idle; anatomical runtime IK for gameplay."
+}

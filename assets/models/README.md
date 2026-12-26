@@ -1,70 +1,77 @@
-# Библиотека животных WordTrail
+# Модели животных WordTrail
 
-Восемь базовых оригинальных моделей в мягком мультяшном стиле лисички и зайчика.
-Также добавлен отдельный органический оленёнок по визуальному референсу.
-Модели созданы локально в Blender, без сторонних мешей и текстур.
-Восемь базовых моделей остаются отдельными ресурсами. Активный персонаж —
-органический оленёнок со скелетом из 22 костей и игровым аниматором.
+Активный каталог и цены: `data/characters/companion_catalog.gd`.
+Лисичка остаётся бесплатным стартовым персонажем; её исходная модель и анимации
+не заменяются. Все покупки хранятся по стабильным ID и сохраняются при замене GLB.
 
-![Все восемь моделей](forest_animals_preview.png)
+| Животное | ID | Действующая модель | Источник |
+|---|---|---|---|
+| Лисичка | fox | `fox/bake3d-fox-animated.glb` | Прежняя одобренная модель |
+| Зайчик | bunny | `companions/bunny/bunny.glb` | Локальная модель Blender |
+| Кролик | rabbit | `companions/rabbit/rabbit.glb` | Ранее предоставленный Wild Rabbit; геометрия и анимации сохранены |
+| Оленятко | fawn | `companions/fawn/fawn.glb` | Новый Spotted Fawn из chital-deer-animal-3d-model-free.zip |
+| Олениця | doe | `companions/doe/doe.glb` | low-poly-chital-deer-animal-3d-model-free.zip |
+| Олень | stag | `companions/stag/stag.glb` | realistic_stag_deer_animal_3d_model_free.glb |
+| Щурик | rat | `companions/rat/rat.glb` | low-poly-realistic-rat-3d-model-free.zip |
+| Муфлон | mouflon | `companions/mouflon/mouflon.glb` | wild-sheep-animal-3d-model-free.zip |
+| Білочка | squirrel | `companions/squirrel/squirrel.glb` | Локальная модель Blender |
+| Капібара | capybara | `companions/capybara/capybara.glb` | Локальная модель Blender |
+| Вовченя | wolf | `companions/wolf/wolf.glb` | Новая пятнистая фэнтезийная модель из midium-poly-wolf-animal-3d-model-free.zip |
+| Ведмежатко | bear_cub | `companions/bear_cub/bear_cub.glb` | Локальная модель Blender |
+| Мавпеня | monkey | `companions/monkey/monkey.glb` | Локальная модель Blender |
+| Панденя | panda | `companions/panda/panda.glb` | Локальная модель Blender |
+| Ягуарчик | jaguar | `companions/jaguar/jaguar.glb` | Локальная модель Blender |
 
-| Животное | GLB | Превью | Треугольники | Детали |
-| --- | --- | --- | ---: | --- |
-| Оленёнок (базовый) | [fawn.glb](fawn/fawn.glb) | [PNG](fawn/preview.png) | 22,712 | Тонкие ноги, длинные уши, светлая грудка и пятнышки. |
-| Оленёнок (органический) | [fawn_rigged.glb](fawn_organic/fawn_rigged.glb) | [PNG](fawn_organic/preview.png) | 34,132 | Цельная кожа, вогнутые уши, веки, раздвоенные копытца; 22 кости, активный игровой персонаж. |
-| Белочка | [squirrel.glb](squirrel/squirrel.glb) | [PNG](squirrel/preview.png) | 23,512 | Рыжая шерсть, кисточки на ушах и большой изогнутый хвост. |
-| Капибара | [capybara.glb](capybara/capybara.glb) | [PNG](capybara/preview.png) | 20,408 | Широкая мордочка, маленькие круглые уши и короткие ноги. |
-| Волк | [wolf.glb](wolf/wolf.glb) | [PNG](wolf/preview.png) | 23,012 | Серая шерсть, светлый воротник, вытянутая мордочка и пушистый хвост. |
-| Медвежонок | [bear_cub.glb](bear_cub/bear_cub.glb) | [PNG](bear_cub/preview.png) | 21,272 | Округлое тело, большие уши и светлые мордочка и животик. |
-| Обезьянка | [monkey.glb](monkey/monkey.glb) | [PNG](monkey/preview.png) | 25,140 | Светлая маска, крупные уши, длинные руки, пальцы и закрученный хвост. |
-| Панда | [panda.glb](panda/panda.glb) | [PNG](panda/preview.png) | 22,712 | Светлая голова, тёмные уши, глазные пятна, плечи и лапы. |
-| Ягуар | [jaguar.glb](jaguar/jaguar.glb) | [PNG](jaguar/preview.png) | 22,892 | Золотистая шерсть с розетками, широкая мордочка и длинный хвост. |
+## Структура новых импортов
 
-## Состав моделей
+Для `fawn`, `doe`, `stag`, `rat`, `mouflon`, `wolf`:
 
-Этот раздел относится к восьми базовым моделям. У органического оленёнка
-[свой Blender-исходник и описание](fawn_organic/README.md); также доступна игровая версия с 22 костями и процедурной анимацией.
+- `<id>.glb` — игровой скелет, скин, встроенные текстуры и нейтральный `Idle`.
+- `<id>_albedo.jpg`, дополнительные карты PNG и `.import` — извлечённые Godot текстуры.
+- `model-info.json` — бюджет геометрии, кости, контрольные точки, происхождение и SHA256.
+- `source/<id>_original.glb` — сохранённая исходная поверхность с нормализованными
+  масштабом/осью и оптимизированными текстурами; густая геометрия волка сохранена здесь.
+- `source/<id>.blend` — готовая редактируемая модель с костями, весами и упакованными текстурами.
+- `source/provenance.json` — имя загруженного архива/GLB, SHA256 исходного GLB,
+  преобразования и имеющиеся сведения об авторе.
+- `source/.gdignore` — исходники не импортируются Godot и не попадают в APK.
 
-- GLB содержит геометрию, материалы, скининг, 21 кость и клип `Idle` длиной около 10 секунд.
-- Внешние текстуры для открытия GLB не нужны. У оленёнка и ягуара узор встроен в GLB; исходный `coat.png` лежит рядом.
-- `preview.png` снят в Godot GL Compatibility; `model-info.json` содержит размеры и параметры сетки.
-- Общая схема костей: `root`, `spine`, `chest`, `head`, `tail`, основания и кончики двух ушей, по три кости каждой конечности.
-- В Godot используется Y вверх, мордочка направлена по +Z. Подошвы находятся около Y=0, размеры заданы в метрах.
-- Пропорции и исходные позы различаются. Ходьба, бег, прыжки, игровые коллизии и выбор персонажа в эту библиотеку не включены.
+Загруженные модели были статическими: скелеты, веса и игровые анимации подготовлены
+в проекте. Ось GLB: +Y вверх, +Z вперёд; подошвы — около Y=0.
+Щурик сохраняет исходную стойку на задних лапках. Рога следуют за головой.
+Волк из архива имеет пятнистую шерсть и выраженную гриву: это фэнтезийный облик.
 
-В `Idle` животные слегка двигают головой, хвостом и ушами. У капибары хвоста нет, соответствующая кость сохранена для общей структуры.
-В Godot импортёр `tools/art/animal_post_import.gd` зацикливает клип; запустить его можно в AnimationPlayer.
-При импорте в другой редактор включите повторение клипа в его настройках.
-
-## Редактирование
-
-Исходник всех форм, материалов, костей и ключей — `tools/art/build_forest_animals.py`.
-Запускать из корня проекта с Blender 5.3:
-
-```powershell
-& 'D:\Work\Blender Foundation\Blender 5.3\blender.exe' --background --python tools/art/build_forest_animals.py
-# Можно пересобрать только выбранных зверят:
-& 'D:\Work\Blender Foundation\Blender 5.3\blender.exe' --background --python tools/art/build_forest_animals.py -- fawn jaguar
-```
-
-Генератор сохраняет редактируемые Blender-файлы в `.godot/art-source/forest-animals/`.
-Рабочие `.blend` исключены из Git и воспроизводятся этим скриптом; внешние зависимости Python не нужны.
-
-## Проверка и галерея
-
-После изменения GLB дождитесь повторного импорта ресурсов Godot.
-Скрипт проверяет геометрию, нормали, веса скининга, текстуры узоров и зацикленную анимацию:
+Сборка всех шести животных:
 
 ```powershell
-& 'D:\Work\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe' --headless --path . --script res://tools/previews/forest_animals_preview.gd
+& 'D:\Work\Blender Foundation\Blender 5.3\blender.exe' --background --disable-autoexec --python-exit-code 1 --python tools/art/build_imported_companions.py
+# Только выбранные:
+& 'D:\Work\Blender Foundation\Blender 5.3\blender.exe' --background --disable-autoexec --python-exit-code 1 --python tools/art/build_imported_companions.py -- fawn wolf
 ```
 
-Без `--headless` он также обновляет индивидуальные превью и общую галерею.
-Проверка работает отдельно от игрового процесса и не изменяет сохранения.
+Геометрия создаётся из сохранённых исходников; генератор не пересоздаёт животных
+из примитивов. Профили: `tools/art/imported_companion_profiles.json`.
+Портреты: `tools/previews/companion_portraits.gd`; движения:
+`tools/previews/companion_gameplay_preview.gd -- <id> ...`.
+Прежние `build_organic_companions.py`, `build_organic_fawn.py` и каталоги вне
+`companions/` сохранены для истории и отдельных художественных экспериментов.
+Их запуск перегенерирует старые ресурсы, а не новые реалистичные импорты.
 
-## Органический оленёнок: Blender
+## Атрибуция
 
-[Отдельная модель с цельной кожей и плавной анатомией](fawn_organic/README.md)
-создана локально по принятому референсу. Доступны GLB, редактируемый Blender-исходник
-и проверенные ракурсы Godot. Игровой вариант `fawn_rigged.glb` подключён через `scenes/characters/fawn.tscn`.
-Прежняя попытка Meshy сохранена только как история.
+**Realistic (Stag) Deer animal 3d model free** — **iRahulRajput**:
+[страница модели](https://sketchfab.com/3d-models/realistic-stag-deer-animal-3d-model-free-f27d14c45f2848059377cb9d7d35334f),
+[лицензия CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Изменения WordTrail: масштаб и направление, уменьшение текстур, выравнивание головы,
+скелет, веса и игровые анимации. Атрибуция также доступна внизу крамницы.
+
+Другие новые модели предоставлены пользователем в архивах без сведений об авторе
+или лицензии. Название архива и SHA256 сохранены; лицензия не предполагается
+и не приписывается. Wild Rabbit был предоставлен пользователем ранее; его
+исходный GLB сохраняется в `companions/rabbit/source/`.
+
+## Пока без предоставленной реалистичной замены
+
+Лисичка (оставлена намеренно), зайчик, белочка, капибара, медвежонок,
+обезьянка, панда и ягуар. У них остаются прежние модели; это не означает,
+что их стиль нужно менять. Кролик уже использует предоставленную текстурированную модель.

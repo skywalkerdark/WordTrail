@@ -1,0 +1,38 @@
+{
+  "id": "rat",
+  "upload": "low-poly-realistic-rat-3d-model-free.zip",
+  "entry": "source/ff4a530f-79fc-46d9-86a9-046e5b76e54d.glb",
+  "sha256": "08b801d92636352f637d08c5121ffe163ffe4df5b537832dd91c69f9cb450d6b",
+  "textures": [
+    {
+      "name": "albedo",
+      "original_size": [
+        4096,
+        4096
+      ],
+      "size": [
+        2048,
+        2048
+      ]
+    }
+  ],
+  "normalization": {
+    "yaw_degrees": 90.0,
+    "source_min": [
+      -0.47064208984375,
+      -0.4999999701976776,
+      0.0
+    ],
+    "source_max": [
+      0.47064208984375,
+      0.4999999701976776,
+      0.863037109375
+    ],
+    "height": 1.0,
+    "forward": "Blender -Y / glTF +Z"
+  },
+  "triangles_original": 17918,
+  "credit": {
+    "source": "User-provided archive. No author/license metadata was included; no license is inferred."
+  }
+}
