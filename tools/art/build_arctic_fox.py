@@ -2,7 +2,7 @@
 
 python tools/art/build_arctic_fox.py
 Standard library only. Keeps topology, UVs, skin, bind poses and animation bytes.
-COLOR_0 stores coat masks for the single-pass winter material (not vertex tint).
+COLOR_0 stores face/ear/accent/nose masks, not vertex tint or transparency.
 """
 from pathlib import Path
 import hashlib
@@ -132,8 +132,17 @@ def build():
         x, y, z = p
         head = influences.get("head", 0.0)
         face = head * smooth(.26, .29, z) * (1 - smooth(.51, .55, y))
-        ear = head * smooth(.49, .54, y)
-        masks.extend((round(face * 255), round(ear * 255), 0, 255))
+        ear = head * smooth(.49, .54, y) * smooth(.025, .05, abs(x)) * (1 - smooth(.25, .29, z))
+        legs = sum(v for k, v in influences.items() if k.startswith(("thigh", "shin", "foot", "toe")))
+        paws = legs * (1 - smooth(.075, .15, y))
+        tail = sum(v for k, v in influences.items() if k.startswith("tail"))
+        tail_tip = tail * smooth(.29, .36, -z)
+        torso = sum(influences.get(k, 0.0) for k in ["chest", "neck", "spine1"])
+        bib = torso * smooth(.13, .18, z) * (1 - smooth(.04, .075, abs(x)))
+        bib *= smooth(.23, .27, y) * (1 - smooth(.36, .40, y)) * .72
+        accent = max(paws, tail_tip, bib)
+        nose = head * smooth(.365, .385, z)
+        masks.extend(round(min(1.0, max(0.0, mask)) * 255) for mask in (face, ear, accent, nose))
     replace(primitive["attributes"]["POSITION"], output)
     replace(primitive["attributes"]["NORMAL"], out_normals)
     position_accessor = doc["accessors"][primitive["attributes"]["POSITION"]]
@@ -160,7 +169,7 @@ def build():
             "vertices": len(output), "triangles": doc["accessors"][primitive["indices"]]["count"] // 3,
             "bones": len(skin["joints"]), "animations": [a["name"] for a in doc["animations"]],
             "bounds_min": position_accessor["min"], "bounds_max": position_accessor["max"],
-            "coat": "Single-pass shader; original UV texture, facial ink and cool winter whites.",
+            "coat": "Single-pass winter coat with smoky paws, tail tip, ears, chest bib and a dark nose.",
             "preserved": ["topology", "UVs", "skin weights", "bind matrices", "animation samplers"]}
     (OUT / "model-info.json").write_bytes((json.dumps(info, indent=2) + "\n").encode())
     assert SOURCE.read_bytes() == original
