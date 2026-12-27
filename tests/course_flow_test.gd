@@ -64,7 +64,7 @@ func _run() -> void:
 		if not browser._course_loading: break
 		await process_frame
 	check(browser._screen == "course" and browser._shelf.rows.size() == 10 and browser._shelf.rows[1].get_meta("module_state") == "locked", "Romanian must open one illustrated course screen with ten graded module rows.")
-	check(browser._level_buttons.size() == 10 and browser._level_buttons[1].disabled, "The first row must show ten stable levels and preserve level unlock rules.")
+	check(browser._level_buttons.size() == 10 and browser._level_buttons.all(func(button): return not button.disabled), "The first row must expose all ten words in the open module.")
 	browser._level_buttons[0].pressed.emit()
 	await scene_changed
 	var game = current_scene

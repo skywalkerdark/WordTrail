@@ -319,7 +319,7 @@ func _on_next_word_requested() -> void:
 		if lesson.state not in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]: return
 		if lesson.course.practice:
 			_return_to_modules()
-		elif CourseProgress.next_slot(lesson.course.module) < 0:
+		elif CourseProgress.next_slot(lesson.course.module, lesson.course.slot) < 0:
 			CourseProgress.open_quiz_on_return = true
 			_return_to_modules()
 		else:

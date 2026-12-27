@@ -45,7 +45,7 @@ func _run() -> void:
 		check(is_equal_approx(BANK.time_limit(i), 300.0 - i * 240.0 / 9), "Word deadlines must be evenly spaced from 300 to 60 seconds.")
 		check(is_equal_approx(BANK.max_points(i), 5.0 + i * 20.0 / 9), "Maximum rewards must be evenly spaced from 5 to 25 points.")
 	check(catalog.size() == 100 and BANK.ENTRIES.size() == 100, "Exactly 100 words must be playable.")
-	check(not course.start_level(1, 0) and not course.start_level(0, 2), "Locked modules and future levels must reject direct requests.")
+	check(not course.start_level(1, 0) and course.can_start(0, 2) and course.can_start(0, 9), "Locked modules must reject requests while every word in the open module is available.")
 	check(not course.begin_quiz(0), "The test must stay locked until every word is complete.")
 	var order: Array = course.profile.modules[0].order.duplicate()
 	check(course.start_level(0, 0), "The first word must be available.")

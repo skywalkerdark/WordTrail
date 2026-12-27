@@ -123,6 +123,10 @@ func _read(path: String) -> Dictionary:
 		return value
 	if not (value is Dictionary) or not validate(value):
 		return {}
+	if value.lesson.has("course"):
+		# Old shuffled courses may move a tile; preserve the exact word/run and world.
+		var context_value: Dictionary = value.lesson.course
+		context_value.slot = COURSE_RULES.COURSE_BANK.MODULES[context_value.module].words.find(context_value.entry_id)
 	return value
 
 

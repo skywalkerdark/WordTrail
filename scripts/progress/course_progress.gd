@@ -18,7 +18,7 @@ var _pending: Dictionary = {}
 var _task := -1
 var _job: RefCounted
 var _write_failed := false
-var _inventory_migrated := false
+var _profile_migrated := false
 
 
 func _ready() -> void:
@@ -97,7 +97,6 @@ func select_location(id: String) -> bool:
 
 func _empty_module(index: int) -> Dictionary:
 	var order: Array = BANK.MODULES[index].words.duplicate()
-	order.shuffle()
 	return {"order": order, "scores": {}, "active_slot": -1, "practice": false,
 		"run": "", "attempt": _token(), "quiz": {}, "finished": false,
 		"ever_completed": false, "best_paid": 0}
@@ -125,8 +124,7 @@ func completed_count(index: int) -> int:
 func can_start(index: int, slot: int) -> bool:
 	if not unlocked(index) or slot < 0 or slot >= 10:
 		return false
-	var record: Dictionary = profile.modules[index]
-	return slot == 0 or record.scores.has(record.order[slot]) or record.scores.has(record.order[slot - 1])
+	return true
 
 
 func start_level(index: int, slot: int) -> bool:
@@ -171,9 +169,12 @@ func finish_level(context_value: Dictionary, cents: int) -> bool:
 	return true
 
 
-func next_slot(index: int) -> int:
+func next_slot(index: int, after_slot: int = -1) -> int:
 	var record: Dictionary = profile.modules[index]
-	for slot in range(10):
+	# Continue to the right, skipping completed words; wrap to earlier omissions.
+	var start := clampi(after_slot + 1, 0, 10) % 10
+	for offset in range(10):
+		var slot := (start + offset) % 10
 		if not record.scores.has(record.order[slot]):
 			return slot
 	return -1
@@ -301,13 +302,13 @@ func flush() -> void:
 
 func reload_saved() -> bool:
 	flush()
-	_inventory_migrated = false
+	_profile_migrated = false
 	var saved := _read(storage_path)
 	if saved.is_empty():
 		saved = _read(storage_path + ".bak")
 	profile = _empty_profile() if saved.is_empty() else saved
 	selection = {}
-	if _inventory_migrated: _commit()
+	if _profile_migrated: _commit()
 	else: changed.emit()
 	return not saved.is_empty()
 
@@ -320,6 +321,15 @@ func _read(path: String) -> Dictionary:
 		return {}
 	var value = file.get_var(false)
 	if not (value is Dictionary) or not validate(value): return {}
+	# Scores and quizzes use word IDs. Only the displayed slot of an active word moves.
+	for index in range(BANK.MODULES.size()):
+		var record: Dictionary = value.modules[index]
+		var fixed_order: Array = BANK.MODULES[index].words
+		if record.order == fixed_order: continue
+		var active_id: String = record.order[record.active_slot] if record.active_slot >= 0 else ""
+		record.order = fixed_order.duplicate()
+		if not active_id.is_empty(): record.active_slot = record.order.find(active_id)
+		_profile_migrated = true
 	# Version-one saves before the shop keep all course progress and their wallet.
 	if not value.has("owned_companions"):
 		value.owned_companions = [COMPANIONS.STARTER]
@@ -347,7 +357,7 @@ func _read(path: String) -> Dictionary:
 		value.owned_locations = LOCATIONS.initial_owned()
 		value.selected_location = LOCATIONS.DEFAULT
 		value.shop_inventory_revision = SHOP_INVENTORY_REVISION
-		_inventory_migrated = true
+		_profile_migrated = true
 	return value
 
 

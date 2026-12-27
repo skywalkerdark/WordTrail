@@ -125,7 +125,7 @@ func next_word() -> void:
 		super.next_word()
 		return
 	if course.practice or state not in [State.WORD_COMPLETE, State.SESSION_COMPLETE]: return
-	var slot: int = _course_progress.next_slot(course.module)
+	var slot: int = _course_progress.next_slot(course.module, course.slot)
 	if slot >= 0 and _course_progress.start_level(course.module, slot):
 		start_session()
 
