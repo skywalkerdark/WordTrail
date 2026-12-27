@@ -84,7 +84,9 @@ func _ready() -> void:
 	_loading = LOADER.new()
 	add_child(_loading)
 	_shelf.population_progress.connect(func(completed, total):
-		if _course_loading: _loading.set_progress(completed, total)
+		if _course_loading:
+			_loading.set_progress(completed, total)
+			if SceneLoader.active: SceneLoader.set_detail("Готуємо слова: %d / %d" % [completed, total])
 	)
 	visibility_changed.connect(func():
 		if not visible: _cancel_loading()
@@ -103,7 +105,7 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 	_feedback = {}
 	show()
 	if reset_only: _show_modules()
-	elif module >= 0 and CourseProgress.unlocked(module): _show_course(module)
+	elif module >= 0 and CourseProgress.unlocked(module): _load_course(module)
 	else: _show_language()
 	_back.grab_focus()
 
@@ -145,7 +147,7 @@ func _show_language() -> void:
 
 func _show_modules() -> void:
 	if not _reset_only:
-		_show_course(maxi(0, _module))
+		_load_course(maxi(0, _module))
 		return
 	_screen = "modules"
 	_clear("Скидання прогресу", "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet))
@@ -256,7 +258,7 @@ func _restart_module(index: int) -> void:
 	if _course_loading or not CourseProgress.unlocked(index): return
 	_confirm("Почати модуль спочатку? Його рівні та тест буде очищено. Рахунок і рекорд виплат залишаться.", func():
 		CourseProgress.restart_module(index)
-		_show_course(index)
+		_load_course(index)
 	)
 
 
@@ -358,7 +360,7 @@ func _show_quiz_result() -> void:
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
 	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
-	_button(_content, "До рівнів і тренування", _show_course.bind(_module), true, "modules")
+	_button(_content, "До рівнів і тренування", _load_course.bind(_module), true, "modules")
 
 
 func _show_quiz_review() -> void:
@@ -465,7 +467,7 @@ func go_back() -> void:
 	if is_instance_valid(_confirmation):
 		_dismiss_confirmation()
 	elif _screen == "review": _show_quiz_result()
-	elif _screen in ["result", "quiz"]: _show_course(_module)
+	elif _screen in ["result", "quiz"]: _load_course(_module)
 	elif _screen == "course": _show_language()
 	else:
 		hide()
@@ -476,3 +478,7 @@ func _exit_tree() -> void:
 	_cancel_loading()
 	# A confirmation callback may capture this browser; release it on teardown.
 	_confirm_action = Callable()
+
+
+func wait_for_loading() -> void:
+	while _course_loading: await get_tree().process_frame

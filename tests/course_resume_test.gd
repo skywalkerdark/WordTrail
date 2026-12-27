@@ -11,6 +11,7 @@ func check(value: bool, message: String) -> void:
 func frames(count: int = 5) -> void:
 	for i in range(count): await physics_frame
 	await process_frame
+	await root.get_node("SceneLoader").wait_until_idle()
 func choices(browser: Control) -> Array[Node]:
 	return browser._confirmation.find_children("*", "Button", true, false)
 func run() -> void:
@@ -55,6 +56,7 @@ func run() -> void:
 	var original_run: String = course.context(0).run
 	var browser = menu._course_menu
 	browser.open(0)
+	await browser.wait_for_loading()
 	browser._choose_level(0)
 	await frames()
 	var buttons := choices(browser)
@@ -90,6 +92,7 @@ func run() -> void:
 	await frames()
 	browser = menu._course_menu
 	browser.open(0)
+	await browser.wait_for_loading()
 	browser._choose_level(0)
 	var launches := [0]
 	browser.level_requested.connect(func(): launches[0] += 1)

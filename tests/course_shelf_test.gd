@@ -73,6 +73,7 @@ func run() -> void:
 	root.add_child(menu)
 	menu.level_requested.connect(func(): launches += 1)
 	menu.open(0)
+	await menu.wait_for_loading()
 	await frames(25)
 	var shelf = menu._shelf
 	check(menu._screen == "course" and shelf.rows.size() == 10, "All ten modules must share one course screen.")
@@ -128,6 +129,7 @@ func run() -> void:
 	var fresh = load(MENU).new()
 	root.add_child(fresh)
 	fresh.open(0)
+	await fresh.wait_for_loading()
 	await frames()
 	check_contents(fresh._shelf)
 	fresh.free()
@@ -228,6 +230,7 @@ func run() -> void:
 	await frames()
 	check(menu._screen == "result", "The row's result action must open the existing final test results.")
 	menu.go_back()
+	await menu.wait_for_loading()
 	await frames()
 	check(menu._screen == "course" and menu._module == 0, "Back from test results must return to the same module on the common screen.")
 	menu._restart_module(0)

@@ -33,6 +33,7 @@ var _decoration_positions := PackedVector3Array()
 var _location_caption: Label
 var _backdrop_location := ""
 var _changing_location := false
+var _changing_character := false
 
 
 func _ready() -> void:
@@ -40,6 +41,7 @@ func _ready() -> void:
 	get_tree().quit_on_go_back = false
 	_idle_rng.randomize()
 	_next_sniff = _idle_rng.randf_range(4.5, 7.0)
+	SceneLoader.failed.connect(_on_start_failed)
 	_build_backdrop()
 	_build_menu()
 	_backdrop_location = $Backdrop.world.location_id
@@ -53,7 +55,7 @@ func _ready() -> void:
 		_course_menu.open(CourseProgress.browser_module)
 		if CourseProgress.open_quiz_on_return:
 			CourseProgress.open_quiz_on_return = false
-			_course_menu._open_quiz()
+			_open_return_quiz()
 	if _continue_button.visible:
 		_continue_button.grab_focus()
 	else:
@@ -171,7 +173,7 @@ func _build_menu() -> void:
 	_shop_button.offset_top = 108
 	_shop_button.offset_bottom = 172
 	_shop_button.pressed.connect(func():
-		if _transitioning or _changing_location: return
+		if _transitioning or _changing_location or _changing_character or SceneLoader.active: return
 		_column.hide()
 		_shop_menu.open())
 	_column.visibility_changed.connect(func(): _shop_button.visible = _column.visible)
@@ -185,15 +187,7 @@ func _build_menu() -> void:
 	_settings_menu = SETTINGS.new()
 	root.add_child(_settings_menu)
 	_settings_menu.closed.connect(func(): _column.show(); _settings_button.grab_focus())
-	_loading = ColorRect.new()
-	_loading.color = Color(0.04, 0.15, 0.13, 0.93)
-	root.add_child(_loading)
-	_loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	_loading.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.add_child(UI.label("Готуємо локацію…", 32, UI.GOLD))
-	_loading.hide()
+	_loading = SceneLoader.overlay
 	_continue_button.visibility_changed.connect(_sync_menu_layout)
 	root.resized.connect(_sync_menu_layout)
 	_sync_menu_layout()
@@ -215,20 +209,20 @@ func _sync_menu_layout() -> void:
 
 
 func _open_course() -> void:
-	if _transitioning or _changing_location: return
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active: return
 	_column.hide()
 	_course_menu.open()
 
 
 func _open_settings() -> void:
-	if _transitioning or _changing_location:
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active:
 		return
 	_column.hide()
 	_settings_menu.open()
 
 
 func _start_game(resuming: bool = false) -> void:
-	if _transitioning or _changing_location:
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active:
 		return
 	if not resuming:
 		GameSettings.set_option("study_mode", 1)
@@ -239,25 +233,22 @@ func _start_game(resuming: bool = false) -> void:
 	_play_button.disabled = true
 	_settings_button.disabled = true
 	_exit_button.disabled = true
-	_loading.show()
-	if DisplayServer.get_name() == "headless":
-		await get_tree().process_frame
-	else:
-		await RenderingServer.frame_post_draw
-	var error := get_tree().change_scene_to_file("res://scenes/main.tscn")
-	if error != OK:
-		push_error("Could not start WordTrail: " + error_string(error))
-		_transitioning = false
-		_course_menu._starting = false
-		_loading.hide()
-		_continue_button.disabled = false
-		_play_button.disabled = false
-		_settings_button.disabled = false
-		_exit_button.disabled = false
+	SceneLoader.change_scene("res://scenes/main.tscn", "Готуємо локацію…")
+
+
+func _on_start_failed(error: int) -> void:
+	if not _transitioning: return
+	push_error("Could not start WordTrail: " + error_string(error))
+	_transitioning = false
+	_course_menu._starting = false
+	_continue_button.disabled = false
+	_play_button.disabled = false
+	_settings_button.disabled = false
+	_exit_button.disabled = false
 
 
 func _go_back() -> void:
-	if _transitioning or _changing_location:
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active:
 		return
 	if _shop_menu.visible:
 		_shop_menu.go_back()
@@ -281,7 +272,7 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _transitioning or _changing_location:
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active:
 		return
 	var fox: CharacterBody3D = $Backdrop/Fox
 	if _sniff_left > 0.0:
@@ -337,7 +328,10 @@ func _sync_continue() -> void:
 func _sync_character() -> void:
 	var backdrop = $Backdrop
 	var old: CharacterBody3D = backdrop.player
-	if old.character_id == CourseProgress.selected_companion(): return
+	if old.character_id == CourseProgress.selected_companion() or _changing_character: return
+	_changing_character = true
+	var owns_loader := SceneLoader.begin("Готуємо друга…")
+	await SceneLoader.paint()
 	_sniff_left = 0.0
 	_sniff_circle.clear()
 	_next_sniff = 5.5
@@ -352,17 +346,17 @@ func _sync_character() -> void:
 	backdrop.move_child(actor, 0)
 	backdrop.player = actor
 	_camera.current = true
+	if owns_loader: await SceneLoader.finish()
+	_changing_character = false
+	if actor.character_id != CourseProgress.selected_companion(): _sync_character()
 
 
 func _sync_location() -> void:
 	var id := CourseProgress.selected_location()
 	if _backdrop_location == id or _changing_location: return
 	_changing_location = true
-	_loading.show()
-	if DisplayServer.get_name() == "headless":
-		await get_tree().process_frame
-	else:
-		await RenderingServer.frame_post_draw
+	var owns_loader := SceneLoader.begin("Готуємо локацію…")
+	await SceneLoader.paint()
 	_backdrop_location = id
 	var backdrop = $Backdrop
 	backdrop.world.apply_location(id)
@@ -375,15 +369,25 @@ func _sync_location() -> void:
 	_sniff_circle.clear()
 	_next_sniff = 5.5
 	_location_caption.text = "Румунська мова · " + backdrop.LOCATIONS.entry(id).name
+	if owns_loader: await SceneLoader.finish()
 	_changing_location = false
-	_loading.hide()
 	if CourseProgress.selected_location() != id: _sync_location()
 
 
 func _continue_game() -> void:
-	if _transitioning or _changing_location or not GameProgress.prepare_resume():
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active or not GameProgress.prepare_resume():
 		return
 	var saved_mode: int = GameProgress._latest.lesson.study_mode
 	GameSettings.set_option("study_mode", saved_mode)
 	GameSettings.save_settings()
 	_start_game(true)
+
+
+func _open_return_quiz() -> void:
+	await _course_menu.wait_for_loading()
+	_course_menu._open_quiz()
+
+
+func wait_for_loading() -> void:
+	await _course_menu.wait_for_loading()
+	while _changing_location or _changing_character: await get_tree().process_frame

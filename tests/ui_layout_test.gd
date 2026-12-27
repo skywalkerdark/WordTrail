@@ -81,6 +81,7 @@ func _run() -> void:
 	check(centered_half(language), "Full-width actions must remain centered and half-width after resizing.")
 	root.size = Vector2i(1280, 720)
 	browser._show_modules()
+	await browser.wait_for_loading()
 	await frames()
 	await capture("modules-child")
 	browser._show_course(0)
@@ -118,6 +119,7 @@ func _run() -> void:
 	var saved_wallet: int = course.profile.wallet
 	menu._column.hide()
 	browser.open(0)
+	await browser.wait_for_loading()
 	browser._quiz_button.pressed.emit()
 	await frames()
 	check(is_instance_valid(browser._review_button), "Module results must expose the detailed answer review.")

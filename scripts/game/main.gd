@@ -64,6 +64,8 @@ func _ready() -> void:
 		$PauseMenu.enabled = false
 		$PauseMenu.hide()
 		return
+	SceneLoader.finished.connect(_on_loading_finished)
+	lesson.set_physics_process(not SceneLoader.active)
 	celebration = CELEBRATION.new()
 	add_child(celebration)
 	celebration.finished.connect(_on_celebration_finished)
@@ -185,7 +187,7 @@ func _replace_wave() -> void:
 	_install_wave(choices, positions)
 	_rebuilding_wave = false
 	lesson.begin_search()
-	if _speak_on_wave:
+	if _speak_on_wave and not SceneLoader.active:
 		_speak_on_wave = false
 		GameAudio.play_word(lesson.speech_id)
 	checkpoint()
@@ -332,7 +334,7 @@ func _on_next_word_requested() -> void:
 
 
 func _set_controls(enabled: bool) -> void:
-	player.controls_enabled = enabled and not get_tree().paused
+	player.controls_enabled = enabled and not get_tree().paused and not SceneLoader.active
 	$MobileControls.visible = player.controls_enabled
 	$MobileControls/Joystick.reset()
 	player.reset_camera_input()
@@ -340,6 +342,14 @@ func _set_controls(enabled: bool) -> void:
 		player.velocity.x = 0.0
 		player.velocity.z = 0.0
 		Input.action_release("ui_accept")
+
+
+func _on_loading_finished() -> void:
+	lesson.set_physics_process(true)
+	_set_controls(lesson.state == RULES.State.PLAYING)
+	if _speak_on_wave:
+		_speak_on_wave = false
+		GameAudio.play_word(lesson.speech_id)
 
 
 func _on_pause_changed(is_paused: bool) -> void:
@@ -480,7 +490,8 @@ func _restore_progress(saved: Dictionary) -> bool:
 	elif lesson.state != RULES.State.PLAYING:
 		hud.show_result(lesson)
 	if lesson.is_translation_mode() and lesson.state in [RULES.State.PLAYING, RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
-		GameAudio.play_word(lesson.speech_id)
+		if SceneLoader.active: _speak_on_wave = true
+		else: GameAudio.play_word(lesson.speech_id)
 	return true
 
 

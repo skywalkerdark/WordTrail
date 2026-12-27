@@ -10,12 +10,14 @@ var _main_menu_button: Button
 var enabled := true
 var _leaving := false
 var _location_label: Label
+var _search_before_leaving := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 30
 	get_tree().quit_on_go_back = false
+	SceneLoader.failed.connect(_on_transition_failed)
 	_build_menu()
 	GameSettings.changed.connect(_sync_buttons)
 	_sync_buttons()
@@ -55,31 +57,50 @@ func set_paused(value: bool) -> void:
 
 
 func _restart() -> void:
-	if get_parent().lesson.is_course():
+	if not enabled or _leaving or SceneLoader.active: return
+	var game := get_parent()
+	var course: bool = game.lesson.is_course()
+	_search_before_leaving = game.lesson.search_active
+	_leaving = true
+	game.lesson.search_active = false
+	game.lesson.set_physics_process(false)
+	game._set_controls(false)
+	get_tree().paused = false
+	if course:
+		SceneLoader.begin("Починаємо рівень спочатку…")
+		await SceneLoader.paint()
+		game.restart_level()
+		await SceneLoader.finish()
+		_leaving = false
 		set_paused(false)
-		get_parent().restart_level()
 		return
 	GameProgress.start_new()
-	set_paused(false)
-	var error := get_tree().reload_current_scene()
-	if error != OK:
-		push_error("Could not restart the game: %s" % error_string(error))
+	SceneLoader.change_scene("res://scenes/main.tscn", "Готуємо нову локацію…")
 
 
 func _return_to_main_menu() -> void:
-	if not enabled or _leaving:
-		return
-	get_parent().checkpoint()
-	# Unpause without re-enabling the departing game's input or clock.
+	if not enabled or _leaving or SceneLoader.active: return
+	var game := get_parent()
+	if game.lesson.is_course(): CourseProgress.browser_module = game.lesson.course.module
+	game.checkpoint()
+	_search_before_leaving = game.lesson.search_active
 	_leaving = true
+	game.lesson.search_active = false
+	game.lesson.set_physics_process(false)
 	get_tree().paused = false
 	Input.action_release("ui_accept")
-	get_parent()._set_controls(false)
-	var error := get_tree().change_scene_to_file("res://scenes/main_menu.tscn")
-	if error != OK:
-		_leaving = false
-		set_paused(true)
-		push_error("Could not open the main menu: " + error_string(error))
+	game._set_controls(false)
+	var caption := "Відкриваємо список рівнів…" if game.lesson.is_course() else "Відкриваємо меню…"
+	SceneLoader.change_scene("res://scenes/main_menu.tscn", caption)
+
+
+func _on_transition_failed(error: int) -> void:
+	if not _leaving: return
+	_leaving = false
+	get_parent().lesson.search_active = _search_before_leaving
+	get_parent().lesson.set_physics_process(true)
+	set_paused(true)
+	push_error("Could not open the requested screen: " + error_string(error))
 
 
 func _style(background: Color, border: Color, radius: int = 18) -> StyleBoxFlat:
@@ -157,7 +178,7 @@ func _build_menu() -> void:
 	var restart := _button("Рівень спочатку", "restart")
 	column.add_child(restart)
 	restart.pressed.connect(_restart)
-	_main_menu_button = _button("До головного меню", "home")
+	_main_menu_button = _button("До списку рівнів", "modules")
 	column.add_child(_main_menu_button)
 	_main_menu_button.pressed.connect(_return_to_main_menu)
 	var quit := _button("Вийти з гри", "exit")

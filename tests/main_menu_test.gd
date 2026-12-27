@@ -18,6 +18,7 @@ func _frames(count: int = 4) -> void:
 	for i in range(count):
 		await physics_frame
 	await process_frame
+	await root.get_node("SceneLoader").wait_until_idle()
 
 
 func _run() -> void:
@@ -62,7 +63,7 @@ func _run() -> void:
 	settings.set_option("turn_speed", NAN)
 	_check(is_equal_approx(settings.turn_speed, 1.0), "Non-finite steering must fall back safely.")
 	settings.reset_defaults()
-	var menu = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	var menu = load("res://scenes/main_menu.tscn").instantiate()
 	root.add_child(menu)
 	current_scene = menu
 	await _frames(15)
@@ -99,6 +100,7 @@ func _run() -> void:
 	menu._play_button.pressed.emit()
 	_check(menu._course_menu.visible and not menu._transitioning, "Play must offer Romanian modules before launching a level.")
 	menu._course_menu._show_modules()
+	await menu._course_menu.wait_for_loading()
 	menu._course_menu._level_buttons[0].pressed.emit()
 	_check(menu._transitioning and menu._play_button.disabled, "Starting must lock repeated presses while changing scenes.")
 	await scene_changed
