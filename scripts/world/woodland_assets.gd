@@ -19,6 +19,54 @@ func tri(a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
 		_surface.set_uv(Vector2(0.0, smoothstep(0.02, 0.55, p.y)))
 		_surface.add_vertex(p)
 
+func painted_tri(a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, cc: Color) -> void:
+	# Shared positions receive shared paint: interpolation never exposes mesh edges.
+	var points := [a, b, c]
+	var colors := [ca, cb, cc]
+	for index in [0, 2, 1]:
+		_surface.set_color(colors[index])
+		_surface.set_uv(Vector2(0.0, smoothstep(0.02, 0.55, points[index].y)))
+		_surface.add_vertex(points[index])
+
+
+func bark_color(at: Vector3, base: Color) -> Color:
+	var grain := sin(at.y * 1.7 + at.x * 3.1) * cos(at.z * 2.6 - at.y * 0.4)
+	return base.darkened(0.035 * (0.5 + grain * 0.5))
+
+
+func bark_point(rings: Array[PackedVector3Array], side: int, u: float, t: float) -> Vector3:
+	var segments := rings.size() - 1
+	var section := mini(floori(t * segments), segments - 1)
+	var v := t * segments - section
+	var next := (side + 1) % rings[section].size()
+	var a := rings[section][side]
+	var b := rings[section + 1][side]
+	var c := rings[section][next]
+	var d := rings[section + 1][next]
+	# Follow the actual two triangles, rather than a different curved surface.
+	if u + v <= 1.0: return a + (c - a) * u + (b - a) * v
+	return d + (b - d) * (1.0 - u) + (c - d) * (1.0 - v)
+
+
+func birch_marks(rings: Array[PackedVector3Array], right: Vector3, up: Vector3) -> void:
+	var sides := rings[0].size()
+	for mark in range(64):
+		var side := (mark * 5 + mark / 8) % sides
+		var t := 0.025 + mark / 64.0 * 0.9 + sin(mark * 2.31) * 0.003
+		var half_height := 0.0012 + (0.5 + sin(mark * 1.7) * 0.5) * 0.0008
+		var u := 0.14 + (1.0 + sin(mark * 3.7)) * 0.13
+		var width := 0.28 + (0.5 + cos(mark * 1.9) * 0.5) * 0.16
+		var angle := (side + 0.5) * TAU / sides
+		var offset := (right * cos(angle) + up * sin(angle)) * 0.0015
+		var a := bark_point(rings, side, u, t - half_height) + offset
+		var b := bark_point(rings, side, u + 0.03, t + half_height) + offset
+		var c := bark_point(rings, side, u + width, t - half_height * 0.7) + offset
+		var d := bark_point(rings, side, u + width - 0.02, t + half_height * 0.65) + offset
+		var color := Color("6b6d63").lightened((0.5 + sin(mark * 2.3) * 0.5) * 0.05)
+		tri(a, b, c, color)
+		tri(c, b, d, color)
+
+
 func tube(from: Vector3, to: Vector3, radius: float, tip: float, color: Color, birch: bool = false) -> void:
 	var direction := (to - from).normalized()
 	var right := direction.cross(Vector3.FORWARD if absf(direction.z) < 0.9 else Vector3.RIGHT).normalized()
@@ -37,11 +85,14 @@ func tube(from: Vector3, to: Vector3, radius: float, tip: float, color: Color, b
 		rings.append(ring)
 	for j in range(segments):
 		for i in range(sides):
-			var shade := color.darkened(0.12 * (i % 3))
-			if birch and (j + i * 3) % 7 == 0: shade = Color("565b50")
 			var next := (i + 1) % sides
-			tri(rings[j][i], rings[j + 1][i], rings[j][next], shade)
-			tri(rings[j][next], rings[j + 1][i], rings[j + 1][next], shade)
+			var a := rings[j][i]
+			var b := rings[j + 1][i]
+			var c := rings[j][next]
+			var d := rings[j + 1][next]
+			painted_tri(a, b, c, bark_color(a, color), bark_color(b, color), bark_color(c, color))
+			painted_tri(c, b, d, bark_color(c, color), bark_color(b, color), bark_color(d, color))
+	if birch and radius > 0.08: birch_marks(rings, right, up)
 
 func leaf(at: Vector3, direction: Vector3, width: float, color: Color) -> void:
 	var side := direction.normalized().cross(Vector3.UP if absf(direction.normalized().y) < 0.85 else Vector3.FORWARD).normalized() * width
@@ -140,7 +191,7 @@ func tree(variant: int, trunks: bool) -> void:
 	var birch := variant == 2
 	var height := 7.4 if birch else 7.7 if variant == 0 else 6.6
 	if trunks:
-		tube(Vector3(0, -0.12, 0), Vector3(0.12, height, 0.08), 0.19 if birch else 0.28, 0.025, Color("d3ceae") if birch else Color("70503a"), birch)
+		tube(Vector3(0, -0.12, 0), Vector3(0.12, height, 0.08), 0.19 if birch else 0.28, 0.025, Color("d5d3c4") if birch else Color("70503a"), birch)
 	var count := 24 if birch else 38
 	for i in range(count):
 		var t := float(i) / count
@@ -203,6 +254,21 @@ func shrub(variant: int) -> void:
 			elif not hazel:
 				for j in range(3): berry(end * (0.55 + j * 0.12) + Vector3(0.04, -0.02, -0.04), 0.031, Color("4d567d"))
 
+func rock_color(at: Vector3, variant: int) -> Color:
+	var base: Color = [Color("85877f"), Color("878a7c"), Color("aaaca3")][variant]
+	var grain := sin(at.x * 2.4 + at.y * 0.7) * cos(at.z * 2.0 - at.y * 0.6)
+	var color := base.darkened((0.5 + grain * 0.5) * 0.035)
+	if variant == 1:
+		# One coherent, softly edged moss cap, independent of the triangulation.
+		var field := at.y + at.x * 0.45 - at.z * 0.25 + sin(at.x * 2.4 + at.z * 1.8) * 0.13
+		color = color.lerp(Color("758154"), smoothstep(0.27, 0.75, field) * 0.85)
+	return color
+
+
+func rock_tri(a: Vector3, b: Vector3, c: Vector3, variant: int) -> void:
+	painted_tri(a, b, c, rock_color(a, variant), rock_color(b, variant), rock_color(c, variant))
+
+
 func rock(variant: int) -> void:
 	var rings: Array[PackedVector3Array] = []
 	for j in range(5):
@@ -217,11 +283,9 @@ func rock(variant: int) -> void:
 	for j in range(4):
 		for i in range(9):
 			var n := (i + 1) % 9
-			var color := Color("85867b").lerp(Color("aaab9e"), _rng.randf())
-			if j > 1 and (i + variant) % 3 == 0: color = Color("66744a")
-			tri(rings[j][i], rings[j + 1][i], rings[j][n], color)
-			tri(rings[j][n], rings[j + 1][i], rings[j + 1][n], color)
-	for i in range(9): tri(rings[4][i], Vector3(0, 1, 0), rings[4][(i + 1) % 9], Color("7f895f"))
+			rock_tri(rings[j][i], rings[j + 1][i], rings[j][n], variant)
+			rock_tri(rings[j][n], rings[j + 1][i], rings[j + 1][n], variant)
+	for i in range(9): rock_tri(rings[4][i], Vector3(0, 1, 0), rings[4][(i + 1) % 9], variant)
 
 func grass(variant: int) -> void:
 	if variant == 5 or variant == 8: # Clover and wood sorrel: two different low leaf shapes.
