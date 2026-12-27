@@ -1,0 +1,30 @@
+{
+  "source": "assets/models/fox/bake3d-fox-animated.glb",
+  "source_sha256": "aebb175a0c5dfb89329b6d73945820c74d5515f3a0d58036f129f80350eb02c2",
+  "vertices": 41822,
+  "triangles": 60000,
+  "bones": 29,
+  "animations": [
+    "Walk",
+    "Tail wag",
+    "Look around"
+  ],
+  "bounds_min": [
+    -0.12235614657402039,
+    0.0,
+    -0.4091439793783518
+  ],
+  "bounds_max": [
+    0.12235614657402039,
+    0.5950035529379815,
+    0.375061017036438
+  ],
+  "coat": "Single-pass shader; original UV texture, facial ink and cool winter whites.",
+  "preserved": [
+    "topology",
+    "UVs",
+    "skin weights",
+    "bind matrices",
+    "animation samplers"
+  ]
+}

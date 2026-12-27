@@ -113,12 +113,12 @@ func run() -> void:
 	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
 	var shop = menu._shop_menu
 	await frames()
-	check(shop._cards.keys() == ["fox", "rabbit", "fawn", "stag"], "The shop must show exactly the four retained companions, in order.")
+	check(shop._cards.keys() == ["fox", "arctic_fox", "rabbit", "fawn", "stag"], "The shop must show the retained companions and the new arctic fox, in order.")
 	for item in CATALOG.ENTRIES:
 		if CATALOG.is_available(item.id): continue
 		shop._activate(item.id)
 		check(not shop._confirm.visible and not course.purchase_companion(item.id) and not shop._cards.has(item.id), "Archived companions must have no card or purchase flow: " + item.id)
-	# Four cards fit without scrolling on a large window; test dragging in a compact layout.
+	# Test touch dragging in a compact layout.
 	root.size = Vector2i(960, 540)
 	root.content_scale_size = Vector2i(960, 540)
 	await frames()
@@ -199,7 +199,7 @@ func run() -> void:
 		actor.set_tracking(true, 10.0)
 		await frames(90)
 		check(actor.tracking_active and animator._sniff_weight > 0.5, "Every companion must support the existing scent-search animation.")
-		if item.id == "fox":
+		if item.id == "fox" or item.get("fox_rig", false):
 			check(actor.has_node("bake3d-fox-animated/Skeleton3D") and animator._bones.has("footL0") and animator._model.scale.is_equal_approx(Vector3.ONE * 3.0), "Shop selection must retain the original fox's rig, paw chains and scale.")
 		else:
 			var nose := nose_position(animator)

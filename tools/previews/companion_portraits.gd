@@ -52,7 +52,7 @@ func run() -> void:
 		stage.add_child(model)
 		var animator := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		if animator:
-			animator.play("Walk" if item.id == "fox" else "Idle")
+			animator.play("Walk" if item.id == "fox" or item.get("fox_rig", false) else "Idle")
 			animator.advance(0)
 			animator.pause()
 		await process_frame

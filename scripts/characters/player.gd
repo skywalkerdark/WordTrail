@@ -45,7 +45,7 @@ func _enter_tree() -> void:
 	var model: Node3D = load(COMPANIONS.model_path(character_id)).instantiate()
 	var animator := get_node(animator_path)
 	# Keep the original fox's mesh, scale, node paths and established animation.
-	if character_id == "fox":
+	if character_id == "fox" or item.get("fox_rig", false):
 		model.name = "bake3d-fox-animated"
 		model_path = ^"bake3d-fox-animated"
 		animator.name = "FoxAnimator"

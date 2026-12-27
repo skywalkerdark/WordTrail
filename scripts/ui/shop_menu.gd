@@ -273,8 +273,8 @@ func _refresh() -> void:
 		var owned: bool = CourseProgress.owns_companion(item.id)
 		var selected: bool = CourseProgress.selected_companion() == item.id
 		var affordable: bool = CourseProgress.profile.wallet >= item.price
-		card.status.text = "Твій друг" if owned else "%s ★" % CourseProgress.money(item.price) + ("\nБракує %s ★" % CourseProgress.money(item.price - CourseProgress.profile.wallet) if not affordable else "")
-		UI.set_action(card.button, "Обрано" if selected else "Обрати" if owned else "Придбати", "check" if owned else "shop")
+		card.status.text = "Твій друг" if owned else "Безкоштовно" if item.price == 0 else "%s ★" % CourseProgress.money(item.price) + ("\nБракує %s ★" % CourseProgress.money(item.price - CourseProgress.profile.wallet) if not affordable else "")
+		UI.set_action(card.button, "Обрано" if selected else "Обрати" if owned else "Додати" if item.price == 0 else "Придбати", "check" if owned else "shop")
 		card.button.disabled = selected or (not owned and not affordable)
 		card.panel.get_theme_stylebox("panel").border_color = UI.GOLD if selected else Color("799b81")
 	for item in LOCATIONS.ENTRIES:
@@ -304,7 +304,8 @@ func _activate(id: String, location: bool = false) -> void:
 	if CourseProgress.profile.wallet < item.price: return
 	_pending_id = id
 	_pending_location = location
-	_confirmation.text = "%s\n\nПридбати за %s ★?\nЗірочки спишуться з рахунку." % [item.name, CourseProgress.money(item.price)]
+	_confirmation.text = "%s\n\nДодати до друзів безкоштовно?" % item.name if item.price == 0 else "%s\n\nПридбати за %s ★?\nЗірочки спишуться з рахунку." % [item.name, CourseProgress.money(item.price)]
+	UI.set_action(_buy, "Додати й обрати" if item.price == 0 else "Придбати й обрати", "check" if item.price == 0 else "shop")
 	_confirm.show()
 	_buy.grab_focus()
 
