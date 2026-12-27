@@ -3,6 +3,7 @@ const UI = preload("res://scripts/ui/menu_theme.gd")
 const SETTINGS = preload("res://scripts/ui/settings_menu.gd")
 const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
 const SHOP = preload("res://scripts/ui/shop_menu.gd")
+const MENU_CHARACTER_YAW := -0.2
 const PICKUP = preload("res://scripts/game/letter_pickup.gd")
 var _course_menu: Control
 var _shop_menu: Control
@@ -34,6 +35,7 @@ var _location_caption: Label
 var _backdrop_location := ""
 var _changing_location := false
 var _changing_character := false
+var _menu_actor_transform := Transform3D.IDENTITY
 
 
 func _ready() -> void:
@@ -65,7 +67,8 @@ func _ready() -> void:
 
 func _build_backdrop() -> void:
 	var fox: CharacterBody3D = $Backdrop/Fox
-	fox.rotation.y = -0.2
+	fox.rotation.y = MENU_CHARACTER_YAW
+	_menu_actor_transform = fox.transform
 	_camera = Camera3D.new()
 	_camera.name = "MenuCamera"
 	add_child(_camera)
@@ -336,7 +339,8 @@ func _sync_character() -> void:
 	_sniff_circle.clear()
 	_next_sniff = 5.5
 	var actor: CharacterBody3D = load("res://scenes/characters/fawn.tscn").instantiate()
-	var at := old.transform
+	# A sniff circle may leave the old actor facing sideways; keep the menu pose.
+	var at := _menu_actor_transform
 	backdrop.remove_child(old)
 	old.free()
 	actor.name = "Fox"
@@ -364,6 +368,8 @@ func _sync_location() -> void:
 	backdrop.world.generate()
 	backdrop.player.set_tracking(false)
 	backdrop.player.position = backdrop.world.get_spawn_position()
+	backdrop.player.rotation = Vector3(0, MENU_CHARACTER_YAW, 0)
+	_menu_actor_transform = backdrop.player.transform
 	backdrop.player.velocity = Vector3.ZERO
 	_sniff_left = 0.0
 	_sniff_circle.clear()

@@ -142,7 +142,10 @@ func _button(parent: Node, caption: String, action: Callable, primary: bool = fa
 func _show_language() -> void:
 	_screen = "language"
 	_clear("Що будемо вивчати?", "10 модулів · 100 слів · Від перших слів до складного правопису")
-	_button(_content, "Румунська мова", _load_course.bind(maxi(0, _module)), true)
+	var language := _button(_content, "Румунська мова", _load_course.bind(maxi(0, _module)), true, "romania")
+	# Flags retain their own colors instead of the monochrome action-icon tint.
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		language.add_theme_color_override("icon_" + state + "_color", Color.WHITE)
 
 
 func _show_modules() -> void:
