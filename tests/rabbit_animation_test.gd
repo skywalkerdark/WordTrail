@@ -3,8 +3,13 @@ extends SceneTree
 const CATALOG = preload("res://data/characters/companion_catalog.gd")
 var checks := 0
 var failures := 0
+var companion_id := "rabbit"
 
-func _initialize() -> void: run.call_deferred()
+func subject_id() -> String: return "rabbit"
+
+func _initialize() -> void:
+	companion_id = subject_id()
+	run.call_deferred()
 func check(value: bool, message: String) -> void:
 	checks += 1
 	if not value:
@@ -77,20 +82,20 @@ func check_skin(mesh: MeshInstance3D, skeleton: Skeleton3D) -> void:
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	var settings = root.get_node("GameSettings")
-	settings.storage_path = "res://.godot/verification/rabbit-settings.cfg"
+	settings.storage_path = "res://.godot/verification/%s-settings.cfg" % companion_id
 	settings.set_option("sound_volume", 0.0)
 	settings.set_option("music_volume", 0.0)
 	var course = root.get_node("CourseProgress")
-	course.storage_path = "res://.godot/verification/rabbit-course.save"
+	course.storage_path = "res://.godot/verification/%s-course.save" % companion_id
 	course.persist_enabled = false
 	var progress = root.get_node("GameProgress")
-	progress.storage_path = "res://.godot/verification/rabbit-world.save"
+	progress.storage_path = "res://.godot/verification/%s-world.save" % companion_id
 	progress.persist_enabled = false
 	course.reset_all()
 	check(course.selected_companion() == "fox", "Rabbit must not replace the original free fox.")
-	course.profile.wallet = CATALOG.entry("rabbit").price
-	check(course.purchase_companion("rabbit") and course.profile.wallet == 0 and course.selected_companion() == "rabbit", "Rabbit must be purchasable and selectable as a separate friend.")
-	check(not course.owns_companion("bunny") and CATALOG.model_path("rabbit") != CATALOG.model_path("bunny"), "Rabbit and Bunny must keep independent models and ownership.")
+	course.profile.wallet = CATALOG.entry(companion_id).price
+	check(course.purchase_companion(companion_id) and course.profile.wallet == 0 and course.selected_companion() == companion_id, "Rabbit must be purchasable and selectable as a separate friend.")
+	check(not course.owns_companion("bunny") and CATALOG.model_path(companion_id) != CATALOG.model_path("bunny"), "Rabbit and Bunny must keep independent models and ownership.")
 	var game = load("res://scenes/main.tscn").instantiate()
 	game.menu_preview = true
 	var world = game.get_node("World")
@@ -104,7 +109,7 @@ func run() -> void:
 	var actor = game.player
 	var animator = actor.fox_animator
 	var skeleton: Skeleton3D = animator._skeleton
-	check(actor.character_id == "rabbit" and animator.get_script().resource_path.ends_with("rabbit_animator.gd"), "A purchased Rabbit must use its own gameplay animator.")
+	check(actor.character_id == companion_id and animator.get_script().resource_path.ends_with("rabbit_animator.gd"), "A purchased Rabbit must use its own gameplay animator.")
 	check(skeleton.get_bone_count() == 22 and animator._legs.size() == 4 and not actor.animation_player.active, "Rabbit must have a complete runtime rig without a conflicting imported clip.")
 	var skin_mesh := animator._model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	check_skin(skin_mesh, skeleton)
@@ -208,7 +213,7 @@ func run() -> void:
 	check(animator.state == &"celebrate" and not animator._model.transform.is_equal_approx(original_transform), "Rabbit must join the existing level celebration.")
 	animator.end_celebration()
 	check(animator._model.transform.is_equal_approx(original_transform), "Celebration must restore the model's normal transform.")
-	print("RABBIT ANIMATION TESTS: %d checks, %d failures | flight=%d lift=%.3f slip=%.3f reach=%.3f ears=%.3f" % [checks, failures, flight, max_height - min_height, slip, reach, ear_rotation])
+	print("RABBIT ANIMATION TESTS (%s): %d checks, %d failures | flight=%d lift=%.3f slip=%.3f reach=%.3f ears=%.3f" % [companion_id, checks, failures, flight, max_height - min_height, slip, reach, ear_rotation])
 	game.free()
 	current_scene = null
 	for voice in root.get_node("GameAudio").get_children():

@@ -1,0 +1,43 @@
+{
+  "id": "pink_rabbit",
+  "source": "assets/models/companions/rabbit/rabbit.glb",
+  "source_sha256": "dbf0ebdd27df248e57cba5411b3eca63a9f35c115613b0ff419ef7d1c3e04534",
+  "generator": "tools/art/build_pink_rabbit.py",
+  "triangles": 30000,
+  "vertices": 31701,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R",
+    "tail"
+  ],
+  "textures": "Shared original rabbit albedo, normal and roughness PNG files.",
+  "animation": "Unmodified rabbit_animator.gd and original bind poses.",
+  "material": "pink_coat.gdshader via pink_rabbit_post_import.gd; vertex RGBA contains masks, not transparency.",
+  "credit": {
+    "author": "iRahulRajput",
+    "author_url": "https://sketchfab.com/rt699448",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
+    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations. Separate fantasy pink material with per-vertex fur/ear/nose masks; shared original textures."
+  }
+}

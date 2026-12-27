@@ -34,7 +34,7 @@ func nose_position(animator: Node) -> Vector3:
 			var material = mesh.mesh.surface_get_material(surface)
 			if material == null: continue
 			var material_name: String = material.resource_name.to_lower()
-			var muzzle := material_name.contains("nose") or (id == "capybara" and material_name.contains("muzzle shade")) or (id == "bunny" and material_name.contains("inner ears")) or id == "rabbit"
+			var muzzle: bool = material_name.contains("nose") or (id == "capybara" and material_name.contains("muzzle shade")) or (id == "bunny" and material_name.contains("inner ears")) or id == "rabbit" or CATALOG.entry(id).get("rabbit_rig", false)
 			if not muzzle: continue
 			var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 			var forward := -INF
@@ -113,7 +113,7 @@ func run() -> void:
 	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
 	var shop = menu._shop_menu
 	await frames()
-	check(shop._cards.keys() == ["fox", "arctic_fox", "rabbit", "fawn", "stag"], "The shop must show the retained companions and the new arctic fox, in order.")
+	check(shop._cards.keys() == ["fox", "arctic_fox", "rabbit", "pink_rabbit", "fawn", "stag"], "The shop must show the retained companions and both fantasy coat variants, in order.")
 	for item in CATALOG.ENTRIES:
 		if CATALOG.is_available(item.id): continue
 		shop._activate(item.id)

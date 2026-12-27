@@ -53,7 +53,7 @@ func _enter_tree() -> void:
 		animator.set_script(preload("res://scripts/characters/fox_animator.gd"))
 	else:
 		model.name = "Model"
-		if character_id == "rabbit":
+		if character_id == "rabbit" or item.get("rabbit_rig", false):
 			animator.set_script(preload("res://scripts/characters/rabbit_animator.gd"))
 		elif item.get("imported", false):
 			animator.set_script(preload("res://scripts/characters/imported_companion_animator.gd"))

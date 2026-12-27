@@ -1,7 +1,7 @@
 # Модели животных WordTrail
 
 Полный реестр моделей и цены: `data/characters/companion_catalog.gd`.
-С 2.12.0 в магазине доступны `fox`, `arctic_fox`, `rabbit`, `fawn`, `stag`
+С 2.13.0 в магазине доступны `fox`, `arctic_fox`, `rabbit`, `pink_rabbit`, `fawn`, `stag`
 (список `AVAILABLE_IDS`). Все остальные модели сохранены как ресурсы,
 их карточки, покупка и выбор отключены.
 Лисичка остаётся бесплатным стартовым персонажем; её исходная модель и анимации
@@ -13,6 +13,7 @@
 | Песець | arctic_fox | `companions/arctic_fox/arctic_fox.glb` + `winter_coat.gdshader` | Отдельная производная оригинальной лисички, локальные изменения формы и материала |
 | Зайчик | bunny | `companions/bunny/bunny.glb` | Локальная модель Blender |
 | Кролик | rabbit | `companions/rabbit/rabbit.glb` | Ранее предоставленный Wild Rabbit; геометрия и анимации сохранены |
+| Рожевий кролик | pink_rabbit | `companions/pink_rabbit/pink_rabbit.glb` + `pink_coat.gdshader` | Отдельный розовый материал и маски, геометрия и общие текстуры прежнего Wild Rabbit |
 | Оленятко | fawn | `companions/fawn/fawn.glb` | Новый Spotted Fawn из chital-deer-animal-3d-model-free.zip |
 | Олениця | doe | `companions/doe/doe.glb` | low-poly-chital-deer-animal-3d-model-free.zip |
 | Олень | stag | `companions/stag/stag.glb` | realistic_stag_deer_animal_3d_model_free.glb |

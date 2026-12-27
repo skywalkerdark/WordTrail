@@ -2,12 +2,13 @@ extends RefCounted
 ## Prices are integer cents, like the earned course wallet. Fox is the free starter.
 const STARTER := "fox"
 # Keep the full registry for old inventories and retained model assets.
-const AVAILABLE_IDS := ["fox", "arctic_fox", "rabbit", "fawn", "stag"]
+const AVAILABLE_IDS := ["fox", "arctic_fox", "rabbit", "pink_rabbit", "fawn", "stag"]
 const ENTRIES := [
 	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 3.0},
 	{"id": "arctic_fox", "name": "Песець", "price": 0, "scale": 3.0, "fox_rig": true},
 	{"id": "bunny", "name": "Зайчик", "price": 1500, "scale": 0.85},
 	{"id": "rabbit", "name": "Кролик", "price": 1500, "scale": 0.85},
+	{"id": "pink_rabbit", "name": "Рожевий кролик", "price": 0, "scale": 0.85, "rabbit_rig": true},
 	{"id": "fawn", "name": "Оленятко", "price": 2500, "scale": 0.8, "imported": true},
 	{"id": "doe", "name": "Олениця", "price": 3000, "scale": 0.85, "imported": true},
 	{"id": "stag", "name": "Олень", "price": 6000, "scale": 0.85, "imported": true},
