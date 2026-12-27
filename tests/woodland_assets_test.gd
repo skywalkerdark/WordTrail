@@ -35,6 +35,9 @@ func run() -> void:
 			var fingerprint := hash(vertices)
 			check(not shapes.has(fingerprint), "Different species must have different shapes, not just recolors: %s/%d" % [kind, variant])
 			shapes[fingerprint] = true
+			if kind == "bushes":
+				# Even the smallest solid bush must rise above the tallest walk-through grass.
+				check(mesh.get_aabb().end.y * 0.65 > 1.1 and minf(mesh.get_aabb().size.x, mesh.get_aabb().size.z) > 1.25, "Solid undergrowth must clearly show both its height and obstacle footprint: %d" % variant)
 			if kind == "grass": check(mesh.get_aabb().end.y < 0.82 and vertices.size() / 3 <= 80, "Grass must remain low and inexpensive enough to batch thousands of tufts.")
 			if kind == "flowers": check(mesh.get_aabb().end.y <= 0.7 and vertices.size() / 3 < 220, "Flowers must remain below letters and use a compact opaque mesh.")
 			if kind != "rocks":

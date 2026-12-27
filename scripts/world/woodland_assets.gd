@@ -217,42 +217,47 @@ func tree(variant: int, trunks: bool) -> void:
 					needles(center, center + direction * 0.65 + side * 0.25 * sign_value, 0.35 * (1 - t * 0.45), Color("365b3d").lerp(Color("607b42"), _rng.randf()))
 
 func shrub(variant: int) -> void:
-	if variant == 0: # Arching fern fronds with paired leaflets.
-		for i in range(9):
-			var angle := i * 2.399
-			var outward := Vector3(cos(angle), 0, sin(angle))
-			for j in range(1, 8, 2 if _detail > 0 else 1):
-				var t := j / 8.0
-				var at := outward * t * 0.64 + Vector3.UP * sin(t * PI * 0.75) * 0.78
-				var side := outward.cross(Vector3.UP)
-				for sign_value in [-1.0, 1.0]:
-					leaf(at, side * sign_value * 0.22 * (1 - t * 0.7) + outward * 0.09, 0.04 * (1 - t * 0.65), Color("52783d").lightened(t * 0.12))
-	elif variant == 3: # Low, spreading juniper with needle fans.
+	# Tall, full silhouettes distinguish solid undergrowth from walk-through grass.
+	# Keep the existing horizontal obstacle footprint and deterministic placement.
+	if variant == 0: # Large arching fern, with broad paired leaflets and visible stems.
 		for i in range(9):
 			var outward := Vector3(cos(i * 2.399), 0, sin(i * 2.399))
-			var end := outward * 0.6 + Vector3.UP * (0.38 + (i % 3) * 0.12)
-			tube(Vector3.ZERO, end, 0.02, 0.005, Color("65533f"))
+			var arch := outward * 0.4 + Vector3.UP * 1.65
+			tube(Vector3.ZERO, arch, 0.025, 0.012, Color("466b43"))
+			tube(arch, outward * 0.8 + Vector3.UP * 1.27, 0.012, 0.003, Color("466b43"))
+			for j in range(1, 8, 2 if _detail > 0 else 1):
+				var t := j / 8.0
+				var at := outward * t * 0.8 + Vector3.UP * sin(t * PI * 0.75) * 1.8
+				var side := outward.cross(Vector3.UP)
+				for sign_value in [-1.0, 1.0]:
+					leaf(at, side * sign_value * 0.34 * (1 - t * 0.6) + outward * 0.14, 0.09 * (1 - t * 0.5), Color("2d6947").lightened(t * 0.12))
+	elif variant == 3: # Dense, upright blue-green juniper, rather than a low grass-like tuft.
+		for i in range(9):
+			var outward := Vector3(cos(i * 2.399), 0, sin(i * 2.399))
+			var end := outward * 0.57 + Vector3.UP * (1.35 + (i % 3) * 0.18)
+			tube(Vector3.ZERO, end, 0.03, 0.007, Color("65533f"))
 			for j in range(4):
 				var at := end * (0.2 + j * 0.23)
-				needles(at, at + outward * 0.24 + Vector3.UP * 0.1, 0.13, Color("436c5a"))
-			if i % 3 == 0: berry(end * 0.8, 0.035, Color("667e8a"))
+				needles(at, at + outward * 0.26 + Vector3.UP * 0.18, 0.23, Color("315f62"))
+			if i % 3 == 0: berry(end * 0.8, 0.065, Color("98b4cf"))
 	else:
 		var hazel := variant == 2
 		var rose := variant == 4
 		for i in range(6 if rose else 8):
-			var angle := i * 2.399
-			var outward := Vector3(cos(angle), 0, sin(angle))
-			var end := outward * 0.52 + Vector3.UP * (0.62 + (i % 3) * (0.13 if hazel else 0.09))
-			tube(Vector3.ZERO, end, 0.022 if hazel else 0.015, 0.005, Color("665742"))
+			var outward := Vector3(cos(i * 2.399), 0, sin(i * 2.399))
+			var end := outward * 0.56 + Vector3.UP * (1.5 + (i % 3) * (0.18 if hazel else 0.14))
+			tube(Vector3.ZERO, end, 0.035 if hazel else 0.025, 0.007, Color("665742"))
 			for j in range(6):
-				var at := end * (0.3 + j * 0.12)
-				var side := outward.cross(Vector3.UP) * (-1.0 if j % 2 == 0 else 1.0)
-				leaf(at, side * (0.25 if hazel else 0.19) + outward * 0.08 + Vector3.UP * 0.09, 0.13 if hazel else 0.065, Color("567b40").lerp(Color("839951"), _rng.randf()))
+				var at := end * (0.22 + j * 0.15)
+				var side := outward.cross(Vector3.UP)
+				for sign_value in [-1.0, 1.0]:
+					var color := Color("356342").lerp(Color("648b46") if hazel else Color("487c5c"), _rng.randf())
+					leaf(at, side * sign_value * (0.36 if hazel else 0.3) + outward * 0.15 + Vector3.UP * 0.17, 0.2 if hazel else 0.14, color)
 			if rose:
-				if i % 2 == 0: blossom(end, 0.12, 5, Color("d799ad"), Color("d8ba6a"))
-				else: berry(end - Vector3.UP * 0.06, 0.055, Color("ba593c"))
+				if i % 2 == 0: blossom(end, 0.2, 5, Color("ef9abd"), Color("f3ce69"))
+				else: berry(end - Vector3.UP * 0.06, 0.085, Color("d76b3f"))
 			elif not hazel:
-				for j in range(3): berry(end * (0.55 + j * 0.12) + Vector3(0.04, -0.02, -0.04), 0.031, Color("4d567d"))
+				for j in range(3): berry(end * (0.55 + j * 0.12) + Vector3(0.08, -0.02, -0.04), 0.065, Color("8198db"))
 
 func rock_color(at: Vector3, variant: int) -> Color:
 	var base: Color = [Color("85877f"), Color("878a7c"), Color("aaaca3")][variant]
