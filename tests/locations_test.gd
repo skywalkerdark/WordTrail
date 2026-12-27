@@ -65,9 +65,44 @@ func run() -> void:
 		var triangles := 0
 		for batch in world._batches.values():
 			triangles += batch.mesh.get_faces().size() / 3 * batch.transforms.size()
-		check(world._batches.size() <= 20 and triangles < 1500000, "Natural vegetation must stay within the shared-batch geometry budget.")
+		check(world._batches.size() <= 35 and triangles < 1500000, "Natural vegetation must stay within the shared-batch geometry budget.")
+		var rendered_instances := 0
+		var rendered_triangles := 0
+		var render_tiles := 0
+		for node in world.get_children():
+			if not node.has_meta("woodland_instances"): continue
+			rendered_instances += node.get_meta("woodland_instances")
+			rendered_triangles += node.mesh.get_faces().size() / 3
+			render_tiles += 1
+			var data: Array = node.mesh.surface_get_arrays(0)
+			var baked_normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+			var valid_normals := true
+			for i in range(0, baked_normals.size(), 73):
+				valid_normals = valid_normals and baked_normals[i].is_finite() and absf(baked_normals[i].length() - 1.0) < 0.002
+			check(valid_normals, "Bulk transforms must preserve unit normals, including non-uniform rock scales.")
+		# Each tree contributes trunk + crown; 64 distant trees remain present too.
+		check(rendered_instances == 95 * 2 + 64 * 2 + 85 + 70 + 8500 + 180, "Rendering optimisation must retain every physical and decorative instance.")
+		var fence_triangles := 0
+		for key in ["FencePosts", "FenceRails"]:
+			var batch: Dictionary = world._batches[key]
+			fence_triangles += batch.mesh.get_faces().size() / 3 * batch.transforms.size()
+		check(rendered_triangles == triangles - fence_triangles and render_tiles < 240, "Shared-material tiles must preserve every triangle while bounding render groups.")
+		var far_triangles := 0
+		var near_triangles := 0
+		for node in world.get_children():
+			if not node.has_meta("woodland_instances") or node.visibility_range_end == 0: continue
+			var far_node: MeshInstance3D = world.get_node(str(node.name) + "_LOD")
+			check(node.custom_aabb == far_node.custom_aabb and node.visibility_range_end == far_node.visibility_range_begin and node.cast_shadow == far_node.cast_shadow, "Near/far meshes must switch at identical bounds without gaps or shadow changes.")
+			near_triangles += node.mesh.get_faces().size() / 3
+			far_triangles += far_node.mesh.get_faces().size() / 3
+		check(far_triangles < near_triangles * 0.4, "Distant geometry must be substantially lighter without deleting plants.")
 		check(world._obstacles.size() == 250, "Only trees, bushes and rocks may block walking; grass and flowers must have no colliders.")
+		check(world.variant_counts.keys() == ["trees", "bushes", "rocks", "grass", "flowers"], "The forest must retain the same five object categories.")
 		for kind in world.variant_counts:
+			check(world.variant_counts[kind].size() == {"trees": 5, "bushes": 5, "rocks": 3, "grass": 10, "flowers": 5}[kind], "The forest must expose the requested number of distinct models: " + kind)
+			var sum_variants := 0
+			for count in world.variant_counts[kind]: sum_variants += count
+			check(sum_variants == world.placed_counts[kind], "More species must not change object density: " + kind)
 			for count in world.variant_counts[kind]: check(count > 0, "Every forest must contain each vegetation/rock variant.")
 		var faces: PackedVector3Array = world.get_node("MeadowTerrain").mesh.get_faces()
 		var max_slope := 0.0

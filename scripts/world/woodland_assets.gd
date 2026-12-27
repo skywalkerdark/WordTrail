@@ -1,27 +1,31 @@
 extends RefCounted
-## Natural silhouettes built once and shared by MultiMesh; no per-leaf nodes.
+## Cached natural silhouettes for spatial batching; no per-leaf nodes.
 static var _cache := {}
+var _detail := 0
 var _surface: SurfaceTool
 var _rng := RandomNumberGenerator.new()
 
-static func mesh(kind: String, variant: int) -> Mesh:
-	var key := "%s_%d" % [kind, variant]
+static func mesh(kind: String, variant: int, detail: int = 0) -> Mesh:
+	var key := "%s_%d_%d" % [kind, variant, detail]
 	if not _cache.has(key):
 		var author = load("res://scripts/world/woodland_assets.gd").new()
-		_cache[key] = author.build(kind, variant)
+		_cache[key] = author.build(kind, variant, detail)
 	return _cache[key]
 
 func tri(a: Vector3, b: Vector3, c: Vector3, color: Color) -> void:
 	_surface.set_color(color)
-	for p in [a, c, b]: _surface.add_vertex(p)
+	for p in [a, c, b]:
+		# Preserve local wind weight when instances are baked into world-space tiles.
+		_surface.set_uv(Vector2(0.0, smoothstep(0.02, 0.55, p.y)))
+		_surface.add_vertex(p)
 
 func tube(from: Vector3, to: Vector3, radius: float, tip: float, color: Color, birch: bool = false) -> void:
 	var direction := (to - from).normalized()
 	var right := direction.cross(Vector3.FORWARD if absf(direction.z) < 0.9 else Vector3.RIGHT).normalized()
 	var up := right.cross(direction).normalized()
 	var rings: Array[PackedVector3Array] = []
-	var segments := 4 if radius > 0.08 else 2
-	var sides := 8 if radius > 0.08 else 5
+	var segments := (3 if radius > 0.08 else 1) if _detail > 0 else (4 if radius > 0.08 else 2)
+	var sides := (6 if radius > 0.08 else 4) if _detail > 0 else (8 if radius > 0.08 else 5)
 	for j in range(segments + 1):
 		var t := float(j) / segments
 		var center := from.lerp(to, t) + right * sin(t * PI) * radius * 0.4
@@ -42,6 +46,11 @@ func tube(from: Vector3, to: Vector3, radius: float, tip: float, color: Color, b
 func leaf(at: Vector3, direction: Vector3, width: float, color: Color) -> void:
 	var side := direction.normalized().cross(Vector3.UP if absf(direction.normalized().y) < 0.85 else Vector3.FORWARD).normalized() * width
 	var middle := at + direction * 0.48 + Vector3.UP * width * 0.28
+	if _detail > 0:
+		# Same four outline points, two folded triangles instead of four.
+		tri(at, middle - side, at + direction, color)
+		tri(at, at + direction, middle + side, color.lightened(0.04))
+		return
 	tri(at, middle - side, middle, color)
 	tri(at, middle, middle + side, color.lightened(0.04))
 	tri(middle - side, at + direction, middle, color)
@@ -50,6 +59,13 @@ func leaf(at: Vector3, direction: Vector3, width: float, color: Color) -> void:
 func needles(from: Vector3, to: Vector3, spread: float, color: Color) -> void:
 	var along := (to - from).normalized()
 	var horizontal := along.cross(Vector3.UP).normalized()
+	if _detail > 0:
+		# Keep each branch fan's outline; sub-pixel individual needles disappear.
+		for tilt in [-0.55, 0.8]:
+			var side := horizontal.rotated(along, tilt) * spread
+			tri(from - along * 0.12, from + side + along * 0.1, to, color)
+			tri(from - along * 0.12, to, from - side + along * 0.1, color.lightened(0.04))
+		return
 	# Two folded fans cross along each twig: foliage has depth from ground level.
 	for tilt in [-0.55, 0.8]:
 		var side := horizontal.rotated(along, tilt)
@@ -61,7 +77,66 @@ func needles(from: Vector3, to: Vector3, spread: float, color: Color) -> void:
 				var end: Vector3 = center + side * reach * sign_value - along * reach * 0.15 + Vector3.DOWN * reach * 0.23
 				tri(center - along * 0.12, end, center + along * 0.22, color.lightened(t * 0.07))
 
+func berry(at: Vector3, radius: float, color: Color) -> void:
+	# Eight opaque triangles: small berries and flower centres without sphere nodes.
+	var rim := [Vector3.RIGHT, Vector3.BACK, Vector3.LEFT, Vector3.FORWARD]
+	for i in range(4):
+		tri(at + Vector3.UP * radius, at + rim[(i + 1) % 4] * radius, at + rim[i] * radius, color)
+		tri(at - Vector3.UP * radius, at + rim[i] * radius, at + rim[(i + 1) % 4] * radius, color.darkened(0.12))
+
+func heart_leaf(at: Vector3, direction: Vector3, width: float, color: Color) -> void:
+	if _detail > 0:
+		leaf(at, direction, width, color)
+		return
+	var side := direction.normalized().cross(Vector3.UP).normalized() * width
+	var middle := at + direction * 0.46 + Vector3.UP * width * 0.22
+	var outline := [at, at + direction * 0.48 - side, at + direction * 0.9 - side * 0.5, at + direction * 0.76, at + direction * 0.9 + side * 0.5, at + direction * 0.48 + side]
+	for i in range(outline.size()): tri(middle, outline[i], outline[(i + 1) % outline.size()], color.lightened(0.03 * (i % 2)))
+
+func blossom(at: Vector3, radius: float, petals: int, color: Color, centre: Color, rise: float = 0.22) -> void:
+	for i in range(petals):
+		var angle := i * TAU / petals
+		leaf(at, Vector3(cos(angle) * radius, radius * rise, sin(angle) * radius), radius * 0.45, color)
+	berry(at + Vector3.UP * radius * 0.15, radius * 0.22, centre)
+
+func broadleaf_tree(rowan: bool, trunks: bool) -> void:
+	var height := 6.3 if rowan else 7.0
+	var bark := Color("8b8067") if rowan else Color("68513d")
+	if trunks: tube(Vector3(0, -0.12, 0), Vector3(0.1, height, 0.06), 0.18 if rowan else 0.29, 0.03, bark)
+	var count := 17 if rowan else 20
+	for i in range(count):
+		var t := float(i) / count
+		var angle := i * 2.399
+		var outward := Vector3(cos(angle), 0, sin(angle))
+		var start := Vector3(0, 2.8 + t * (height - 3.0 if rowan else 2.7), 0)
+		var reach := (1.8 + sin(i * 2.3) * 0.4) * (1.0 - t * 0.5) if rowan else 2.4 * (1.0 - t * 0.35) + sin(i * 2.3) * 0.25
+		var end := start + outward * reach + Vector3.UP * (0.55 if rowan else 0.8)
+		if trunks:
+			tube(start, end, 0.045 if rowan else 0.075, 0.01, bark)
+		for fork in range(3):
+			var side := outward.cross(Vector3.UP)
+			var tip := start.lerp(end, 0.6 + fork * 0.18) + side * (fork - 1) * 0.5 + Vector3.UP * 0.2
+			if trunks:
+				tube(start.lerp(end, 0.45), tip, 0.02, 0.004, bark)
+			elif rowan:
+				for fan in range(2):
+					var axis := outward.rotated(Vector3.UP, (fan - 0.5) * 1.2) * 0.65 + Vector3.UP * 0.1
+					for j in range(1, 6, 2 if _detail > 0 else 1):
+						var at := tip + axis * (j / 6.0)
+						for sign_value in [-1.0, 1.0]:
+							leaf(at, side * sign_value * 0.29 + outward * 0.08 + Vector3.UP * 0.04, 0.08, Color("527541").lightened(j * 0.013))
+				if fork == 2 and i % 2 == 0:
+					for j in range(5): berry(tip + Vector3(sin(j * 2.4) * 0.09, -0.1 + (j % 2) * 0.06, cos(j * 2.4) * 0.09), 0.047, Color("bd5737"))
+			else:
+				for j in range(8 if _detail > 0 else 18):
+					var offset := Vector3(_rng.randf_range(-0.5, 0.5), _rng.randf_range(-0.25, 0.55), _rng.randf_range(-0.5, 0.5))
+					var toward := Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf_range(-0.06, 0.16), _rng.randf_range(-0.4, 0.4))
+					leaf(tip + offset, toward, 0.26 if _detail > 0 else 0.18, Color("4c6a35").lerp(Color("819447"), _rng.randf()))
+
 func tree(variant: int, trunks: bool) -> void:
+	if variant >= 3:
+		broadleaf_tree(variant == 4, trunks)
+		return
 	var birch := variant == 2
 	var height := 7.4 if birch else 7.7 if variant == 0 else 6.6
 	if trunks:
@@ -80,9 +155,9 @@ func tree(variant: int, trunks: bool) -> void:
 		elif birch:
 			for cluster in range(3):
 				var center := start.lerp(end, 0.5 + cluster * 0.24)
-				for j in range(14):
+				for j in range(7 if _detail > 0 else 14):
 					var offset := Vector3(_rng.randf_range(-0.4, 0.4), _rng.randf_range(-0.25, 0.3), _rng.randf_range(-0.4, 0.4))
-					leaf(center + offset, Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(-0.2, 0.25), _rng.randf_range(-0.25, 0.25)), 0.15, Color("648344").lerp(Color("a4b45e"), _rng.randf()))
+					leaf(center + offset, Vector3(_rng.randf_range(-0.25, 0.25), _rng.randf_range(-0.2, 0.25), _rng.randf_range(-0.25, 0.25)), 0.21 if _detail > 0 else 0.15, Color("648344").lerp(Color("a4b45e"), _rng.randf()))
 		else:
 			for j in range(4):
 				var center := start.lerp(end, 0.25 + j * 0.23)
@@ -95,21 +170,38 @@ func shrub(variant: int) -> void:
 		for i in range(9):
 			var angle := i * 2.399
 			var outward := Vector3(cos(angle), 0, sin(angle))
-			for j in range(1, 8):
+			for j in range(1, 8, 2 if _detail > 0 else 1):
 				var t := j / 8.0
 				var at := outward * t * 0.64 + Vector3.UP * sin(t * PI * 0.75) * 0.78
 				var side := outward.cross(Vector3.UP)
 				for sign_value in [-1.0, 1.0]:
 					leaf(at, side * sign_value * 0.22 * (1 - t * 0.7) + outward * 0.09, 0.04 * (1 - t * 0.65), Color("52783d").lightened(t * 0.12))
+	elif variant == 3: # Low, spreading juniper with needle fans.
+		for i in range(9):
+			var outward := Vector3(cos(i * 2.399), 0, sin(i * 2.399))
+			var end := outward * 0.6 + Vector3.UP * (0.38 + (i % 3) * 0.12)
+			tube(Vector3.ZERO, end, 0.02, 0.005, Color("65533f"))
+			for j in range(4):
+				var at := end * (0.2 + j * 0.23)
+				needles(at, at + outward * 0.24 + Vector3.UP * 0.1, 0.13, Color("436c5a"))
+			if i % 3 == 0: berry(end * 0.8, 0.035, Color("667e8a"))
 	else:
-		for i in range(8):
+		var hazel := variant == 2
+		var rose := variant == 4
+		for i in range(6 if rose else 8):
 			var angle := i * 2.399
-			var end := Vector3(cos(angle) * 0.55, 0.55 + (i % 3) * 0.16, sin(angle) * 0.55)
-			tube(Vector3.ZERO, end, 0.018, 0.006, Color("665742"))
-			for j in range(8):
-				var at := end * (0.35 + j * 0.08)
-				var toward := Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.05, 0.22), _rng.randf_range(-0.3, 0.3))
-				leaf(at, toward, 0.09, Color("567b40").lerp(Color("839951"), _rng.randf()))
+			var outward := Vector3(cos(angle), 0, sin(angle))
+			var end := outward * 0.52 + Vector3.UP * (0.62 + (i % 3) * (0.13 if hazel else 0.09))
+			tube(Vector3.ZERO, end, 0.022 if hazel else 0.015, 0.005, Color("665742"))
+			for j in range(6):
+				var at := end * (0.3 + j * 0.12)
+				var side := outward.cross(Vector3.UP) * (-1.0 if j % 2 == 0 else 1.0)
+				leaf(at, side * (0.25 if hazel else 0.19) + outward * 0.08 + Vector3.UP * 0.09, 0.13 if hazel else 0.065, Color("567b40").lerp(Color("839951"), _rng.randf()))
+			if rose:
+				if i % 2 == 0: blossom(end, 0.12, 5, Color("d799ad"), Color("d8ba6a"))
+				else: berry(end - Vector3.UP * 0.06, 0.055, Color("ba593c"))
+			elif not hazel:
+				for j in range(3): berry(end * (0.55 + j * 0.12) + Vector3(0.04, -0.02, -0.04), 0.031, Color("4d567d"))
 
 func rock(variant: int) -> void:
 	var rings: Array[PackedVector3Array] = []
@@ -132,23 +224,94 @@ func rock(variant: int) -> void:
 	for i in range(9): tri(rings[4][i], Vector3(0, 1, 0), rings[4][(i + 1) % 9], Color("7f895f"))
 
 func grass(variant: int) -> void:
-	for i in range(7):
+	if variant == 5 or variant == 8: # Clover and wood sorrel: two different low leaf shapes.
+		for i in range(2 if _detail > 0 else 3):
+			var angle := i * 2.399
+			var at := Vector3(cos(angle) * 0.13, 0.14 + i * 0.025, sin(angle) * 0.13)
+			leaf(Vector3.ZERO, at, 0.006, Color("738653"))
+			for j in range(3):
+				var a := j * TAU / 3 + angle
+				var axis := Vector3(cos(a) * 0.14, 0.015, sin(a) * 0.14)
+				if variant == 8: heart_leaf(at, axis, 0.065, Color("7e9b50"))
+				else: leaf(at, axis, 0.075, Color("547b42"))
+		return
+	if variant == 9: # Creeping clubmoss, with upright evergreen shoots.
+		for i in range(4):
+			var outward := Vector3(cos(i * 2.399), 0, sin(i * 2.399))
+			for j in range(0, 4, 3 if _detail > 0 else 1):
+				var at := outward * j * 0.075 + Vector3.UP * 0.02
+				leaf(at, Vector3.UP * (0.14 + j * 0.025) + outward * 0.04, 0.035, Color("4b7949").lightened(j * 0.035))
+		return
+	var counts := [7, 5, 4, 5, 3, 0, 3, 5]
+	var heights := [0.36, 0.46, 0.72, 0.48, 0.28, 0.0, 0.26, 0.4]
+	var widths := [0.012, 0.034, 0.018, 0.015, 0.014, 0.0, 0.01, 0.035]
+	var colors := [Color("708c69"), Color("6c8847"), Color("728e4e"), Color("83904f"), Color("b0a16c"), Color.WHITE, Color("87916a"), Color("647a40")]
+	for i in range(mini(counts[variant], 3) if _detail > 0 else counts[variant]):
 		var a := i * 2.399
-		var length := 0.21 + _rng.randf() * (0.25 if variant != 2 else 0.42)
 		var outward := Vector3(cos(a), 0, sin(a))
-		leaf(outward * 0.035, Vector3.UP * length + outward * length * 0.35, 0.012 + _rng.randf() * 0.012, Color("71894d").lerp(Color("a1a864"), _rng.randf()))
+		var height: float = heights[variant] * _rng.randf_range(0.8, 1.1)
+		var bend := 0.9 if variant == 3 else 0.16 if variant == 2 else 0.35
+		leaf(outward * 0.035, Vector3.UP * height + outward * height * bend, widths[variant], colors[variant].lightened(_rng.randf() * 0.1))
+	if variant in [4, 6, 7]:
+		for i in range(1 if _detail > 0 else 2):
+			var top := Vector3(cos(i * 2.4) * 0.1, 0.56 + i * 0.05, sin(i * 2.4) * 0.1)
+			leaf(Vector3.ZERO, top, 0.005, colors[variant])
+			for j in range(4):
+				var side := Vector3(cos(j * 2.4), 0, sin(j * 2.4))
+				var at := top - Vector3.UP * j * 0.035
+				var reach := 0.12 if variant == 6 else 0.045
+				leaf(at, side * reach + Vector3.UP * 0.035, 0.009 if variant == 6 else 0.02, Color("b8af83") if variant != 7 else Color("ab9568"))
+
+func bell(at: Vector3, radius: float, color: Color) -> void:
+	for layer in range(2):
+		for i in range(6):
+			var points: Array[Vector3] = []
+			for corner in [Vector2(i, layer), Vector2(i + 1, layer), Vector2(i, layer + 1), Vector2(i + 1, layer + 1)]:
+				var a: float = corner.x * TAU / 6
+				var r: float = radius * (0.35 + corner.y * 0.32)
+				points.append(at + Vector3(cos(a) * r, -corner.y * radius * 0.8, sin(a) * r))
+			tri(points[0], points[1], points[2], color)
+			tri(points[1], points[3], points[2], color.lightened(0.05))
 
 func flower(variant: int) -> void:
-	var height := 0.35 + variant * 0.05
+	var height := [0.38, 0.22, 0.36, 0.62, 0.34][variant] as float
 	tube(Vector3.ZERO, Vector3.UP * height, 0.008, 0.004, Color("667d41"))
-	for i in range(3):
-		var a := i * 2.399
-		leaf(Vector3.UP * height * 0.35, Vector3(cos(a) * 0.13, 0.08, sin(a) * 0.13), 0.025, Color("708b47"))
-	for i in range(6):
-		var a := i * TAU / 6
-		leaf(Vector3.UP * height, Vector3(cos(a) * 0.075, 0.015, sin(a) * 0.075), 0.035, [Color("e5dfc6"), Color("a4a0be"), Color("d4bc6b")][variant])
+	if variant == 1:
+		for i in range(3): heart_leaf(Vector3.UP * 0.06, Vector3(cos(i * 2.399) * 0.16, 0.025, sin(i * 2.399) * 0.16), 0.07, Color("5c7f46"))
+	else:
+		for i in range(3):
+			var a := i * 2.399
+			leaf(Vector3.UP * height * 0.35, Vector3(cos(a) * 0.15, 0.08, sin(a) * 0.15), 0.065 if variant == 4 else 0.025, Color("708b47"))
+	var top := Vector3.UP * height
+	match variant:
+		0: blossom(top, 0.12, 10, Color("eee7d4"), Color("d0ab51"))
+		1:
+			# The violet faces sideways, with a taller lower petal.
+			for i in range(5):
+				var a := i * TAU / 5 - PI * 0.5
+				var axis := Vector3(cos(a) * 0.1, sin(a) * (0.11 if i == 0 else 0.08), 0)
+				var side := Vector3(-sin(a), cos(a), 0) * 0.035
+				var middle := top + axis * 0.5 + Vector3.BACK * 0.015
+				tri(top, middle - side, middle, Color("8d81b5"))
+				tri(top, middle, middle + side, Color("9b8ec4"))
+				tri(middle - side, top + axis, middle, Color("8d81b5"))
+				tri(middle, top + axis, middle + side, Color("9b8ec4"))
+			berry(top + Vector3.BACK * 0.02, 0.02, Color("dbc580"))
+		2: blossom(top, 0.09, 5, Color("d9bd55"), Color("c0a044"), 0.8)
+		3:
+			for i in range(3):
+				var end := top + Vector3(cos(i * 2.4) * 0.13, -i * 0.1, sin(i * 2.4) * 0.13)
+				tube(top - Vector3.UP * i * 0.1, end, 0.005, 0.003, Color("667d41"))
+				bell(end, 0.065, Color("839bc4"))
+		4:
+			for i in range(18):
+				var angle := i * 2.399
+				var y := -0.025 + (i % 4) * 0.025
+				var outward := Vector3(cos(angle), 0, sin(angle))
+				leaf(top + outward * 0.03 + Vector3.UP * y, outward * 0.05 + Vector3.UP * 0.045, 0.02, Color("bc7e9c").lightened((i % 3) * 0.08))
 
-func build(kind: String, variant: int) -> Mesh:
+func build(kind: String, variant: int, detail: int = 0) -> Mesh:
+	_detail = detail
 	_rng.seed = 71243 + variant * 17
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)

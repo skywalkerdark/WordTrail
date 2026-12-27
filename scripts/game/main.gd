@@ -114,7 +114,13 @@ func _configure_graphics() -> void:
 	player.spring_arm.orbit_sensitivity = 0.005 * settings.camera_sensitivity
 	var legacy_driver := OS.has_feature("android") and RenderingServer.get_video_adapter_name().contains("Adreno (TM) 505")
 	var quality: int = settings.graphics_quality
+	world.woodland_detail_distance = [12.0, 20.0, 42.0][quality]
 	get_viewport().scaling_3d_scale = 0.75 if quality == 0 else 1.0
+	if legacy_driver and world.location_id == "pine_woodland":
+		# Device-tested woodland profile. Keep UI at native resolution; only the
+		# 3D buffer and sub-pixel vegetation detail change on this old GPU.
+		world.woodland_detail_distance = [10.0, 12.0, 20.0][quality]
+		get_viewport().scaling_3d_scale = [0.65, 0.75, 0.9][quality]
 	get_viewport().msaa_3d = Viewport.MSAA_2X if quality == 2 and not legacy_driver else Viewport.MSAA_DISABLED
 	# Never re-enable the shadow-map path that crashes the old Adreno driver.
 	if not legacy_driver and quality != 0:

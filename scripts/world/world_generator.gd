@@ -25,6 +25,10 @@ const WOODLAND = preload("res://scripts/world/woodland_biome.gd")
 ## Extra open space between the collision shapes of large objects.
 @export var obstacle_gap := 2.0
 
+@export_group("Woodland rendering")
+## Near and far meshes use the same instances and switch complementary ranges.
+@export_range(8.0, 60.0) var woodland_detail_distance := 20.0
+
 @export_group("Compatibility shadows")
 @export var simple_tree_shadows := false
 @export_range(0.0, 0.6) var tree_shadow_strength := 0.3
@@ -469,28 +473,33 @@ func _instance(key: String, at: Vector3, size: Vector3, color: Color, yaw: float
 
 
 func _flush_batches() -> void:
-	# A few draw calls for thousands of plants; geometry and materials are shared.
+	if location_id == "pine_woodland":
+		WOODLAND.flush_batches(self)
+		return
 	for key in _batches:
-		var batch: Dictionary = _batches[key]
-		if batch["material"] is StandardMaterial3D: batch["material"].vertex_color_use_as_albedo = true
-		var transforms: Array = batch["transforms"]
-		if transforms.is_empty():
-			continue
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.mesh = batch["mesh"]
-		multimesh.instance_count = transforms.size()
-		for i in range(transforms.size()):
-			multimesh.set_instance_transform(i, transforms[i])
-			multimesh.set_instance_color(i, batch["colors"][i])
-		var node := MultiMeshInstance3D.new()
-		node.name = key
-		node.multimesh = multimesh
-		node.material_override = batch["material"]
-		if key in ["Grass", "FlowerStems", "FlowerPetals", "FlowerCenters"] or key.begins_with("grassVariant") or key.begins_with("flowersVariant"):
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+		_flush_batch(key, _batches[key])
+
+
+func _flush_batch(key: String, batch: Dictionary) -> void:
+	if batch["material"] is StandardMaterial3D: batch["material"].vertex_color_use_as_albedo = true
+	var transforms: Array = batch["transforms"]
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = batch["mesh"]
+	multimesh.instance_count = transforms.size()
+	for i in range(transforms.size()):
+		multimesh.set_instance_transform(i, transforms[i])
+		multimesh.set_instance_color(i, batch["colors"][i])
+	var node := MultiMeshInstance3D.new()
+	node.name = key
+	node.multimesh = multimesh
+	node.material_override = batch["material"]
+	if key in ["Grass", "FlowerStems", "FlowerPetals", "FlowerCenters"] or key.begins_with("grassVariant") or key.begins_with("flowersVariant"):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 
 
 func _add_round_collision(at: Vector3, radius: float, height: float) -> void:

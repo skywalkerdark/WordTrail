@@ -20,7 +20,8 @@ func run() -> void:
 	course.profile.owned_locations = []
 	for entry in LOCATIONS.ENTRIES: course.profile.owned_locations.append(entry.id)
 	root.get_node("GameProgress").persist_enabled = false
-	for id in [LOCATIONS.DEFAULT, "pine_woodland"]:
+	var maps := ["pine_woodland"] if OS.get_cmdline_user_args().has("--pine-only") else [LOCATIONS.DEFAULT, "pine_woodland"]
+	for id in maps:
 		course.profile.selected_location = id
 		var game = load("res://scenes/main.tscn").instantiate()
 		game.menu_preview = true

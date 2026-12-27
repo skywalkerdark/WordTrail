@@ -1,7 +1,9 @@
 extends RefCounted
+const CATALOG = preload("res://data/locations/location_catalog.gd")
 const ASSETS = preload("res://scripts/world/woodland_assets.gd")
 const FLOOR_SHADER = preload("res://scripts/world/woodland_ground.gdshader")
 const FOLIAGE_SHADER = preload("res://scripts/world/woodland_foliage.gdshader")
+const FAR_FOLIAGE_SHADER = preload("res://scripts/world/woodland_foliage_lod.gdshader")
 const FLOOR_TEXTURE = preload("res://assets/textures/woodland/forest_floor.png")
 
 static func floor_material() -> ShaderMaterial:
@@ -17,13 +19,15 @@ static func foliage_material(strength: float) -> ShaderMaterial:
 	return material
 
 static func populate(world: Node3D) -> void:
-	for kind in ["trees", "bushes", "rocks", "grass", "flowers"]:
-		world.variant_counts[kind] = [0, 0, 0]
-	for variant in range(3):
-		var bark = world._material(Color.WHITE)
-		world._batch("WoodlandTrunk%d" % variant, ASSETS.mesh("trunks", variant), bark)
+	for kind in CATALOG.WOODLAND_VARIANTS:
+		world.variant_counts[kind] = []
+		world.variant_counts[kind].resize(CATALOG.WOODLAND_VARIANTS[kind].size())
+		world.variant_counts[kind].fill(0)
+	for variant in range(CATALOG.WOODLAND_VARIANTS.trees.size()):
+		world._batch("WoodlandTrunk%d" % variant, ASSETS.mesh("trunks", variant), world._material(Color.WHITE))
 		world._batch("WoodlandLeaves%d" % variant, ASSETS.mesh("leaves", variant), foliage_material(0.06))
-		for kind in ["bushes", "rocks", "grass", "flowers"]:
+	for kind in ["bushes", "rocks", "grass", "flowers"]:
+		for variant in range(CATALOG.WOODLAND_VARIANTS[kind].size()):
 			var material: Material = world._material(Color.WHITE) if kind == "rocks" else foliage_material(0.025)
 			world._batch("%sVariant%d" % [kind, variant], ASSETS.mesh(kind, variant), material)
 	var actual := 0
@@ -31,7 +35,7 @@ static func populate(world: Node3D) -> void:
 		var size: float = world._rng.randf_range(0.85, 1.3)
 		var at: Vector3 = world._find_obstacle_position(0.34 * size)
 		if not at.is_finite(): break
-		var variant: int = world._variant_rng.randi_range(0, 2)
+		var variant: int = world._variant_rng.randi_range(0, CATALOG.WOODLAND_VARIANTS.trees.size() - 1)
 		var yaw: float = world._variant_rng.randf_range(0, TAU)
 		for prefix in ["WoodlandTrunk", "WoodlandLeaves"]:
 			world._instance(prefix + str(variant), at, Vector3.ONE * size, Color.WHITE, yaw)
@@ -48,7 +52,7 @@ static func populate(world: Node3D) -> void:
 			var radius: float = size * (0.75 if kind == "bushes" else 1.0)
 			var at: Vector3 = world._find_obstacle_position(radius) if solid else world._decoration_position()
 			if not at.is_finite(): continue
-			var variant: int = world._variant_rng.randi_range(0, 2)
+			var variant: int = world._variant_rng.randi_range(0, CATALOG.WOODLAND_VARIANTS[kind].size() - 1)
 			var scale_value := Vector3.ONE * size
 			if kind == "rocks":
 				scale_value.y = size * 0.65
@@ -96,8 +100,102 @@ static func _background(world: Node3D) -> void:
 			p = Vector2(world._variant_rng.randf_range(-half.x - 45, half.x + 45), world._variant_rng.randf_range(-half.y - 45, half.y + 45))
 			if absf(p.x) > half.x + 6 or absf(p.y) > half.y + 6: break
 		if absf(p.x) <= half.x + 6 and absf(p.y) <= half.y + 6: p.x = half.x + 12
-		var variant: int = world._variant_rng.randi_range(0, 2)
+		var variant: int = world._variant_rng.randi_range(0, CATALOG.WOODLAND_VARIANTS.trees.size() - 1)
 		var size: float = world._variant_rng.randf_range(1.0, 1.5)
 		var yaw: float = world._variant_rng.randf_range(0, TAU)
 		for prefix in ["WoodlandTrunk", "WoodlandLeaves"]:
 			world._instance(prefix + str(variant), Vector3(p.x, _outer_height(world, p), p.y), Vector3.ONE * size, Color.WHITE, yaw)
+
+static func _bake_parts(parts: Array, detail: int, source_arrays: Dictionary) -> ArrayMesh:
+	# Transform packed arrays in native code. Repeated SurfaceTool.append_from()
+	# expands millions of rich Vertex objects and is slow on old Android CPUs.
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uv := PackedVector2Array()
+	for part in parts:
+		var mesh: Mesh = ASSETS.mesh(part.kind, part.variant, detail)
+		if not source_arrays.has(mesh): source_arrays[mesh] = mesh.surface_get_arrays(0)
+		var source: Array = source_arrays[mesh]
+		var transform: Transform3D = part.transform
+		vertices.append_array(transform * (source[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		var normal_basis := transform.basis.orthonormalized()
+		if part.kind == "rocks": normal_basis = transform.basis.inverse().transposed()
+		var transformed_normals := Transform3D(normal_basis, Vector3.ZERO) * (source[Mesh.ARRAY_NORMAL] as PackedVector3Array)
+		if part.kind == "rocks":
+			for i in range(transformed_normals.size()): transformed_normals[i] = transformed_normals[i].normalized()
+		normals.append_array(transformed_normals)
+		colors.append_array(source[Mesh.ARRAY_COLOR])
+		uv.append_array(source[Mesh.ARRAY_TEX_UV])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	if detail > 0:
+		var indexed := SurfaceTool.new()
+		indexed.create_from(result, 0)
+		indexed.index()
+		return indexed.commit()
+	return result
+
+
+static func flush_batches(world: Node3D) -> void:
+	# Static world-space tiles merge species that share a material. Unlike one
+	# full-map MultiMesh, they cull off-screen geometry and avoid a draw per species.
+	# The logical instance lists stay intact for shadows, counts and save checks.
+	var groups := {}
+	var source_arrays := {}
+	var far_canopy := foliage_material(0.06)
+	far_canopy.shader = FAR_FOLIAGE_SHADER
+	var far_solid := foliage_material(0.0)
+	far_solid.shader = FAR_FOLIAGE_SHADER
+	var far_plants := foliage_material(0.025)
+	far_plants.shader = FAR_FOLIAGE_SHADER
+	var switch_distance: float = world.woodland_detail_distance
+	for key in world._batches:
+		if key.begins_with("Fence"):
+			world._flush_batch(key, world._batches[key])
+			continue
+		var batch: Dictionary = world._batches[key]
+		var group := "solid"
+		if key.begins_with("WoodlandLeaves"): group = "canopy"
+		elif key.begins_with("bushesVariant"): group = "understory"
+		elif key.begins_with("grassVariant") or key.begins_with("flowersVariant"): group = "groundcover"
+		for i in range(batch.transforms.size()):
+			var transform: Transform3D = batch.transforms[i]
+			var tile := Vector2i(floori(transform.origin.x / 24.0), floori(transform.origin.z / 24.0))
+			var id := "%s_%d_%d" % [group, tile.x, tile.y]
+			if not groups.has(id):
+				groups[id] = {"parts": [], "material": batch.material, "group": group}
+			var kind := "trunks" if key.begins_with("WoodlandTrunk") else "rocks" if key.begins_with("rocksVariant") else "leaves" if group == "canopy" else "bushes" if group == "understory" else "grass" if key.begins_with("grassVariant") else "flowers"
+			var variant: int = key.trim_prefix("WoodlandLeaves" if group == "canopy" else "WoodlandTrunk" if kind == "trunks" else kind + "Variant").to_int()
+			groups[id].parts.append({"kind": kind, "variant": variant, "transform": transform})
+
+	for id in groups:
+		var record: Dictionary = groups[id]
+		if record.material is StandardMaterial3D: record.material.vertex_color_use_as_albedo = true
+		var node := MeshInstance3D.new()
+		node.name = id
+		node.mesh = _bake_parts(record.parts, 0, source_arrays)
+		node.material_override = record.material
+		node.set_meta("woodland_instances", record.parts.size())
+		if record.group == "groundcover": node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		world.add_child(node)
+		var far_node := MeshInstance3D.new()
+		far_node.name = id + "_LOD"
+		far_node.mesh = _bake_parts(record.parts, 1, source_arrays)
+		far_node.material_override = far_canopy if record.group == "canopy" else far_solid if record.group == "solid" else far_plants
+		# Identical bounds make the two visibility thresholds complementary.
+		var bounds := node.mesh.get_aabb().grow(0.1)
+		node.custom_aabb = bounds
+		far_node.custom_aabb = bounds
+		node.visibility_range_end = switch_distance
+		node.visibility_range_end_margin = 0.0
+		far_node.visibility_range_begin = switch_distance
+		far_node.visibility_range_begin_margin = 0.0
+		far_node.cast_shadow = node.cast_shadow
+		world.add_child(far_node)
