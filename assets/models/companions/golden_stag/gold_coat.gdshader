@@ -31,5 +31,7 @@ void fragment() {
     METALLIC = mix(0.25, 0.55, COLOR.g);
     ROUGHNESS = mix(0.40, 0.24, COLOR.g);
     SPECULAR = 0.65;
-    EMISSION = gold * (0.055 + COLOR.g * 0.40 + rim * 0.14 + gleam * 0.14) * (1.0 - ink * 0.9);
+    EMISSION = gold * (0.055 + rim * 0.14 + gleam * 0.14) * (1.0 - ink * 0.9);
+    // A luminous warm core remains readable even on the shaded side of the rack.
+    EMISSION += vec3(1.0, 0.70, 0.24) * COLOR.g * (1.35 + gleam * 0.25);
 }

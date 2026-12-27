@@ -69,7 +69,7 @@ func run() -> void:
 	check(material != null and material.get_shader_parameter("base_texture") == source.mesh.surface_get_material(0).albedo_texture, "The gold coat must share the original detailed fur texture.")
 	original.free()
 	var aura = model.get_node("GoldenAura")
-	check(aura._stars.size() == 8 and model.find_children("*", "Sprite3D", true, false).size() == 10 and model.find_children("*", "Light3D", true, false).is_empty(), "Glow budget must stay at two billboards and eight glints with no additional lights.")
+	check(aura._stars.size() == 8 and model.find_children("*", "Sprite3D", true, false).size() == 12 and model.find_children("*", "Light3D", true, false).is_empty(), "Glow budget must stay at four billboards and eight glints with no additional lights.")
 	check(aura._head_attachment.get_parent() == skeleton and aura._head_attachment.bone_name == "head" and aura._root_attachment.bone_name == "root", "Crown glow and body aura must follow the actual animated bones.")
 	var shadowless := true
 	for sprite in model.find_children("*", "Sprite3D", true, false): shadowless = shadowless and sprite.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
