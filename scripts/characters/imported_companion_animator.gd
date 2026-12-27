@@ -8,7 +8,7 @@ var _tail_turn := 0.0
 
 func _ready() -> void:
 	super._ready()
-	var id: String = _actor.character_id
+	var id: String = _actor.COMPANIONS.entry(_actor.character_id).get("animation_source", _actor.character_id)
 	_rat = id == "rat"
 	_search_bow = {"doe": 1.0, "stag": 0.9, "wolf": 0.5, "mouflon": 0.55, "rat": 0.4}.get(id, 0.55)
 	walk_stride = 0.45 if _rat else 0.75

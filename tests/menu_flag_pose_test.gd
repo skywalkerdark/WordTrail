@@ -54,7 +54,7 @@ func run() -> void:
 	root.content_scale_size = root.size
 	var anchor: Transform3D = menu._menu_actor_transform
 	var wallet: int = course.profile.wallet
-	for id in ["rabbit", "pink_rabbit", "fawn", "stag", "arctic_fox", "fox"]:
+	for id in ["rabbit", "pink_rabbit", "fawn", "stag", "golden_stag", "arctic_fox", "fox"]:
 		menu._next_sniff = 0.0
 		await frames(12)
 		check(menu._sniff_left > 0.0, "The previous animal must begin its real menu sniff animation.")

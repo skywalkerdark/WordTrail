@@ -1,0 +1,48 @@
+{
+  "id": "golden_stag",
+  "source": "assets/models/companions/stag/stag.glb",
+  "source_sha256": "058f3b4169b59e41293102f303bf46647eb25b16436d49196109261f8ac370dc",
+  "generator": "tools/art/build_golden_stag.py",
+  "triangles": 30987,
+  "vertices": 23773,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R",
+    "tail"
+  ],
+  "nose_reference_godot": [
+    0.0,
+    1.24,
+    0.82
+  ],
+  "textures": "Shared original stag albedo JPG.",
+  "animation": "Unmodified stag gait/IK parameters and original bind poses.",
+  "material": "gold_coat.gdshader via golden_stag_post_import.gd; vertex RGBA contains masks, not transparency.",
+  "credit": {
+    "author": "iRahulRajput",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_url": "https://sketchfab.com/3d-models/realistic-stag-deer-animal-3d-model-free-f27d14c45f2848059377cb9d7d35334f",
+    "changes": "Normalized scale/orientation, reduced texture size, fitted skeleton and procedural animations. Separate golden material, emissive antlers, lightweight halo/sparkles and shared original texture.",
+    "author_url": "https://sketchfab.com/rt699448"
+  }
+}
