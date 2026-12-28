@@ -12,5 +12,5 @@ void fragment() {
 	vec3 near_blue = vec3(0.42, 0.72, 1.0);
 	vec3 far_violet = vec3(0.58, 0.48, 0.92);
 	ALBEDO = mix(far_violet, near_blue, head_fade);
-	ALPHA = edge * head_fade * (0.16 + flow * 0.18) * (1.0 - abs(lane) * 0.12) * visibility;
+	ALPHA = edge * head_fade * (0.26 + flow * 0.24) * (1.0 - abs(lane) * 0.10) * visibility;
 }

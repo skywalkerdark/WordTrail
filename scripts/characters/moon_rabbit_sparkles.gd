@@ -104,7 +104,7 @@ func _build_trail() -> void:
 		var ribbon := _trail_ribbons[lane]
 		var mesh := _trail_meshes[lane]
 		mesh.clear_surfaces()
-		ribbon.visible = true
+		ribbon.visible = _trail_strength > 0.015
 		var lane_value := float(lane - 1)
 		var vertices := PackedVector3Array()
 		var uv := PackedVector2Array()
@@ -148,10 +148,12 @@ func _process(delta: float) -> void:
 	var movement_strength := 0.0
 	if animator != null:
 		movement_strength = clampf(animator.movement_weight, 0.0, 1.0)
-	elif actor != null:
-		movement_strength = clampf(actor.velocity.length() / 2.5, 0.0, 1.0)
-	_trail_strength = lerpf(_trail_strength, movement_strength,
-		1.0 - exp(-delta * (8.0 if movement_strength > _trail_strength else 3.0)))
+	if actor != null:
+		var horizontal_speed := Vector2(actor.velocity.x, actor.velocity.z).length()
+		movement_strength = maxf(movement_strength, smoothstep(0.08, 0.55, horizontal_speed))
+	var target_trail := 1.0 if movement_strength > 0.06 else 0.0
+	_trail_strength = lerpf(_trail_strength, target_trail,
+		1.0 - exp(-delta * (10.0 if target_trail > 0.0 else 1.8)))
 	_ghost_alpha = lerpf(_ghost_alpha, 0.58 + movement_strength * 0.10,
 		1.0 - exp(-delta * 5.0))
 	_coat_material.set_shader_parameter("ghost_alpha", _ghost_alpha)
