@@ -115,9 +115,23 @@ func finish_levels() -> void:
 		tile.configure(BANK.entry(CourseProgress.profile.modules[module_index].order[0]),10,available,completed,0)
 		tile._picture.texture = load("res://assets/illustrations/bonus_sentence.svg")
 		var reward: String = CourseProgress.bonus_companion(module_index)
-		tile._caption.text = "БОНУС · Речення" + ("\n"+CourseProgress.COMPANIONS.entry(reward).name if not reward.is_empty() else "")
-		tile._number.text = "★"
-		tile._badge.text = "✓ Пройдено" if completed else "Відкрито" if available else "Після тесту"
+		if not reward.is_empty():
+			tile._picture.texture = load(CourseProgress.COMPANIONS.portrait_path(reward))
+			tile._picture.modulate = Color.WHITE
+			tile._caption.text = CourseProgress.COMPANIONS.entry(reward).name
+			tile._caption.add_theme_font_size_override("font_size",16)
+			tile._caption.custom_minimum_size.y = 24
+			tile._badge.text = "✓ Нагороду отримано" if completed else "Нагорода за бонус"
+			tile._badge.add_theme_font_size_override("font_size",14)
+			tile._badge.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tile._badge.max_lines_visible = 2
+			tile._number.text = "БОНУС"
+			tile._number.add_theme_font_size_override("font_size",13)
+			tile._number.size.x = 76
+		else:
+			tile._caption.text = "БОНУС · Речення"
+			tile._number.text = "★"
+			tile._badge.text = "✓ Пройдено" if completed else "Відкрито" if available else "Після тесту"
 		tile.tooltip_text = "Доповни речення словами з помилок тесту. За 10/10 — одне випадкове слово модуля." if available else "Заверши фінальний тест модуля, щоб відкрити бонус."
 		if not reward.is_empty(): tile.tooltip_text += "\nГраєш за: %s. Після всіх речень цей друг — твій!" % CourseProgress.COMPANIONS.entry(reward).name
 		tile.pressed.connect(func(): bonus_requested.emit(module_index))
@@ -161,7 +175,15 @@ func _fit_tiles() -> void:
 	var height := maxf(128, horizontal.size.y - horizontal.get_h_scroll_bar().get_combined_minimum_size().y)
 	var all_tiles: Array = level_buttons + ([bonus_button] if bonus_button != null else [])
 	for slot in range(all_tiles.size()):
-		all_tiles[slot].custom_minimum_size = Vector2(width + (1 if slot % 5 < extra else 0), height)
+		var tile_width := width + (1 if slot % 5 < extra else 0)
+		all_tiles[slot].custom_minimum_size = Vector2(tile_width, height)
+		if all_tiles[slot] == bonus_button:
+			var caption: Label = bonus_button._caption
+			var font: Font = caption.get_theme_font("font")
+			var font_size := caption.get_theme_font_size("font")
+			var text_width := font.get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+			var lines := 2 if text_width > tile_width - 20 else 1
+			caption.custom_minimum_size.y = maxi(caption.get_line_height(), ceili(font.get_height(font_size))) * lines + caption.get_theme_constant("line_spacing") * (lines - 1)
 
 
 func set_row_height(height: float) -> void:

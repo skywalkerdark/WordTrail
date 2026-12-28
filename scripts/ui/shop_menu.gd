@@ -1,5 +1,5 @@
 extends Control
-## A light storefront: portraits load here; a skinned model loads only on selection.
+## Static portraits only; the menu applies the selected full model after closing.
 signal closed
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
@@ -27,7 +27,7 @@ var _credits: HBoxContainer
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.10, 0.09, 0.97)
+	shade.color = Color(0.025, 0.10, 0.09, 1.0)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -136,7 +136,7 @@ func _add_card(item: Dictionary) -> void:
 	action.autowrap_mode = TextServer.AUTOWRAP_OFF
 	column.add_child(action)
 	action.pressed.connect(func(): _activate(item.id))
-	_cards[item.id] = {"panel": panel, "status": status, "button": action}
+	_cards[item.id] = {"panel": panel, "status": status, "button": action, "portrait": portrait}
 
 
 func _add_location_card(item: Dictionary) -> void:

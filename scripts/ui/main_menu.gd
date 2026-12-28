@@ -36,6 +36,10 @@ var _backdrop_location := ""
 var _changing_location := false
 var _changing_character := false
 var _menu_actor_transform := Transform3D.IDENTITY
+var _shop_backdrop_suspended := false
+var _shop_previous_disable_3d := false
+var _shop_previous_process_mode := Node.PROCESS_MODE_INHERIT
+var _returning_from_shop := false
 
 
 func _ready() -> void:
@@ -182,7 +186,8 @@ func _build_menu() -> void:
 	_column.visibility_changed.connect(func(): _shop_button.visible = _column.visible)
 	_shop_menu = SHOP.new()
 	root.add_child(_shop_menu)
-	_shop_menu.closed.connect(func(): _column.show(); _shop_button.grab_focus())
+	_shop_menu.visibility_changed.connect(_sync_shop_backdrop)
+	_shop_menu.closed.connect(_on_shop_closed)
 	_course_menu = COURSE_MENU.new()
 	root.add_child(_course_menu)
 	_course_menu.closed.connect(func(): _column.show(); _play_button.grab_focus())
@@ -209,6 +214,41 @@ func _sync_menu_layout() -> void:
 	_play_button.custom_minimum_size.y = 64 if compact else 78
 	_settings_button.custom_minimum_size.y = 56 if short else 64
 	_exit_button.custom_minimum_size.y = 48 if short else 56
+
+
+func _sync_shop_backdrop() -> void:
+	var shopping: bool = _shop_menu.visible
+	if shopping == _shop_backdrop_suspended: return
+	if shopping:
+		_shop_previous_disable_3d = get_viewport().disable_3d
+		_shop_previous_process_mode = $Backdrop.process_mode
+		get_viewport().disable_3d = true
+		$Backdrop.process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		get_viewport().disable_3d = _shop_previous_disable_3d
+		$Backdrop.process_mode = _shop_previous_process_mode
+	_shop_backdrop_suspended = shopping
+
+
+func _on_shop_closed() -> void:
+	# Selection is saved immediately; only the final choice needs a full model.
+	var needs_update: bool = $Backdrop.player.character_id != CourseProgress.selected_companion() or _backdrop_location != CourseProgress.selected_location()
+	if needs_update:
+		_returning_from_shop = true
+		var owns_loader := SceneLoader.begin("Повертаємося до пригоди…")
+		await SceneLoader.paint()
+		await _sync_location()
+		await _sync_character()
+		if owns_loader: await SceneLoader.finish()
+		_returning_from_shop = false
+	_column.show()
+	_shop_button.grab_focus()
+
+
+func _exit_tree() -> void:
+	# Do not leave the shared viewport in 2D-only mode after a scene replacement.
+	if _shop_backdrop_suspended:
+		get_viewport().disable_3d = _shop_previous_disable_3d
 
 
 func _open_course() -> void:
@@ -275,6 +315,7 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _shop_backdrop_suspended: return
 	if _transitioning or _changing_location or _changing_character or SceneLoader.active:
 		return
 	var fox: CharacterBody3D = $Backdrop/Fox
@@ -329,6 +370,7 @@ func _sync_continue() -> void:
 
 
 func _sync_character() -> void:
+	if is_instance_valid(_shop_menu) and _shop_menu.visible: return
 	var backdrop = $Backdrop
 	var old: CharacterBody3D = backdrop.player
 	if old.character_id == CourseProgress.selected_companion() or _changing_character: return
@@ -356,6 +398,7 @@ func _sync_character() -> void:
 
 
 func _sync_location() -> void:
+	if is_instance_valid(_shop_menu) and _shop_menu.visible: return
 	var id := CourseProgress.selected_location()
 	if _backdrop_location == id or _changing_location: return
 	_changing_location = true
@@ -396,4 +439,4 @@ func _open_return_quiz() -> void:
 
 func wait_for_loading() -> void:
 	await _course_menu.wait_for_loading()
-	while _changing_location or _changing_character: await get_tree().process_frame
+	while _changing_location or _changing_character or _returning_from_shop: await get_tree().process_frame

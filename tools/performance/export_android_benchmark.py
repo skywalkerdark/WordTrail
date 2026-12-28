@@ -15,11 +15,15 @@ original_project, original_preset = project.read_bytes(), preset.read_bytes()
 label = sys.argv[1] if len(sys.argv) > 1 else "current"
 if not label.replace("-", "").isalnum():
     raise ValueError("Use an alphanumeric output label")
+kind = sys.argv[2] if len(sys.argv) > 2 else "woodland"
+if kind not in ("woodland", "shop"):
+    raise ValueError("Choose woodland or shop benchmark")
+scene = ("run/main_scene=\"res://tools/performance/" + kind + "_benchmark.tscn\"").encode()
 try:
-    project.write_bytes(re.sub(rb'run/main_scene="[^"]+"', b'run/main_scene="res://tools/performance/woodland_benchmark.tscn"', original_project))
+    project.write_bytes(re.sub(rb'run/main_scene="[^"]+"', scene, original_project))
     preset.write_bytes(original_preset.replace(b'com.pussycode.wordtrail"', b'com.pussycode.wordtrail.benchmark"').replace(b'package/name="WordTrail"', b'package/name="WordTrail Benchmark"').replace(b'tools/*,', b''))
     run_godot(["--editor", "--import"], "benchmark-import", 180)
-    run_godot(["--export-debug", "WordTrail", ".godot/verification/woodland-" + label + ".apk"], "benchmark-export-" + label, 240)
+    run_godot(["--export-debug", "WordTrail", ".godot/verification/" + kind + "-" + label + ".apk"], "benchmark-export-" + label, 240)
 finally:
     project.write_bytes(original_project)
     preset.write_bytes(original_preset)
