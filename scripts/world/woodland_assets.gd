@@ -276,21 +276,26 @@ func rock_tri(a: Vector3, b: Vector3, c: Vector3, variant: int) -> void:
 
 func rock(variant: int) -> void:
 	var rings: Array[PackedVector3Array] = []
-	for j in range(5):
+	var ring_y: Array = [-0.48, -0.34, -0.08, 0.28, 0.68]
+	var ring_radius: Array = [0.42, 0.70, 0.86, 0.68, 0.34]
+	for j in range(ring_y.size()):
 		var ring := PackedVector3Array()
-		var y := -0.35 + j * 0.3375
-		var radius := sin((j / 4.0) * PI) * 0.82 + 0.12
 		for i in range(9):
 			var a := i * TAU / 9
-			var r := radius * (0.83 + _rng.randf() * 0.17)
-			ring.append(Vector3(cos(a) * r, y + _rng.randf_range(-0.03, 0.03), sin(a) * r))
+			var r: float = ring_radius[j] * (0.84 + _rng.randf() * 0.16)
+			ring.append(Vector3(cos(a) * r * (0.91 + cos(i * 1.7) * 0.08),
+				ring_y[j] + _rng.randf_range(-0.035, 0.035),
+				sin(a) * r * (0.88 + sin(i * 1.3) * 0.07)))
 		rings.append(ring)
-	for j in range(4):
+	for j in range(ring_y.size() - 1):
 		for i in range(9):
 			var n := (i + 1) % 9
 			rock_tri(rings[j][i], rings[j + 1][i], rings[j][n], variant)
 			rock_tri(rings[j][n], rings[j + 1][i], rings[j + 1][n], variant)
-	for i in range(9): rock_tri(rings[4][i], Vector3(0, 1, 0), rings[4][(i + 1) % 9], variant)
+	var top := Vector3(0.02, 0.86, -0.03)
+	for i in range(9):
+		var n := (i + 1) % 9
+		rock_tri(rings[4][i], top, rings[4][n], variant)
 
 func grass(variant: int) -> void:
 	if variant == 5 or variant == 8: # Clover and wood sorrel: two different low leaf shapes.

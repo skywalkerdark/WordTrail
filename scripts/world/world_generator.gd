@@ -463,6 +463,42 @@ func _sphere() -> SphereMesh:
 	return mesh
 
 
+func _rock_mesh() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rings: Array[PackedVector3Array] = []
+	var ring_y: Array = [-0.48, -0.32, -0.04, 0.36, 0.72]
+	var ring_radius: Array = [0.48, 0.82, 0.96, 0.72, 0.38]
+	var segments := 9
+	for j in range(ring_y.size()):
+		var ring := PackedVector3Array()
+		for i in range(segments):
+			var angle := i * TAU / segments
+			var noise := 0.82 + sin(i * 2.37 + j * 1.91) * 0.09 + cos(i * 1.13 - j) * 0.07
+			ring.append(Vector3(cos(angle) * ring_radius[j] * noise,
+				ring_y[j] + sin(i * 1.71 + j) * 0.025,
+				sin(angle) * ring_radius[j] * (0.88 + cos(i * 1.31 + j) * 0.07)))
+		rings.append(ring)
+	for j in range(ring_y.size() - 1):
+		for i in range(segments):
+			var n := (i + 1) % segments
+			surface.set_color(Color.WHITE)
+			surface.add_vertex(rings[j][i])
+			surface.add_vertex(rings[j + 1][i])
+			surface.add_vertex(rings[j][n])
+			surface.add_vertex(rings[j][n])
+			surface.add_vertex(rings[j + 1][i])
+			surface.add_vertex(rings[j + 1][n])
+	var top := Vector3(0.02, 0.92, -0.03)
+	for i in range(segments):
+		var n := (i + 1) % segments
+		surface.add_vertex(rings[4][i])
+		surface.add_vertex(top)
+		surface.add_vertex(rings[4][n])
+	surface.generate_normals()
+	return surface.commit()
+
+
 func _cylinder(top: float, bottom: float, height: float) -> CylinderMesh:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = top
@@ -603,15 +639,15 @@ func _create_bushes() -> void:
 
 func _create_rocks() -> void:
 	_variant_batches("rocks")
-	_batch("Rocks", _sphere(), _material(Color.WHITE))
+	_batch("Rocks", _rock_mesh(), _material(Color.WHITE))
 	var actual := 0
 	for i in range(maxi(rock_count, 0)):
 		var radius := _rng.randf_range(0.35, 0.8)
 		var at := _find_obstacle_position(radius)
 		if not at.is_finite():
 			break
-		var height := _rng.randf_range(0.3, 0.65)
-		_instance("Rocks", at + Vector3.UP * height * 0.35, Vector3(radius, height, radius * 0.85),
+		var height := _rng.randf_range(0.45, 0.82)
+		_instance("Rocks", at + Vector3.UP * height * 0.08, Vector3(radius, height, radius * 0.82),
 			Color("a4b5b2").lightened(_rng.randf_range(0.0, 0.2)), _rng.randf_range(0.0, TAU))
 		var variant := _choose_variant("rocks")
 		if variant > 0:

@@ -55,8 +55,8 @@ static func populate(world: Node3D, assets: Script = ASSETS, variants: Dictionar
 			var variant: int = world._variant_rng.randi_range(0, variants[kind].size() - 1)
 			var scale_value := Vector3.ONE * size
 			if kind == "rocks":
-				scale_value.y = size * 0.65
-				at.y += scale_value.y * 0.35
+				scale_value.y = size * 0.72
+				at.y += scale_value.y * 0.08
 			world._instance("%sVariant%d" % [kind, variant], at, scale_value, Color.WHITE, world._variant_rng.randf_range(0, TAU))
 			world.variant_counts[kind][variant] += 1
 			if solid: world._add_round_collision(at - Vector3.UP * (scale_value.y * 0.35 if kind == "rocks" else 0.0), radius, size * (0.88 if kind == "rocks" else 0.9))

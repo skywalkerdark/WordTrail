@@ -108,15 +108,18 @@ func _rock(index: int) -> void:
 	var stone := SphereMesh.new()
 	stone.radius = 1
 	stone.height = 2
-	stone.radial_segments = 7 + index
-	stone.rings = 3
+	stone.radial_segments = 8 + index
+	stone.rings = 5
 	var arrays := stone.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	for i in range(vertices.size()):
 		var p := vertices[i]
-		var variation := 1.0 + sin(p.x * 7 + p.y * 5 + index) * 0.16
-		p *= variation
-		p.y = maxf(-0.35, p.y)
+		var variation := 0.82 + sin(p.x * 7 + p.z * 5 + index) * 0.10
+		p.x *= variation
+		p.z *= variation
+		p.y = lerpf(-0.46, 0.78, clampf((p.y + 1.0) / 2.0, 0.0, 1.0))
+		p.x += sin(p.y * 4.0 + index) * 0.055
+		p.z += cos(p.y * 3.0 + index) * 0.055
 		vertices[i] = p
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	var rough := ArrayMesh.new()
