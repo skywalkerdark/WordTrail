@@ -10,8 +10,9 @@ var _coat_material: ShaderMaterial
 var _anchors: Array[BoneAttachment3D] = []
 var _glints: Array[Dictionary] = []
 var _trail_anchor: BoneAttachment3D
-var _trail_ribbon: MeshInstance3D
-var _trail_mesh := ArrayMesh.new()
+const TRAIL_LANES := 3
+var _trail_ribbons: Array[MeshInstance3D] = []
+var _trail_meshes: Array[ArrayMesh] = []
 var _trail_material := ShaderMaterial.new()
 var _trail_history: PackedVector3Array = PackedVector3Array()
 var _trail_last: Vector3
@@ -75,53 +76,71 @@ func _ready() -> void:
 		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		anchor.add_child(glint)
 		_glints.append({"sprite": glint, "at": points[i], "to_bone": rest})
-	_trail_material.shader = TRAIL_SHADER
-	_trail_material.set_shader_parameter("phase", 0.0)
-	_trail_ribbon = MeshInstance3D.new()
-	_trail_ribbon.name = "MoonRabbitTrail"
-	_trail_ribbon.mesh = _trail_mesh
-	_trail_ribbon.material_override = _trail_material
-	_trail_ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trail_ribbon.top_level = true
-	add_child(_trail_ribbon)
+	for lane in range(TRAIL_LANES):
+		var mesh := ArrayMesh.new()
+		var material := ShaderMaterial.new()
+		material.shader = TRAIL_SHADER
+		material.set_shader_parameter("phase", 0.0)
+		material.set_shader_parameter("lane", float(lane - 1))
+		var ribbon := MeshInstance3D.new()
+		ribbon.name = "MoonRabbitTrail%d" % lane
+		ribbon.mesh = mesh
+		ribbon.material_override = material
+		ribbon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ribbon.top_level = true
+		add_child(ribbon)
+		_trail_meshes.append(mesh)
+		_trail_ribbons.append(ribbon)
 	_process(0.0)
 
 func _build_trail() -> void:
-	_trail_mesh.clear_surfaces()
 	if _trail_history.size() < 2:
-		_trail_ribbon.visible = false
+		for ribbon in _trail_ribbons:
+			ribbon.visible = false
 		return
-	_trail_ribbon.visible = true
-	var vertices := PackedVector3Array()
-	var uv := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i in range(_trail_history.size()):
-		var fraction := float(i) / float(_trail_history.size() - 1)
-		var previous_index := maxi(i - 1, 0)
-		var next_index := mini(i + 1, _trail_history.size() - 1)
-		var tangent := (_trail_history[next_index] - _trail_history[previous_index]).normalized()
-		var side := Vector3.UP.cross(tangent).normalized()
-		if side.is_zero_approx():
-			side = Vector3.RIGHT
-		var width := lerpf(0.035, 0.30, fraction) * (1.0 - 0.18 * sin(fraction * PI))
-		for sign_value in [-1.0, 1.0]:
-			vertices.append(_trail_history[i] + side * width * sign_value)
-			uv.append(Vector2(fraction, (sign_value + 1.0) * 0.5))
-		if i > 0:
-			var base := (i - 1) * 2
-			indices.append_array(PackedInt32Array([base, base + 1, base + 2,
-				base + 1, base + 3, base + 2]))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_TEX_UV] = uv
-	arrays[Mesh.ARRAY_INDEX] = indices
-	_trail_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	for lane in range(TRAIL_LANES):
+		var ribbon := _trail_ribbons[lane]
+		var mesh := _trail_meshes[lane]
+		mesh.clear_surfaces()
+		ribbon.visible = true
+		var lane_value := float(lane - 1)
+		var vertices := PackedVector3Array()
+		var uv := PackedVector2Array()
+		var indices := PackedInt32Array()
+		for i in range(_trail_history.size()):
+			var fraction := float(i) / float(_trail_history.size() - 1)
+			var previous_index := maxi(i - 1, 0)
+			var next_index := mini(i + 1, _trail_history.size() - 1)
+			var tangent := (_trail_history[next_index] - _trail_history[previous_index]).normalized()
+			var side := Vector3.UP.cross(tangent).normalized()
+			if side.is_zero_approx():
+				side = Vector3.RIGHT
+			var phase := _clock * 1.2 + fraction * 7.0 + lane_value * 1.7
+			var sway := sin(phase) * (0.035 + fraction * 0.11)
+			var width := lerpf(0.018, 0.16 - absf(lane_value) * 0.035, fraction)
+			width *= 1.0 - 0.12 * sin(fraction * PI)
+			var base_point := _trail_history[i]
+			base_point += side * (lane_value * 0.10 + sway)
+			base_point += Vector3.UP * sin(phase + lane_value) * (0.018 + fraction * 0.045)
+			for sign_value in [-1.0, 1.0]:
+				vertices.append(base_point + side * width * sign_value)
+				uv.append(Vector2(fraction, (sign_value + 1.0) * 0.5))
+			if i > 0:
+				var base := (i - 1) * 2
+				indices.append_array(PackedInt32Array([base, base + 1, base + 2,
+					base + 1, base + 3, base + 2]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_TEX_UV] = uv
+		arrays[Mesh.ARRAY_INDEX] = indices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
 func _process(delta: float) -> void:
 	_clock += delta
 	_coat_material.set_shader_parameter("shimmer_time", _clock)
-	_trail_material.set_shader_parameter("phase", _clock)
+	for ribbon in _trail_ribbons:
+		ribbon.material_override.set_shader_parameter("phase", _clock)
 	for i in range(_glints.size()):
 		var item: Dictionary = _glints[i]
 		var phase := _clock * 0.72 + i * 2.399
