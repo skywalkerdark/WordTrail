@@ -2,6 +2,7 @@ extends SceneTree
 ## One-off local save edit for playtesting; the normal shop economy is unchanged.
 ## Close the game first. Run with --headless --script res://tools/dev/unlock_companions.gd.
 const CATALOG = preload("res://data/characters/companion_catalog.gd")
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 
 
 func _initialize() -> void:
@@ -34,6 +35,9 @@ func unlock() -> void:
 	var owned: Array = []
 	for item in CATALOG.ENTRIES: owned.append(item.id)
 	course.profile.owned_companions = owned
+	var owned_locations: Array = []
+	for item in LOCATIONS.ENTRIES: owned_locations.append(item.id)
+	course.profile.owned_locations = owned_locations
 	if not course.validate(course.profile):
 		fail("The updated inventory failed validation; the save was not changed.")
 		return
@@ -43,10 +47,12 @@ func unlock() -> void:
 			fail("Companion is unavailable: " + item.id)
 			return
 	course.select_companion(before.selected_companion)
+	course.select_location(before.selected_location)
 	var expected: Dictionary = before.duplicate(true)
 	expected.owned_companions = owned
+	expected.owned_locations = owned_locations
 	if course.profile != expected:
-		fail("Unlocking would change progress, wallet or selected companion; the save was not changed.")
+		fail("Unlocking would change progress, wallet or selections; the save was not changed.")
 		return
 	course.persist_enabled = true
 	course._commit()
@@ -55,5 +61,10 @@ func unlock() -> void:
 	if not course.reload_saved() or course.profile != expected:
 		fail("The unlocked inventory could not be verified after saving.")
 		return
-	print("COMPANIONS UNLOCKED: %d/%d; only current shop entries are selectable; wallet, modules and selected companion preserved." % [course.profile.owned_companions.size(), CATALOG.ENTRIES.size()])
+	print("SHOP UNLOCKED: companions %d/%d, locations %d/%d; wallet, modules and selections preserved." % [
+		course.profile.owned_companions.size(),
+		CATALOG.ENTRIES.size(),
+		course.profile.owned_locations.size(),
+		LOCATIONS.ENTRIES.size(),
+	])
 	quit()
