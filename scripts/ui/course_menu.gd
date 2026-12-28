@@ -75,6 +75,10 @@ func _ready() -> void:
 		_select_module(module)
 		_choose_level(slot)
 	)
+	_shelf.bonus_requested.connect(func(module):
+		_select_module(module)
+		_choose_bonus()
+	)
 	_shelf.quiz_requested.connect(func(module):
 		_select_module(module)
 		_open_quiz()
@@ -275,7 +279,7 @@ func _choose_level(slot: int) -> void:
 			_starting = true
 			level_requested.emit()
 	# Continuing preserves the attempt; starting over uses the normal fresh-run path.
-	if record.active_slot == slot and GameProgress.has_save() and GameProgress._latest.lesson.get("course", {}) == CourseProgress.context(_module):
+	if not CourseProgress.context(_module).get("bonus",false) and record.active_slot == slot and GameProgress.has_save() and GameProgress._latest.lesson.get("course", {}) == CourseProgress.context(_module):
 		if GameProgress._latest.lesson.state == 0:
 			_confirm("Продовжити збережений пошук цього слова?", func():
 				if _starting: return
@@ -289,6 +293,25 @@ func _choose_level(slot: int) -> void:
 		_confirm("Повторити рівень? Попередні %s ★ буде знято з очок модуля, а нагороду розраховано заново." % CourseProgress.money(record.scores[id]), start)
 	else: start.call()
 
+
+
+func _choose_bonus() -> void:
+	if _course_loading or _starting or not CourseProgress.can_start_bonus(_module): return
+	var start := func():
+		if _starting: return
+		if CourseProgress.start_bonus(_module):
+			_starting = true
+			level_requested.emit()
+	var context: Dictionary = CourseProgress.context(_module)
+	if context.get("bonus",false) and GameProgress.has_save() and GameProgress._latest.lesson.get("course",{}) == context and GameProgress._latest.lesson.state in [0,1]:
+		_confirm("Продовжити збережені бонусні речення?",func():
+			if _starting: return
+			_starting = true
+			CourseProgress.selection = context
+			GameProgress.prepare_resume()
+			level_requested.emit()
+		,start)
+	else: start.call()
 
 
 func _open_quiz() -> void:
@@ -362,6 +385,7 @@ func _show_quiz_result() -> void:
 	explanation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
+	_button(_content,"Бонус · Речення",_choose_bonus,true,"next")
 	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
 	_button(_content, "До рівнів і тренування", _load_course.bind(_module), true, "modules")
 

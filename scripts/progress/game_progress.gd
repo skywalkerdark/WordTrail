@@ -177,11 +177,18 @@ static func validate(snapshot: Dictionary) -> bool:
 	for entry in entries:
 		if entry.id == snapshot.lesson.entry_id:
 			answer = entry.answer
-	var target := answer.substr(snapshot.lesson.letter_index, 1)
+	var bonus: bool = snapshot.lesson.get("course",{}).get("bonus",false)
+	var target := answer if bonus else answer.substr(snapshot.lesson.letter_index,1)
+	var allowed: Array[String] = []
+	if bonus:
+		for id in COURSE_RULES.COURSE_BANK.MODULES[snapshot.lesson.course.module].words:
+			allowed.append(COURSE_RULES.COURSE_BANK.entry(id).answer)
+	else:
+		for glyph in RULES.BANK.alphabet_for(snapshot.lesson.study_mode): allowed.append(glyph)
 	var distinct := {}
 	var matches := 0
 	for letter in wave.letters:
-		if not (letter is Dictionary) or not (letter.get("glyph") is String) or letter.glyph.length() != 1 or not RULES.BANK.alphabet_for(snapshot.lesson.study_mode).contains(letter.glyph) or distinct.has(letter.glyph):
+		if not (letter is Dictionary) or not (letter.get("glyph") is String) or not allowed.has(letter.glyph) or distinct.has(letter.glyph):
 			return false
 		var point = letter.get("position")
 		if not (point is Vector3) or not point.is_finite() or absf(point.x) > size.x * 0.5 - 0.5 or absf(point.z) > size.y * 0.5 - 0.5 or not (letter.get("inside") is bool):

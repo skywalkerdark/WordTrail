@@ -132,6 +132,7 @@ func start_level(index: int, slot: int) -> bool:
 		return false
 	var record: Dictionary = profile.modules[index]
 	var id: String = record.order[slot]
+	if record.has("bonus"): record.bonus.active = false
 	record.active_slot = slot
 	record.practice = record.finished
 	record.run = _token()
@@ -147,6 +148,12 @@ func start_level(index: int, slot: int) -> bool:
 
 func context(index: int) -> Dictionary:
 	var record: Dictionary = profile.modules[index]
+	if record.get("bonus",{}).get("active",false):
+		var bonus: Dictionary = record.bonus
+		var id: String = bonus.queue[bonus.cursor]
+		return {"module":index,"slot":record.order.find(id),"entry_id":id,
+			"run":bonus.run,"attempt":record.attempt,"practice":true,"bonus":true,
+			"bonus_index":bonus.cursor,"bonus_queue":bonus.queue.duplicate()}
 	if record.active_slot < 0:
 		return {}
 	return {"module": index, "slot": record.active_slot, "entry_id": record.order[record.active_slot],
@@ -163,10 +170,78 @@ func finish_level(context_value: Dictionary, cents: int) -> bool:
 		return false
 	var index: int = context_value.module
 	var record: Dictionary = profile.modules[index]
+	if context_value.get("bonus",false):
+		if not record.bonus.solved.has(context_value.entry_id):
+			record.bonus.solved.append(context_value.entry_id)
+			_commit()
+		return true
 	if not context_value.practice and not record.scores.has(context_value.entry_id):
 		record.scores[context_value.entry_id] = clampi(cents, 0, roundi(BANK.max_points(index) * 100))
 		_commit()
 	return true
+
+
+func can_start_bonus(index: int) -> bool:
+	return unlocked(index) and profile.modules[index].quiz.get("settled",false)
+
+
+func bonus_targets(index: int) -> Array:
+	if not can_start_bonus(index): return []
+	var quiz: Dictionary = profile.modules[index].quiz
+	var targets: Array = []
+	for i in range(quiz.order.size()):
+		if quiz.order[i] != quiz.answers[i]: targets.append(quiz.order[i])
+	return targets
+
+
+func bonus_completed(index: int) -> bool:
+	var bonus: Dictionary = profile.modules[index].get("bonus",{})
+	return not bonus.is_empty() and bonus.solved.size() == bonus.queue.size()
+
+
+func start_bonus(index: int) -> bool:
+	if not can_start_bonus(index): return false
+	var record: Dictionary = profile.modules[index]
+	var queue := bonus_targets(index)
+	if queue.is_empty(): queue.append(record.order.pick_random())
+	record.bonus = {"queue":queue,"cursor":0,"solved":[],"run":_token(),"active":true}
+	selection = context(index)
+	browser_module = index
+	GameProgress.start_new()
+	_commit()
+	return true
+
+
+func advance_bonus(context_value: Dictionary) -> bool:
+	if not matches(context_value) or not context_value.get("bonus",false): return false
+	var bonus: Dictionary = profile.modules[context_value.module].bonus
+	if bonus.solved.size() != bonus.cursor + 1 or bonus.cursor + 1 >= bonus.queue.size(): return false
+	bonus.cursor += 1
+	bonus.run = _token()
+	selection = context(context_value.module)
+	GameProgress.start_new()
+	_commit()
+	return true
+
+
+static func _validate_bonus(record: Dictionary) -> bool:
+	if not record.has("bonus"): return true
+	var bonus = record.bonus
+	if not (bonus is Dictionary) or not record.quiz.get("settled",false): return false
+	var queue = bonus.get("queue")
+	if not (queue is Array) or queue.is_empty() or queue.size() > 10: return false
+	var missed: Array = []
+	var quiz: Dictionary = record.quiz
+	if not (quiz.get("order") is Array) or not (quiz.get("answers") is Array) or quiz.order.size() != 10 or quiz.answers.size() != 10: return false
+	for i in range(10):
+		if quiz.order[i] != quiz.answers[i]: missed.append(quiz.order[i])
+	if not missed.is_empty():
+		if queue != missed: return false
+	elif queue.size() != 1 or not record.order.has(queue[0]): return false
+	if not (bonus.get("cursor") is int) or bonus.cursor < 0 or bonus.cursor >= queue.size(): return false
+	if not (bonus.get("run") is String) or bonus.run.is_empty() or not (bonus.get("active") is bool): return false
+	var solved = bonus.get("solved")
+	return solved is Array and solved.size() in [bonus.cursor,bonus.cursor+1] and solved == queue.slice(0,solved.size())
 
 
 func next_slot(index: int, after_slot: int = -1) -> int:
@@ -404,6 +479,7 @@ static func validate(data: Dictionary) -> bool:
 				return false
 		if not (record.get("best_paid") is int) or record.best_paid < 0 or record.best_paid > roundi(BANK.max_points(i) * 2000) or not (record.get("quiz") is Dictionary):
 			return false
+		if not _validate_bonus(record): return false
 		var q: Dictionary = record.quiz
 		if q.is_empty():
 			if record.finished: return false

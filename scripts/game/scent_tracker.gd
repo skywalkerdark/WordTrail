@@ -115,7 +115,7 @@ func _take_path_if_ready() -> void:
 		_game.hud.show_scent_notice("Йди за золотавим слідом. Далі — шукай сама!")
 	else:
 		var close_by: bool = _player.position.distance_to(_target.position) < 3.0
-		_game.hud.show_scent_notice("Шукана буква зовсім поруч!" if close_by else "Відійди на крок і спробуй понюхати ще.")
+		_game.hud.show_scent_notice(("Шукане слово зовсім поруч!" if _game.lesson.is_bonus() else "Шукана буква зовсім поруч!") if close_by else "Відійди на крок і спробуй понюхати ще.")
 
 func _update_circle() -> void:
 	if _circle.is_empty():

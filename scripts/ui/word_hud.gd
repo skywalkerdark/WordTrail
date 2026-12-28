@@ -8,6 +8,11 @@ signal repeat_pronunciation_requested
 
 var _collect_hint: Label
 var _course := false
+var _bonus := false
+var _sentence_row: HBoxContainer
+var _sentence_before: Label
+var _sentence_after: Label
+var _sentence_picture: TextureRect
 var _timer_caption: Label
 var _score_caption: Label
 var _modules_button: Button
@@ -158,6 +163,24 @@ func _build() -> void:
 	_word_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_word_row.add_theme_constant_override("separation", 6)
 	word_column.add_child(_word_row)
+	_sentence_row = HBoxContainer.new()
+	_sentence_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_sentence_row.add_theme_constant_override("separation",8)
+	word_column.add_child(_sentence_row)
+	_sentence_before = _label("",25)
+	_sentence_before.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sentence_before.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sentence_row.add_child(_sentence_before)
+	_sentence_picture = TextureRect.new()
+	_sentence_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sentence_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_sentence_picture.custom_minimum_size = Vector2(64,64)
+	_sentence_row.add_child(_sentence_picture)
+	_sentence_after = _label("",25)
+	_sentence_after.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sentence_after.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_sentence_row.add_child(_sentence_after)
+	_sentence_row.hide()
 	_progress = _label("", 20)
 	_progress.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word_column.add_child(_progress)
@@ -303,12 +326,18 @@ func _result_button(caption: String, action: String) -> Button:
 func update_lesson(lesson: Node) -> void:
 	_collect_hint.visible = lesson.state == lesson.State.PLAYING
 	_course = lesson.has_method("is_course") and lesson.is_course()
+	_bonus = lesson.has_method("is_bonus") and lesson.is_bonus()
+	_stats_panel.show()
+	_word_row.visible = not _bonus
+	_sentence_row.visible = _bonus
+	_collect_hint.text = "Підійди до правильного слова, щоб доповнити речення" if _bonus else "Підійди до потрібної букви, щоб зібрати її"
 	_score_caption.text = "★" if lesson.child_mode else "★  Модуль" if _course else "★  Очки"
 	_timer_caption.text = "Час на слово" if _course else "Час на букву"
 	_translation = lesson.is_translation_mode()
 	_child_mode = lesson.child_mode
 	_score_caption.add_theme_font_size_override("font_size", 25 if _child_mode else 22)
 	_prompt_title.text = lesson.prompt_word if _translation else "Збери слово"
+	_prompt_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_prompt_title.add_theme_font_size_override("font_size", 26 if _translation else 19)
 	_repeat_button.visible = _translation
 	_repeat_button.custom_minimum_size = Vector2(180 if _child_mode else 140, 48)
@@ -325,6 +354,9 @@ func update_lesson(lesson: Node) -> void:
 	if _reward_tween == null or not _reward_tween.is_running():
 		_set_score(lesson.total_score)
 	update_timer(lesson)
+	if _bonus:
+		_update_bonus(lesson)
+		return
 	if _shown_word != lesson.current_word:
 		_shown_word = lesson.current_word
 		for child in _word_row.get_children():
@@ -363,8 +395,29 @@ func update_lesson(lesson: Node) -> void:
 		_progress.text = "Знайди «%s»  ·  Букви: %d / %d" % [lesson.expected_letter(), lesson.letter_index, lesson.current_word.length()]
 
 
+func _update_bonus(lesson: Node) -> void:
+	_prompt_title.add_theme_font_size_override("font_size",20)
+	_prompt_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_heading_balance.hide()
+	_task_label.text = "Доповни речення словом з картинки"
+	_word_panel.offset_bottom = 264
+	_notice.offset_top = 280
+	_notice.offset_bottom = 340
+	_words_count.text = "Модуль %d · Бонус" % (lesson.course.module+1)
+	var parts: PackedStringArray = lesson.sentence().ro.split("{word}")
+	for pair in [[_sentence_before,parts[0]],[_sentence_after,parts[1]]]:
+		var label: Label = pair[0]
+		label.text = pair[1]
+		label.custom_minimum_size.x = minf(210,label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x)
+	_sentence_picture.texture = load("res://assets/illustrations/words/%s.svg" % lesson.speech_id)
+	var compact := _root.size.x < 1160
+	_stats_panel.visible = not compact
+	_progress.text = "Речення: %d / %d · Помилки: %d" % [lesson.word_number,lesson.word_count(),lesson.total_errors] if compact else "Речення: %d / %d · Знайди ціле слово" % [lesson.word_number,lesson.word_count()]
+
+
 func show_feedback(glyph: String, expected: String, correct: bool) -> void:
 	_notice_text.text = "Так! Буква «%s»" % glyph if correct else "Ця буква не підходить. Послухай слово ще раз." if _translation else "Це «%s». Зараз шукаємо «%s»." % [glyph, expected]
+	if _bonus: _notice_text.text = "Правильно!" if correct else "Це слово не підходить до картинки. Спробуй ще!"
 	_notice_text.add_theme_color_override("font_color", Color("d7f0b6") if correct else Color("ffc2af"))
 	_notice.show()
 	_notice_timer.start()
@@ -407,6 +460,23 @@ func _show_course_result(lesson: Node) -> void:
 		_result_summary.text = "Тренування завершено!\nПомилок: %d · Рахунок залишається без змін" % lesson.word_errors
 	UI.set_action(_next_button, "До рівнів" if lesson.course.practice else "Фінальний тест" if CourseProgress.completed_count(lesson.course.module) == 10 else "Наступний рівень", "modules" if lesson.course.practice else "quiz" if CourseProgress.completed_count(lesson.course.module) == 10 else "next")
 	_modules_button.visible = not lesson.course.practice
+	if lesson.is_bonus():
+		var done: bool = lesson.state == lesson.State.SESSION_COMPLETE
+		_result_title.get_parent().add_theme_constant_override("separation",10)
+		_result_title.add_theme_font_size_override("font_size",30)
+		_result_original.add_theme_font_size_override("font_size",22)
+		_result_word.add_theme_font_size_override("font_size",30)
+		_result_summary.add_theme_font_size_override("font_size",21)
+		for label in [_result_title,_result_original,_result_word]:
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = 484
+		_result_title.text = "Бонус пройдено!" if done else "Речення доповнено!"
+		_result_word.text = lesson.sentence().ro.replace("{word}",lesson.current_word.to_lower())
+		_result_word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_result_summary.text = "Речень: %d / %d · Помилок: %d\nРахунок залишається без змін" % [lesson.word_number,lesson.word_count(),lesson.total_errors]
+		UI.set_action(_next_button,"До рівнів" if done else "Наступне речення","modules" if done else "next")
+		_modules_button.visible = not done
+
 	_exit_button.hide()
 	_result.show()
 	_result_summary.modulate = Color(1, 1, 1, 0)
@@ -428,6 +498,8 @@ func focus_result() -> void:
 
 func update_timer(lesson: Node) -> void:
 	_child_mode = lesson.child_mode
+	_clock_panel.visible = not _bonus
+	_score_panel.visible = not _bonus
 	_multiplier_label.visible = not _child_mode and not _course
 	_penalty_label.visible = not _child_mode and not _course
 	_timer_caption.visible = not _child_mode

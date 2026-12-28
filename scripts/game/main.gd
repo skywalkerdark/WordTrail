@@ -3,6 +3,7 @@ extends Node3D
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const WOODLAND_ENVIRONMENT = preload("res://data/locations/pine_woodland_environment.tres")
 const CELEBRATION = preload("res://scripts/ui/level_celebration.gd")
+const WORD_PICKUP = preload("res://scripts/game/word_pickup.gd")
 const LETTER = preload("res://scripts/game/letter_pickup.gd")
 const RULES = preload("res://scripts/game/word_game.gd")
 
@@ -287,7 +288,7 @@ func _on_word_finished() -> void:
 	if lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
 		if celebration.active: return
 		hud.close_result()
-		celebration.play(player, lesson.prompt_word if lesson.is_translation_mode() else "", lesson.current_word)
+		celebration.play(player, lesson.COURSE_BANK.entry(lesson.speech_id).prompt if lesson.is_bonus() else lesson.prompt_word if lesson.is_translation_mode() else "", lesson.current_word)
 		if lesson.is_translation_mode():
 			_speak_completed_word(lesson.speech_id)
 	else:
@@ -309,7 +310,7 @@ func restart_level() -> void:
 	if not lesson.is_course(): return
 	$ScentTracker.cancel()
 	_clear_letters()
-	if CourseProgress.start_level(lesson.course.module, lesson.course.slot):
+	if (CourseProgress.start_bonus(lesson.course.module) if lesson.is_bonus() else CourseProgress.start_level(lesson.course.module, lesson.course.slot)):
 		lesson.start_session()
 
 
@@ -317,7 +318,10 @@ func _on_next_word_requested() -> void:
 	if celebration.active or get_tree().paused: return
 	if lesson.is_course():
 		if lesson.state not in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]: return
-		if lesson.course.practice:
+		if lesson.is_bonus():
+			if lesson.state == RULES.State.SESSION_COMPLETE: _return_to_modules()
+			else: lesson.next_word()
+		elif lesson.course.practice:
 			_return_to_modules()
 		elif CourseProgress.next_slot(lesson.course.module, lesson.course.slot) < 0:
 			CourseProgress.open_quiz_on_return = true
@@ -400,7 +404,7 @@ func _install_wave(choices: Array[String], positions: Array[Vector3]) -> void:
 			pickup = _letter_storage.get_child(0)
 			pickup.reparent($Letters, false)
 		else:
-			pickup = LETTER.new()
+			pickup = WORD_PICKUP.new() if lesson.is_bonus() else LETTER.new()
 			pickup.name = "Letter_%02d" % i
 			pickup.collector = player
 			pickup.touched.connect(_on_letter_touched)

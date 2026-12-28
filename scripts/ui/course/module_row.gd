@@ -1,6 +1,7 @@
 extends PanelContainer
 ## One module is a horizontally scrollable shelf of ten illustrated words.
 signal level_requested(module: int, slot: int)
+signal bonus_requested(module: int)
 signal quiz_requested(module: int)
 signal restart_requested(module: int)
 signal tile_focused(module: int, slot: int)
@@ -9,6 +10,7 @@ const BANK = preload("res://data/words/romanian_bank.gd")
 const TILE = preload("res://scripts/ui/course/word_level_tile.gd")
 var module_index := 0
 var level_buttons: Array[Button] = []
+var bonus_button: Button
 var quiz_button: Button
 var horizontal: ScrollContainer
 var _tiles: HBoxContainer
@@ -105,9 +107,36 @@ func append_level(slot: int) -> void:
 
 
 func finish_levels() -> void:
-	for slot in range(level_buttons.size()):
-		if slot > 0: level_buttons[slot].focus_neighbor_left = level_buttons[slot - 1].get_path()
-		if slot + 1 < level_buttons.size(): level_buttons[slot].focus_neighbor_right = level_buttons[slot + 1].get_path()
+	if bonus_button == null:
+		var available: bool = CourseProgress.can_start_bonus(module_index)
+		var completed: bool = CourseProgress.bonus_completed(module_index)
+		var tile := TILE.new()
+		_tiles.add_child(tile)
+		tile.configure(BANK.entry(CourseProgress.profile.modules[module_index].order[0]),10,available,completed,0)
+		tile._picture.texture = load("res://assets/illustrations/bonus_sentence.svg")
+		tile._caption.text = "БОНУС · Речення"
+		tile._number.text = "★"
+		tile._badge.text = "✓ Пройдено" if completed else "Відкрито" if available else "Після тесту"
+		tile.tooltip_text = "Доповни речення словами з помилок тесту. За 10/10 — одне випадкове слово модуля." if available else "Заверши фінальний тест модуля, щоб відкрити бонус."
+		tile.pressed.connect(func(): bonus_requested.emit(module_index))
+		tile.focus_entered.connect(func(): tile_focused.emit(module_index,10))
+		var badge := TextureRect.new()
+		badge.texture = UI.icon("check" if completed else "unlock" if available else "lock")
+		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tile.add_child(badge)
+		badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left = -36
+		badge.offset_right = -12
+		badge.offset_top = 8
+		badge.offset_bottom = 32
+		badge.modulate = Color("bdf3cf") if completed else UI.GOLD
+		bonus_button = tile
+	var all_tiles: Array = level_buttons + [bonus_button]
+	for slot in range(all_tiles.size()):
+		if slot > 0: all_tiles[slot].focus_neighbor_left = all_tiles[slot-1].get_path()
+		if slot+1 < all_tiles.size(): all_tiles[slot].focus_neighbor_right = all_tiles[slot+1].get_path()
 	_fit_tiles.call_deferred()
 
 
@@ -128,12 +157,13 @@ func _fit_tiles() -> void:
 	var width := available / 5
 	var extra := available % 5
 	var height := maxf(128, horizontal.size.y - horizontal.get_h_scroll_bar().get_combined_minimum_size().y)
-	for slot in range(level_buttons.size()):
-		level_buttons[slot].custom_minimum_size = Vector2(width + (1 if slot % 5 < extra else 0), height)
+	var all_tiles: Array = level_buttons + ([bonus_button] if bonus_button != null else [])
+	for slot in range(all_tiles.size()):
+		all_tiles[slot].custom_minimum_size = Vector2(width + (1 if slot % 5 < extra else 0), height)
 
 
 func set_row_height(height: float) -> void:
-	for tile in level_buttons: tile.custom_minimum_size.y = 128
+	for tile in level_buttons + ([bonus_button] if bonus_button != null else []): tile.custom_minimum_size.y = 128
 	custom_minimum_size.y = height
 	_description.visible = height >= 300
 	_title_label.add_theme_font_size_override("font_size", 24 if height >= 300 else 21)

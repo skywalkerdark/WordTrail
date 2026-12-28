@@ -4,6 +4,7 @@ signal population_progress(completed: int, total: int)
 signal population_finished
 signal module_selected(index: int)
 signal level_requested(module: int, slot: int)
+signal bonus_requested(module: int)
 signal quiz_requested(module: int)
 signal restart_requested(module: int)
 const UI = preload("res://scripts/ui/menu_theme.gd")
@@ -118,6 +119,7 @@ func _append_row(index: int, create_levels: bool = true) -> PanelContainer:
 	_list.add_child(row)
 	row.configure(index, create_levels)
 	row.level_requested.connect(func(module, slot): level_requested.emit(module, slot))
+	row.bonus_requested.connect(func(module): bonus_requested.emit(module))
 	row.quiz_requested.connect(func(module): quiz_requested.emit(module))
 	row.restart_requested.connect(func(module): restart_requested.emit(module))
 	row.tile_focused.connect(_focus_tile)
@@ -139,6 +141,9 @@ func _initial_focus(revision: int) -> void:
 	# Called after two layout frames; no global-signal coroutine survives teardown.
 	if not is_inside_tree() or revision != _population_revision or _building or rows.size() != 10: return
 	focus_module(selected_module, false)
+	if CourseProgress.profile.modules[selected_module].get("bonus",{}).get("active",false):
+		rows[selected_module].horizontal.ensure_control_visible(rows[selected_module].bonus_button)
+		return
 	var slot: int = CourseProgress.next_slot(selected_module)
 	if slot < 0: slot = maxi(0, CourseProgress.profile.modules[selected_module].active_slot)
 	rows[selected_module].horizontal.ensure_control_visible(rows[selected_module].level_buttons[slot])
@@ -188,7 +193,7 @@ func _focus_tile(module: int, slot: int) -> void:
 		module_selected.emit(module)
 		return
 	focus_module(module)
-	rows[module].horizontal.ensure_control_visible(rows[module].level_buttons[slot])
+	rows[module].horizontal.ensure_control_visible(rows[module].bonus_button if slot == 10 else rows[module].level_buttons[slot])
 
 
 func _cancel_snap() -> void:
