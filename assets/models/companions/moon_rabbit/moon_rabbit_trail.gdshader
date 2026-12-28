@@ -3,7 +3,6 @@ render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 
 uniform float phase = 0.0;
 uniform float lane = 0.0;
-uniform float visibility = 1.0;
 
 void fragment() {
 	float edge = pow(max(0.0, 1.0 - abs(UV.y * 2.0 - 1.0)), 2.0);
@@ -12,5 +11,5 @@ void fragment() {
 	vec3 near_blue = vec3(0.42, 0.72, 1.0);
 	vec3 far_violet = vec3(0.58, 0.48, 0.92);
 	ALBEDO = mix(far_violet, near_blue, head_fade);
-	ALPHA = edge * head_fade * (0.26 + flow * 0.24) * (1.0 - abs(lane) * 0.10) * visibility;
+	ALPHA = edge * head_fade * (0.16 + flow * 0.18) * (1.0 - abs(lane) * 0.12);
 }

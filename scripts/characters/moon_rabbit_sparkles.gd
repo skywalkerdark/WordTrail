@@ -17,8 +17,6 @@ var _trail_material := ShaderMaterial.new()
 var _trail_history: PackedVector3Array = PackedVector3Array()
 var _trail_last: Vector3
 var _trail_initialized := false
-var _trail_strength := 0.0
-var _ghost_alpha := 0.82
 
 static func _prepare_resources() -> void:
 	if _texture != null:
@@ -41,6 +39,7 @@ static func _prepare_resources() -> void:
 	_material.albedo_texture = _texture
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+
 
 func _ready() -> void:
 	_prepare_resources()
@@ -104,7 +103,7 @@ func _build_trail() -> void:
 		var ribbon := _trail_ribbons[lane]
 		var mesh := _trail_meshes[lane]
 		mesh.clear_surfaces()
-		ribbon.visible = _trail_strength > 0.015
+		ribbon.visible = true
 		var lane_value := float(lane - 1)
 		var vertices := PackedVector3Array()
 		var uv := PackedVector2Array()
@@ -141,25 +140,8 @@ func _build_trail() -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	_coat_material.set_shader_parameter("shimmer_time", _clock)
-	var actor := get_parent() as CharacterBody3D
-	var animator: Node = null
-	if actor != null and "fox_animator" in actor:
-		animator = actor.fox_animator
-	var movement_strength := 0.0
-	if animator != null:
-		movement_strength = clampf(animator.movement_weight, 0.0, 1.0)
-	if actor != null:
-		var horizontal_speed := Vector2(actor.velocity.x, actor.velocity.z).length()
-		movement_strength = maxf(movement_strength, smoothstep(0.08, 0.55, horizontal_speed))
-	var target_trail := 1.0 if movement_strength > 0.06 else 0.0
-	_trail_strength = lerpf(_trail_strength, target_trail,
-		1.0 - exp(-delta * (10.0 if target_trail > 0.0 else 1.8)))
-	_ghost_alpha = lerpf(_ghost_alpha, 0.58 + movement_strength * 0.10,
-		1.0 - exp(-delta * 5.0))
-	_coat_material.set_shader_parameter("ghost_alpha", _ghost_alpha)
 	for ribbon in _trail_ribbons:
 		ribbon.material_override.set_shader_parameter("phase", _clock)
-		ribbon.material_override.set_shader_parameter("visibility", _trail_strength)
 	for i in range(_glints.size()):
 		var item: Dictionary = _glints[i]
 		var phase := _clock * 0.72 + i * 2.399
