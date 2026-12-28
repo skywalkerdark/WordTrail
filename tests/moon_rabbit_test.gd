@@ -31,6 +31,8 @@ func check_skin(mesh: MeshInstance3D, skeleton: Skeleton3D) -> void:
 	if aura != null:
 		check(root_node.find_children("*", "Light3D", true, false).is_empty(), "The patronus aura must use no extra scene lights.")
 		check(root_node.find_children("*", "Sprite3D", true, false).size() == 5, "The patronus aura must use only five billboards.")
+		check(aura._trail_ribbon != null and aura._trail_ribbon.visible and aura._trail_history.size() == 32, "Moon rabbit must have a 32-point spectral tail ribbon.")
+		check(root_node.find_children("*", "MeshInstance3D", true, false).size() == 2, "The tail ribbon must add no extra skinned or duplicate character meshes.")
 	original.free()
 
 func glb_data(path: String) -> Dictionary:
