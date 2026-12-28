@@ -113,7 +113,7 @@ func run() -> void:
 	check(menu._shop_menu.visible and not menu._column.visible and not menu._wallet_panel.visible, "The shop must open from its real menu button.")
 	var shop = menu._shop_menu
 	await frames()
-	check(shop._cards.keys() == ["fox", "arctic_fox", "rabbit", "pink_rabbit", "fawn", "stag", "golden_stag"], "The shop must show the retained companions and all three fantasy coat variants, in order.")
+	check(shop._cards.keys() == ["fox", "arctic_fox", "rabbit", "pink_rabbit", "fawn", "moon_fawn", "stag", "golden_stag"], "The shop must show the retained companions and all four fantasy coat variants, in order.")
 	for item in CATALOG.ENTRIES:
 		if CATALOG.is_available(item.id): continue
 		shop._activate(item.id)

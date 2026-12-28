@@ -345,7 +345,7 @@ func go_back() -> void:
 func _show_model_credits() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Автори моделей"
-	dialog.dialog_text = "Реалістичні моделі тварин — iRahulRajput\nОленятко, олень та кролик.\n\nCC BY 4.0 — creativecommons.org/licenses/by/4.0/\nАвтор: sketchfab.com/rt699448\n\nЗміни WordTrail: масштаб і напрямок, текстури,\nскелети, прив’язка шкіри та ігрові анімації."
+	dialog.dialog_text = "Реалістичні моделі тварин — iRahulRajput\nОленятко, олень, кролик і кольорові варіанти.\n\nCC BY 4.0 — creativecommons.org/licenses/by/4.0/\nАвтор: sketchfab.com/rt699448\n\nЗміни WordTrail: масштаб і напрямок, текстури,\nскелети, прив’язка шкіри, анімації, забарвлення та сяйво."
 	dialog.add_button("Сторінка автора", false, "source")
 	dialog.custom_action.connect(func(_action): OS.shell_open("https://sketchfab.com/rt699448"))
 	dialog.confirmed.connect(dialog.queue_free)

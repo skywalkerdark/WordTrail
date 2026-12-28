@@ -1,0 +1,48 @@
+{
+  "id": "moon_fawn",
+  "source": "assets/models/companions/fawn/fawn.glb",
+  "source_sha256": "9a7ea3e1ea61180442f821ef47737b1c6a1cbc67a1ab7dfbd89645e7c5aeeb0c",
+  "generator": "tools/art/build_moon_fawn.py",
+  "triangles": 31546,
+  "vertices": 20945,
+  "bones": [
+    "root",
+    "spine",
+    "chest",
+    "front_upper.L",
+    "front_shin.L",
+    "front_foot.L",
+    "front_upper.R",
+    "front_shin.R",
+    "front_foot.R",
+    "neck",
+    "head",
+    "ear_base.L",
+    "ear_tip.L",
+    "ear_base.R",
+    "ear_tip.R",
+    "hind_thigh.L",
+    "hind_shin.L",
+    "hind_foot.L",
+    "hind_thigh.R",
+    "hind_shin.R",
+    "hind_foot.R",
+    "tail"
+  ],
+  "nose_reference_godot": [
+    0.0,
+    1.287,
+    0.891
+  ],
+  "textures": "Shared original fawn albedo JPG, normal PNG and roughness PNG.",
+  "animation": "Unmodified fawn_animator.gd gait/IK parameters and original bind poses.",
+  "material": "moon_coat.gdshader via moon_fawn_post_import.gd; vertex RGBA contains masks, not transparency.",
+  "credit": {
+    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
+    "author": "iRahulRajput",
+    "author_url": "https://sketchfab.com/rt699448",
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations. Separate lavender/silver material, shimmering original spots and lightweight silver glints; shared original textures."
+  }
+}
