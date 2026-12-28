@@ -186,14 +186,17 @@ func _build_menu() -> void:
 	_column.visibility_changed.connect(func(): _shop_button.visible = _column.visible)
 	_shop_menu = SHOP.new()
 	root.add_child(_shop_menu)
-	_shop_menu.visibility_changed.connect(_sync_shop_backdrop)
+	_shop_menu.visibility_changed.connect(_sync_overlay_backdrop)
 	_shop_menu.closed.connect(_on_shop_closed)
 	_course_menu = COURSE_MENU.new()
 	root.add_child(_course_menu)
+	_course_menu.visibility_changed.connect(_sync_overlay_backdrop)
 	_course_menu.closed.connect(func(): _column.show(); _play_button.grab_focus())
 	_course_menu.level_requested.connect(func(): _start_game(true))
 	_settings_menu = SETTINGS.new()
 	root.add_child(_settings_menu)
+	_settings_menu.visibility_changed.connect(_sync_overlay_backdrop)
+	_settings_menu._progress_panel.visibility_changed.connect(_sync_overlay_backdrop)
 	_settings_menu.closed.connect(func(): _column.show(); _settings_button.grab_focus())
 	_loading = SceneLoader.overlay
 	_continue_button.visibility_changed.connect(_sync_menu_layout)
@@ -216,10 +219,11 @@ func _sync_menu_layout() -> void:
 	_exit_button.custom_minimum_size.y = 48 if short else 56
 
 
-func _sync_shop_backdrop() -> void:
-	var shopping: bool = _shop_menu.visible
-	if shopping == _shop_backdrop_suspended: return
-	if shopping:
+func _sync_overlay_backdrop() -> void:
+	var overlay_visible: bool = (_shop_menu.visible or _course_menu.visible
+		or _settings_menu.visible or _settings_menu._progress_panel.visible)
+	if overlay_visible == _shop_backdrop_suspended: return
+	if overlay_visible:
 		_shop_previous_disable_3d = get_viewport().disable_3d
 		_shop_previous_process_mode = $Backdrop.process_mode
 		get_viewport().disable_3d = true
@@ -227,7 +231,7 @@ func _sync_shop_backdrop() -> void:
 	else:
 		get_viewport().disable_3d = _shop_previous_disable_3d
 		$Backdrop.process_mode = _shop_previous_process_mode
-	_shop_backdrop_suspended = shopping
+	_shop_backdrop_suspended = overlay_visible
 
 
 func _on_shop_closed() -> void:

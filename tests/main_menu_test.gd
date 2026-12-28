@@ -83,6 +83,7 @@ func _run() -> void:
 	_check(not paused, "Backgrounding the title screen must not invoke gameplay pause.")
 	menu._settings_button.pressed.emit()
 	_check(menu._settings_menu.visible and not menu._column.visible, "Settings must open from their real menu button.")
+	_check(root.disable_3d and not backdrop.player.can_process(), "Settings must suspend the main-menu 3D backdrop.")
 	var panel = menu._settings_menu
 	panel._sliders["camera_sensitivity"].value = 1.7
 	panel._sliders["turn_speed"].value = 1.6
@@ -94,6 +95,7 @@ func _run() -> void:
 	_check(panel.visible and not panel._quality.get_popup().visible, "Back must close the quality popup before the settings panel.")
 	menu._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(not panel.visible and menu._column.visible and menu._settings_button.has_focus(), "Android Back must close settings and restore focus.")
+	_check(not root.disable_3d and backdrop.player.can_process(), "Closing settings must restore the main-menu 3D backdrop.")
 	settings.camera_sensitivity = 0.5
 	settings.load_settings()
 	_check(is_equal_approx(settings.camera_sensitivity, 1.7) and is_equal_approx(settings.turn_speed, 1.6), "Closing settings must flush slider changes before leaving.")

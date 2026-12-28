@@ -57,6 +57,7 @@ func _run() -> void:
 	await frames(10)
 	menu._play_button.pressed.emit()
 	var browser = menu._course_menu
+	check(root.disable_3d and not menu.get_node("Backdrop").player.can_process(), "Opening the course must suspend the main-menu 3D backdrop.")
 	var shelf = browser._shelf
 	shelf.population_progress.connect(func(completed, total):
 		var frame := Engine.get_process_frames()
