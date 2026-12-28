@@ -53,6 +53,8 @@ func run() -> void:
 	shop._activate("arctic_fox")
 	check(shop._confirm.visible and shop._confirmation.text.contains("безкоштовно") and shop._buy.text == "Додати й обрати" and not course.owns_companion("arctic_fox"), "Opening the free adoption confirmation must not modify the profile.")
 	shop._buy.pressed.emit()
+	check(course.selected_companion() == "arctic_fox" and menu.get_node("Backdrop").player.character_id == "fox" and not menu._loading.visible, "Adoption must save the choice while keeping the open shop static.")
+	menu._go_back()
 	await menu.wait_for_loading()
 	check(course.owns_companion("arctic_fox") and course.profile.wallet == 1234 and menu.get_node("Backdrop").player.character_id == "arctic_fox", "Adopting must change the real menu model without spending points.")
 	if OS.get_cmdline_user_args().has("--capture-ui"):
@@ -60,10 +62,14 @@ func run() -> void:
 		root.get_texture().get_image().save_png("res://.godot/verification/arctic-shop.png")
 	course.flush()
 	check(course.reload_saved() and course.selected_companion() == "arctic_fox", "The new companion's inventory and selection must persist.")
+	menu._shop_button.pressed.emit()
 	shop._activate("fox")
+	menu._go_back()
 	await menu.wait_for_loading()
 	check(menu.get_node("Backdrop").player.has_node("bake3d-fox-animated/Skeleton3D"), "Switching back must restore the approved original fox and rig.")
+	menu._shop_button.pressed.emit()
 	shop._activate("arctic_fox")
+	menu._go_back()
 	await menu.wait_for_loading()
 	menu.free()
 	current_scene = null

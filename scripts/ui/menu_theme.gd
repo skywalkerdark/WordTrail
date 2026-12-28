@@ -23,14 +23,17 @@ static func center_half_width(control: Control, screen_half: bool = false) -> vo
 	if control is Button: control.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var parent: Control = control.get_parent()
 	var weak: WeakRef = weakref(control)
+	var weak_parent: WeakRef = weakref(parent)
 	var resize := func():
 		var button: Control = weak.get_ref()
-		if button == null or not button.is_inside_tree(): return
-		var width: float = button.get_viewport_rect().size.x * 0.5 if screen_half else parent.size.x * 0.5
-		button.custom_minimum_size.x = maxf(56.0, floorf(minf(width, parent.size.x)))
+		var owner: Control = weak_parent.get_ref()
+		if button == null or owner == null or not button.is_inside_tree(): return
+		var width: float = button.get_viewport_rect().size.x * 0.5 if screen_half else owner.size.x * 0.5
+		button.custom_minimum_size.x = maxf(56.0, floorf(minf(width, owner.size.x)))
 	parent.resized.connect(resize)
 	control.tree_exiting.connect(func():
-		if parent.resized.is_connected(resize): parent.resized.disconnect(resize)
+		var owner: Control = weak_parent.get_ref()
+		if owner != null and owner.resized.is_connected(resize): owner.resized.disconnect(resize)
 	, CONNECT_ONE_SHOT)
 	resize.call_deferred()
 
@@ -40,8 +43,12 @@ static func balance_scrollbar(scroll: ScrollContainer) -> void:
 	var gutter := StyleBoxEmpty.new()
 	scroll.add_theme_stylebox_override("panel", gutter)
 	var scrollbar := scroll.get_v_scroll_bar()
+	var weak_scrollbar: WeakRef = weakref(scrollbar)
 	var align_gutter := func():
-		gutter.content_margin_left = scrollbar.get_combined_minimum_size().x if scrollbar.visible else 0.0
+		# Deferred layout may run after the entire screen has already been freed.
+		var bar: VScrollBar = weak_scrollbar.get_ref()
+		if bar == null or not bar.is_inside_tree(): return
+		gutter.content_margin_left = bar.get_combined_minimum_size().x if bar.visible else 0.0
 	scrollbar.visibility_changed.connect(align_gutter)
 	align_gutter.call_deferred()
 
