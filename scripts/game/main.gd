@@ -2,6 +2,7 @@ extends Node3D
 
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const WOODLAND_ENVIRONMENT = preload("res://data/locations/pine_woodland_environment.tres")
+const TROPICAL_ENVIRONMENT = preload("res://data/locations/tropical_forest_environment.tres")
 const CELEBRATION = preload("res://scripts/ui/level_celebration.gd")
 const WORD_PICKUP = preload("res://scripts/game/word_pickup.gd")
 const LETTER = preload("res://scripts/game/letter_pickup.gd")
@@ -118,8 +119,8 @@ func _physics_process(_delta: float) -> void:
 func _configure_location_environment() -> void:
 	# Reuse theme resources: repeatedly duplicating a rendered Sky leaks GL textures
 	# in the Compatibility renderer. The meadow's original resource is untouched.
-	var woodland: bool = world.location_id == "pine_woodland"
-	$WorldEnvironment.environment = WOODLAND_ENVIRONMENT if woodland else _default_environment
+	var woodland: bool = world.location_id in ["pine_woodland","tropical_forest"]
+	$WorldEnvironment.environment = TROPICAL_ENVIRONMENT if world.location_id == "tropical_forest" else WOODLAND_ENVIRONMENT if woodland else _default_environment
 	$DirectionalLight3D.light_color = Color("fff0d5") if woodland else _default_sun_color
 	$DirectionalLight3D.light_energy = 0.9 if woodland else _default_sun_energy
 	$DirectionalLight3D.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-32), 0) if woodland else _default_sun_rotation
@@ -132,7 +133,7 @@ func _configure_graphics() -> void:
 	var quality: int = settings.graphics_quality
 	world.woodland_detail_distance = [12.0, 20.0, 42.0][quality]
 	get_viewport().scaling_3d_scale = 0.75 if quality == 0 else 1.0
-	if legacy_driver and world.location_id == "pine_woodland":
+	if legacy_driver and world.location_id in ["pine_woodland","tropical_forest"]:
 		# Device-tested woodland profile. Keep UI at native resolution; only the
 		# 3D buffer and sub-pixel vegetation detail change on this old GPU.
 		world.woodland_detail_distance = [10.0, 12.0, 20.0][quality]

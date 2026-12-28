@@ -1,0 +1,23 @@
+[gd_resource type="Environment" format=3]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_tropical"]
+sky_top_color = Color(0.30, 0.68, 0.79, 1)
+sky_horizon_color = Color(0.74, 0.88, 0.79, 1)
+ground_bottom_color = Color(0.47, 0.57, 0.43, 1)
+ground_horizon_color = Color(0.74, 0.88, 0.79, 1)
+
+[sub_resource type="Sky" id="Sky_tropical"]
+sky_material = SubResource("SkyMaterial_tropical")
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_tropical")
+ambient_light_source = 2
+ambient_light_sky_contribution = 0.0
+ambient_light_color = Color(0.77, 0.90, 0.80, 1)
+ambient_light_energy = 0.4
+reflected_light_source = 1
+fog_enabled = true
+fog_light_color = Color(0.7373, 0.7961, 0.7686, 1)
+fog_density = 0.003
+fog_sky_affect = 0.25

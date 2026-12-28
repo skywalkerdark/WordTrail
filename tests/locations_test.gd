@@ -148,7 +148,7 @@ func run() -> void:
 	var shop = menu._shop_menu
 	shop._tab_buttons[1].pressed.emit()
 	await frames()
-	check(shop._location_grid.visible and not shop._grid.visible and shop._location_cards.size() == 2 and shop._cards.size() == 8, "The shop must offer two locations and all eight available companions.")
+	check(shop._location_grid.visible and not shop._grid.visible and shop._location_cards.size() == LOCATIONS.ENTRIES.size() and shop._cards.size() == 8, "The shop must offer every registered location and all eight available companions.")
 	var base_button: Button = shop._location_cards[LOCATIONS.DEFAULT].button
 	var forest_button: Button = shop._location_cards.pine_woodland.button
 	check(absf(base_button.get_global_rect().position.y - forest_button.get_global_rect().position.y) < 1 and is_equal_approx(base_button.size.x, forest_button.size.x), "Free and paid location actions must have matching alignment and widths.")

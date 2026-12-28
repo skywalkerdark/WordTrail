@@ -408,6 +408,7 @@ func _sync_location() -> void:
 	var backdrop = $Backdrop
 	backdrop.world.apply_location(id)
 	backdrop._configure_location_environment()
+	backdrop._configure_graphics()
 	backdrop.world.generate()
 	backdrop.player.set_tracking(false)
 	backdrop.player.position = backdrop.world.get_spawn_position()

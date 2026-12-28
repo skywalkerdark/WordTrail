@@ -4,6 +4,8 @@ extends Node3D
 
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const WOODLAND = preload("res://scripts/world/woodland_biome.gd")
+const TROPICAL = preload("res://scripts/world/tropical_biome.gd")
+const RIVER = preload("res://scripts/world/tropical_river.gd")
 
 @export_group("Location")
 @export var location_id: String = LOCATIONS.DEFAULT
@@ -54,7 +56,7 @@ var _scent_obstacle_bins: Dictionary = {}
 
 func apply_location(id: String) -> void:
 	location_id = id if not LOCATIONS.entry(id).is_empty() else LOCATIONS.DEFAULT
-	var parameters: Dictionary = LOCATIONS.WOODLAND_PARAMETERS if location_id == "pine_woodland" else LOCATIONS.MEADOW_PARAMETERS
+	var parameters: Dictionary = LOCATIONS.TROPICAL_PARAMETERS if location_id == "tropical_forest" else LOCATIONS.WOODLAND_PARAMETERS if location_id == "pine_woodland" else LOCATIONS.MEADOW_PARAMETERS
 	for key in parameters: set(key, parameters[key])
 
 
@@ -75,13 +77,16 @@ func generate() -> void:
 	active_seed = _rng.seed
 	_variant_rng.seed = active_seed ^ 0x574F5244
 	_noise.seed = _rng.randi()
-	_noise.frequency = 0.018 if location_id == "pine_woodland" else 0.025
+	_noise.frequency = 0.018 if location_id in ["pine_woodland","tropical_forest"] else 0.025
 	_noise.fractal_octaves = 2
 	_detail_noise.seed = _rng.randi()
 	_detail_noise.frequency = 0.065
 	_detail_noise.fractal_octaves = 1
 	_create_terrain()
-	if location_id == "pine_woodland":
+	if location_id == "tropical_forest":
+		TROPICAL.populate(self)
+		RIVER.create(self)
+	elif location_id == "pine_woodland":
 		WOODLAND.populate(self)
 	else:
 		_create_trees()
@@ -100,8 +105,9 @@ func generate() -> void:
 func _height_function(x: float, z: float) -> float:
 	# Flatten the starting glade; low-frequency hills remain gentle enough to walk.
 	var clearing := smoothstep(2.0, start_clearing_radius + 4.0, Vector2(x, z).length())
-	return (_noise.get_noise_2d(x, z) * hill_height
+	var base := (_noise.get_noise_2d(x, z) * hill_height
 		+ _detail_noise.get_noise_2d(x, z) * hill_height * 0.1) * clearing
+	return RIVER.height(self,x,z,base) if location_id == "tropical_forest" else base
 
 
 func _bake_tree_shadows() -> void:
@@ -376,7 +382,10 @@ func _create_terrain() -> void:
 			# A lighter, winding meadow path through the glade.
 			var path_distance := absf(px - sin(pz * 0.08) * 4.0)
 			color = color.lerp(Color("dfce81"), (1.0 - smoothstep(1.2, 2.6, path_distance)) * 0.6)
-			if location_id == "pine_woodland": color = Color(1, 1, 1, (1.0 - smoothstep(1.0, 2.6, path_distance)) * 0.95)
+			if location_id in ["pine_woodland","tropical_forest"]: color = Color(1, 1, 1, (1.0 - smoothstep(1.0, 2.6, path_distance)) * 0.95)
+			if location_id == "tropical_forest":
+				var bank := 1.0-smoothstep(RIVER.half_width(self),RIVER.half_width(self)+3.0,absf(px-RIVER.center_x(self,pz)))
+				color = Color(1,1,1,maxf(color.a,bank*0.90))
 			surface.set_color(color)
 			surface.add_vertex(Vector3(px, height, pz))
 	for z in range(_rows):
@@ -394,7 +403,7 @@ func _create_terrain() -> void:
 	var ground := MeshInstance3D.new()
 	ground.name = "MeadowTerrain"
 	ground.mesh = mesh
-	ground.material_override = WOODLAND.floor_material() if location_id == "pine_woodland" else material
+	ground.material_override = TROPICAL.floor_material() if location_id == "tropical_forest" else WOODLAND.floor_material() if location_id == "pine_woodland" else material
 	add_child(ground)
 	_terrain_body = StaticBody3D.new()
 	_terrain_body.name = "TerrainCollision"
@@ -411,6 +420,7 @@ func _random_point(margin: float) -> Vector2:
 
 
 func _is_open(point: Vector2, radius: float, gap: float) -> bool:
+	if location_id == "tropical_forest" and not RIVER.is_dry(self,point,radius+gap+0.4): return false
 	for obstacle in _obstacles:
 		if point.distance_to(Vector2(obstacle.x, obstacle.y)) < radius + obstacle.z + gap:
 			return false
@@ -473,6 +483,9 @@ func _instance(key: String, at: Vector3, size: Vector3, color: Color, yaw: float
 
 
 func _flush_batches() -> void:
+	if location_id == "tropical_forest":
+		TROPICAL.flush_batches(self)
+		return
 	if location_id == "pine_woodland":
 		WOODLAND.flush_batches(self)
 		return
@@ -614,7 +627,7 @@ func _create_rocks() -> void:
 func _decoration_position() -> Vector3:
 	for attempt in range(60):
 		var point := _random_point(1.5)
-		if location_id == "pine_woodland" and absf(point.x - sin(point.y * 0.08) * 4.0) < 1.25: continue
+		if location_id in ["pine_woodland","tropical_forest"] and absf(point.x - sin(point.y * 0.08) * 4.0) < 1.25: continue
 		if _is_open(point, 0.15, 0.05):
 			return Vector3(point.x, get_height_at(point.x, point.y) - 0.02, point.y)
 	return Vector3(INF, INF, INF)
@@ -682,10 +695,10 @@ func _create_flowers() -> void:
 
 func _create_fence() -> void:
 	# A visible garden fence marks the edge; tall collision keeps jumps inside.
-	_batch("FencePosts", _cylinder(0.09, 0.12, 1.15), _material(Color("786950") if location_id == "pine_woodland" else Color("c7ac86")))
+	_batch("FencePosts", _cylinder(0.09, 0.12, 1.15), _material(Color("786950") if location_id in ["pine_woodland","tropical_forest"] else Color("c7ac86")))
 	var rail := BoxMesh.new()
 	rail.size = Vector3(1.0, 0.12, 0.1)
-	_batch("FenceRails", rail, _material(Color("98866a") if location_id == "pine_woodland" else Color("dec39a")))
+	_batch("FenceRails", rail, _material(Color("98866a") if location_id in ["pine_woodland","tropical_forest"] else Color("dec39a")))
 	for side in range(4):
 		var along_x := side < 2
 		var length := world_size.x if along_x else world_size.y

@@ -263,7 +263,7 @@ func _notification(what: int) -> void:
 func _resize() -> void:
 	if not is_instance_valid(_grid): return
 	_grid.columns = maxi(1, mini(4, int((size.x - 56) / 275.0)))
-	_location_grid.columns = 2 if size.x >= 860 else 1
+	_location_grid.columns = mini(LOCATIONS.ENTRIES.size(),3 if size.x >= 1200 else 2 if size.x >= 860 else 1)
 
 
 func _refresh() -> void:

@@ -16,8 +16,8 @@ label = sys.argv[1] if len(sys.argv) > 1 else "current"
 if not label.replace("-", "").isalnum():
     raise ValueError("Use an alphanumeric output label")
 kind = sys.argv[2] if len(sys.argv) > 2 else "woodland"
-if kind not in ("woodland", "shop"):
-    raise ValueError("Choose woodland or shop benchmark")
+if kind not in ("woodland", "shop", "tropical"):
+    raise ValueError("Choose woodland, shop or tropical benchmark")
 scene = ("run/main_scene=\"res://tools/performance/" + kind + "_benchmark.tscn\"").encode()
 try:
     project.write_bytes(re.sub(rb'run/main_scene="[^"]+"', scene, original_project))
