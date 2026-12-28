@@ -33,6 +33,9 @@ func check_skin(mesh: MeshInstance3D, skeleton: Skeleton3D) -> void:
 		check(root_node.find_children("*", "Sprite3D", true, false).size() == 5, "The patronus aura must use only five billboards.")
 		check(aura._trail_ribbons.size() == 3 and aura._trail_history.size() == 32, "Moon rabbit must have three 32-point spectral trail ribbons.")
 		check(aura._trail_ribbons[0].visible and aura._trail_ribbons[1].visible and aura._trail_ribbons[2].visible, "All three spectral trail lanes must be visible.")
+		check(coat.get_shader_parameter("ghost_alpha") < 1.0, "The moon rabbit coat must use intentional ghost transparency.")
+		for ribbon in aura._trail_ribbons:
+			check(ribbon.material_override.get_shader_parameter("visibility") <= 1.0, "Each trail lane must support smooth movement fade.")
 	original.free()
 
 func glb_data(path: String) -> Dictionary:

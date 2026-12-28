@@ -5,6 +5,7 @@ uniform sampler2D base_texture : source_color, filter_linear_mipmap, repeat_enab
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D roughness_texture : filter_linear_mipmap, repeat_enable;
 uniform float shimmer_time = 0.0;
+uniform float ghost_alpha = 0.82;
 
 void fragment() {
     vec3 source = texture(base_texture, UV).rgb;
@@ -26,5 +27,5 @@ void fragment() {
     NORMAL_MAP_DEPTH = 0.42;
     ROUGHNESS = 0.72;
     SPECULAR = 0.32;
-    ALPHA = 0.82;
+    ALPHA = ghost_alpha;
 }
