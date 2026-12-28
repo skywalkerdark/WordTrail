@@ -144,7 +144,8 @@ func run() -> void:
 	paused = false
 	lesson.advance_time(25)
 	var scent = game.get_node("ScentTracker")
-	check(scent.request_hint() and scent._target.glyph == lesson.current_word,"Scent tracking must lead to the whole target word after the normal delay.")
+	check(not scent.can_request() and not scent.request_hint() and not game.get_node("MobileControls/ScentButton").visible,"Bonus levels must not expose scent tracking even after the normal delay.")
+	check(game.player.character_id == "arctic_fox" and not course.owns_companion("arctic_fox"),"The fourth bonus must use a trial arctic fox without granting it before completion.")
 	scent.cancel()
 	var seed: int = game.world.active_seed
 	for i in range(3):
@@ -182,14 +183,14 @@ func run() -> void:
 			check(game.world.active_seed == seed and lesson.word_number == i+2 and lesson.state == lesson.State.PLAYING,"Next sentence must keep the world and advance through the error queue.")
 			check(not course.finish_level(stale,9999),"Stale pickup callbacks may not settle an earlier sentence twice.")
 	await capture("complete")
-	check(course.bonus_completed(3) and course.profile.wallet == wallet and course.profile.modules[3].scores == scores,"Completing a bonus may not modify module scores or the wallet.")
+	check(course.bonus_completed(3) and course.owns_companion("arctic_fox") and course.profile.wallet == wallet and course.profile.modules[3].scores == scores,"Completing a bonus may not modify module scores or the wallet.")
 	game.free()
 	current_scene = null
 	await frames()
 	course.flush()
 	check(course.reload_saved() and course.bonus_completed(3) and course.validate(course.profile),"Completed bonus status must persist independently of the ten word scores.")
 	course.restart_module(3)
-	check(not course.can_start_bonus(3) and not course.bonus_completed(3) and course.profile.wallet == wallet,"Restarting the module must relock its bonus without removing earned wallet points.")
+	check(not course.can_start_bonus(3) and not course.bonus_completed(3) and course.owns_companion("arctic_fox") and course.profile.wallet == wallet,"Restarting the module must relock its bonus without removing earned wallet points.")
 	for slot in range(10):
 		course.start_level(3,slot)
 		course.finish_level(course.selection,100)

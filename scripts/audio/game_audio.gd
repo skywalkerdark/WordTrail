@@ -19,6 +19,7 @@ var _music: AudioStreamPlayer
 var _ambience: AudioStreamPlayer
 var _sniff: AudioStreamPlayer
 var _speech: AudioStreamPlayer
+var _sentence_clips: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _footsteps: Array[AudioStreamPlayer] = []
 var _motion: Array[AudioStreamPlayer] = []
@@ -202,9 +203,24 @@ func _exit_tree() -> void:
 func play_word(id: String, gameplay: bool = true) -> void:
 	if not _allowed(gameplay) or not SPEECH_BANK.CLIPS.has(id):
 		return
-	# A dedicated voice restarts the same recording instead of queueing overlaps.
+	_play_pronunciation(SPEECH_BANK.CLIPS[id])
+
+
+func play_sentence(id: String, gameplay: bool = true) -> void:
+	if not _allowed(gameplay) or not SPEECH_BANK.CLIPS.has(id): return
+	# Cache only recordings actually used; do not load 100 extra streams when
+	# the loader closes or an ordinary word lesson starts.
+	if not _sentence_clips.has(id):
+		var path := "res://assets/audio/speech/ro_sentences/%s.ogg" % id
+		if not ResourceLoader.exists(path): return
+		_sentence_clips[id] = load(path)
+	_play_pronunciation(_sentence_clips[id])
+
+
+func _play_pronunciation(stream: AudioStream) -> void:
+	# Words and sentences share one voice, pause handling and music ducking.
 	_speech.stop()
-	_start(&"speech", _speech, SPEECH_BANK.CLIPS[id], 0.0, 1.0)
+	_start(&"speech",_speech,stream,0.0,1.0)
 
 
 func stop_word() -> void:

@@ -1,0 +1,602 @@
+{
+  "ro_apple": {
+    "text": "Am un măr.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_egg": {
+    "text": "Am un ou.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_pen": {
+    "text": "Eu scriu cu un pix.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_01_04": {
+    "text": "Eu am un nas.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_01_03": {
+    "text": "Un an are douăsprezece luni.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_01_05": {
+    "text": "În colț este un sac.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_01_07": {
+    "text": "Port o căciulă pe cap.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_01_06": {
+    "text": "În cameră este un pat.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_horse": {
+    "text": "Pe pajiște este un cal.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_cloud": {
+    "text": "Pe cer este un nor.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_sky": {
+    "text": "Mă uit la cer.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_bear": {
+    "text": "În pădure trăiește un urs.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_02": {
+    "text": "Eu văd un leu.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_03": {
+    "text": "În pădure este un lup.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_04": {
+    "text": "Pe masă este un vas.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_05": {
+    "text": "Trecem peste un pod.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_07": {
+    "text": "Noi stăm pe mal.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_06": {
+    "text": "Lângă pădure este un lac.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_08": {
+    "text": "În fața noastră este un zid înalt.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_09": {
+    "text": "Eu merg în parc.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_02_10": {
+    "text": "Eu călătoresc cu un tren.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_milk": {
+    "text": "Eu beau lapte.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_sea": {
+    "text": "Noi mergem la mare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_book": {
+    "text": "Eu citesc o carte.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_tree": {
+    "text": "În grădină crește un copac.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_fox": {
+    "text": "În pădure este o vulpe.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_ball": {
+    "text": "Am o minge.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_mountain": {
+    "text": "Noi vedem un munte înalt.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_03_09": {
+    "text": "Pe cer zboară un avion.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_03_08": {
+    "text": "Eu desenez un robot.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_03_10": {
+    "text": "Am un balon.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_water": {
+    "text": "Eu beau apă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_river": {
+    "text": "Trecem peste un râu.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_door": {
+    "text": "În cameră este o ușă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_house": {
+    "text": "Lângă pădure este o casă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_moon": {
+    "text": "Noaptea, pe cer este o lună.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_table": {
+    "text": "În cameră este o masă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_cow": {
+    "text": "Pe pajiște este o vacă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_pear": {
+    "text": "Eu mănânc o pară.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_duck": {
+    "text": "Pe lac înoată o rață.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_sun": {
+    "text": "Azi afară este soare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_grass": {
+    "text": "Pe pajiște crește iarbă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_flower": {
+    "text": "În grădină crește o floare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_star": {
+    "text": "Eu văd o stea.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_bread": {
+    "text": "Eu mănânc pâine.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_dog": {
+    "text": "Am un câine.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_fish": {
+    "text": "În apă înoată un pește.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_pencil": {
+    "text": "Eu desenez cu un creion.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_notebook": {
+    "text": "Eu scriu într-un caiet.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_rain": {
+    "text": "Noi așteptăm ploaie.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_cat": {
+    "text": "Am o pisică.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_hedgehog": {
+    "text": "În grădină este un arici.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_bee": {
+    "text": "Pe floare stă o albină.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_forest": {
+    "text": "Noi mergem în pădure.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_leaf": {
+    "text": "Din copac cade o frunză.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_snow": {
+    "text": "Pe jos este zăpadă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_plum": {
+    "text": "Eu mănânc o prună.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_banana": {
+    "text": "Eu mănânc o banană.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_tomato": {
+    "text": "Pe masă este o roșie.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_rabbit": {
+    "text": "Pe pajiște sare un iepure.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_raspberry": {
+    "text": "În bol este zmeură.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_hen": {
+    "text": "În curte este o găină.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_doll": {
+    "text": "Am o păpușă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_cheese": {
+    "text": "Eu mănânc brânză.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_school": {
+    "text": "Eu merg la școală.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_carrot": {
+    "text": "Eu mănânc un morcov.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_potato": {
+    "text": "Pe masă este un cartof.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_butterfly": {
+    "text": "Deasupra florii zboară un fluture.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_mouse": {
+    "text": "Eu văd un șoarece.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_ant": {
+    "text": "Pe frunză este o furnică.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_grapes": {
+    "text": "Eu mănânc struguri.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_strawberry": {
+    "text": "Eu mănânc o căpșună.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_orange": {
+    "text": "Eu mănânc o portocală.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_rainbow": {
+    "text": "După ploaie apare un curcubeu.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_08_06": {
+    "text": "Pun cartea într-un ghiozdan.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_window": {
+    "text": "În cameră este o fereastră.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_08_07": {
+    "text": "Sub stejar este o ghindă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_08_08": {
+    "text": "Am o cheie.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_08_09": {
+    "text": "Pun telefonul la ureche.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_08_10": {
+    "text": "Eu port ochelari.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_cucumber": {
+    "text": "Eu mănânc un castravete.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_ice_cream": {
+    "text": "Eu mănânc o înghețată.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_03": {
+    "text": "Iau o carte de la bibliotecă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_04": {
+    "text": "Eu merg cu o bicicletă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_05": {
+    "text": "Eu mănânc ciocolată.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_07": {
+    "text": "Am o jucărie.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_06": {
+    "text": "Noi mergem într-o excursie.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_09": {
+    "text": "Eu știu o ghicitoare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_08": {
+    "text": "Eu mănânc în bucătărie.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_09_10": {
+    "text": "În fiecare zi este timp pentru învățare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_01": {
+    "text": "În grădină cântă o privighetoare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_02": {
+    "text": "O îmbrățișare mă face să mă simt mai bine.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_03": {
+    "text": "Pentru plimbare am nevoie de încălțăminte.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_04": {
+    "text": "În clasă este o învățătoare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_05": {
+    "text": "Grădina are nevoie de îngrijire.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_07": {
+    "text": "Noi arătăm înțelegere.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_06": {
+    "text": "Învățăm despre împărțire.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_08": {
+    "text": "Este o idee de înfrumusețare.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_09": {
+    "text": "Pentru însănătoșire este nevoie de odihnă.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  },
+  "ro_course_10_10": {
+    "text": "Este doar închipuire.",
+    "voice": "ro-RO-AlinaNeural",
+    "rate": "-20%",
+    "pitch": "-1Hz"
+  }
+}

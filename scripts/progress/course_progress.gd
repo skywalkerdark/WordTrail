@@ -6,6 +6,7 @@ const BANK = preload("res://data/words/romanian_bank.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
 const SHOP_INVENTORY_REVISION := 1
+const BONUS_COMPANIONS := ["rabbit","fawn","stag","arctic_fox","pink_rabbit","moon_fawn","golden_stag"]
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 var storage_path := "user://course.save"
@@ -171,13 +172,31 @@ func finish_level(context_value: Dictionary, cents: int) -> bool:
 	var index: int = context_value.module
 	var record: Dictionary = profile.modules[index]
 	if context_value.get("bonus",false):
+		var updated := false
 		if not record.bonus.solved.has(context_value.entry_id):
 			record.bonus.solved.append(context_value.entry_id)
-			_commit()
+			updated = true
+		if bonus_completed(index) and _grant_bonus_companion(index): updated = true
+		if updated: _commit()
 		return true
 	if not context_value.practice and not record.scores.has(context_value.entry_id):
 		record.scores[context_value.entry_id] = clampi(cents, 0, roundi(BANK.max_points(index) * 100))
 		_commit()
+	return true
+
+
+static func bonus_companion(index: int) -> String:
+	return BONUS_COMPANIONS[index] if index >= 0 and index < BONUS_COMPANIONS.size() else ""
+
+
+func _grant_bonus_companion(index: int) -> bool:
+	var id := bonus_companion(index)
+	var bonus: Dictionary = profile.modules[index].bonus
+	if id.is_empty() or bonus.get("reward_claimed",false): return false
+	bonus.reward_new = not owns_companion(id)
+	bonus.reward_claimed = true
+	if bonus.reward_new: profile.owned_companions.append(id)
+	# The caller commits completion and ownership in one atomic profile write.
 	return true
 
 
@@ -382,6 +401,9 @@ func reload_saved() -> bool:
 	if saved.is_empty():
 		saved = _read(storage_path + ".bak")
 	profile = _empty_profile() if saved.is_empty() else saved
+	# Upgrade already completed bonuses without replaying or changing the wallet.
+	for index in range(BANK.MODULES.size()):
+		if bonus_completed(index) and _grant_bonus_companion(index): _profile_migrated = true
 	selection = {}
 	if _profile_migrated: _commit()
 	else: changed.emit()
@@ -480,6 +502,11 @@ static func validate(data: Dictionary) -> bool:
 		if not (record.get("best_paid") is int) or record.best_paid < 0 or record.best_paid > roundi(BANK.max_points(i) * 2000) or not (record.get("quiz") is Dictionary):
 			return false
 		if not _validate_bonus(record): return false
+		var bonus: Dictionary = record.get("bonus",{})
+		if bonus.has("reward_claimed") or bonus.has("reward_new"):
+			if bonus.get("reward_claimed") != true or not (bonus.get("reward_new") is bool) or bonus.solved.size() != bonus.queue.size(): return false
+			var reward := bonus_companion(i)
+			if reward.is_empty() or not data.get("owned_companions",[]).has(reward): return false
 		var q: Dictionary = record.quiz
 		if q.is_empty():
 			if record.finished: return false

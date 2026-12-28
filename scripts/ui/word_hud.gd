@@ -396,6 +396,7 @@ func update_lesson(lesson: Node) -> void:
 
 
 func _update_bonus(lesson: Node) -> void:
+	_repeat_button.tooltip_text = "Повторити все речення румунською"
 	_prompt_title.add_theme_font_size_override("font_size",20)
 	_prompt_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_heading_balance.hide()
@@ -474,6 +475,11 @@ func _show_course_result(lesson: Node) -> void:
 		_result_word.text = lesson.sentence().ro.replace("{word}",lesson.current_word.to_lower())
 		_result_word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_result_summary.text = "Речень: %d / %d · Помилок: %d\nРахунок залишається без змін" % [lesson.word_number,lesson.word_count(),lesson.total_errors]
+		var reward: String = CourseProgress.bonus_companion(lesson.course.module)
+		if done and not reward.is_empty():
+			var record: Dictionary = CourseProgress.profile.modules[lesson.course.module].bonus
+			_result_summary.text += "\n%s: %s" % ["Новий друг" if record.get("reward_new",false) else "Твій друг",CourseProgress.COMPANIONS.entry(reward).name]
+		UI.set_action(_result_repeat,"Послухати речення","speaker")
 		UI.set_action(_next_button,"До рівнів" if done else "Наступне речення","modules" if done else "next")
 		_modules_button.visible = not done
 

@@ -27,7 +27,7 @@ func wait_seconds() -> float:
 
 
 func can_request() -> bool:
-	return not _game.menu_preview and wait_seconds() <= 0.0 and not sniffing and _path_task < 0 and not get_tree().paused and _player.controls_enabled and _player.is_on_floor() and not _game._rebuilding_wave and _game.lesson.state == _game.RULES.State.PLAYING and _game.lesson.search_active
+	return not _game.lesson.is_bonus() and not _game.menu_preview and wait_seconds() <= 0.0 and not sniffing and _path_task < 0 and not get_tree().paused and _player.controls_enabled and _player.is_on_floor() and not _game._rebuilding_wave and _game.lesson.state == _game.RULES.State.PLAYING and _game.lesson.search_active
 
 func request_hint() -> bool:
 	if not can_request():
@@ -64,7 +64,7 @@ func request_hint() -> bool:
 
 func _physics_process(delta: float) -> void:
 	_drain_retired_tasks()
-	if _game.menu_preview:
+	if _game.menu_preview or _game.lesson.is_bonus():
 		return
 	if _wave >= 0 and (_wave != _game._wave_id or _game.lesson.state != _game.RULES.State.PLAYING):
 		cancel()

@@ -33,6 +33,19 @@ var _speech_revision := 0
 @onready var _default_sun_energy: float = $DirectionalLight3D.light_energy
 
 
+func companion_override_for_level() -> String:
+	# Called while the actor enters the tree, before the world consumes resume.
+	if menu_preview: return ""
+	var context: Dictionary = CourseProgress.selection
+	var pending = GameProgress._resume.get("lesson",{})
+	var candidate = pending.get("course",{}) if pending is Dictionary else {}
+	var saved_context: Dictionary = candidate if candidate is Dictionary else {}
+	if not saved_context.is_empty() and CourseProgress.matches(saved_context): context = saved_context
+	if context.get("bonus",false) and CourseProgress.matches(context):
+		return CourseProgress.bonus_companion(context.module)
+	return ""
+
+
 func _ready() -> void:
 	_letter_storage = Node3D.new()
 	_letter_storage.name = "LetterPool"
@@ -190,7 +203,7 @@ func _replace_wave() -> void:
 	lesson.begin_search()
 	if _speak_on_wave and not SceneLoader.active:
 		_speak_on_wave = false
-		GameAudio.play_word(lesson.speech_id)
+		_play_lesson_speech(lesson.speech_id)
 	checkpoint()
 
 
@@ -353,7 +366,7 @@ func _on_loading_finished() -> void:
 	_set_controls(lesson.state == RULES.State.PLAYING)
 	if _speak_on_wave:
 		_speak_on_wave = false
-		GameAudio.play_word(lesson.speech_id)
+		_play_lesson_speech(lesson.speech_id)
 
 
 func _on_pause_changed(is_paused: bool) -> void:
@@ -367,10 +380,15 @@ func _on_pause_changed(is_paused: bool) -> void:
 		hud.focus_result()
 
 
+func _play_lesson_speech(id: String) -> void:
+	if lesson.is_bonus(): GameAudio.play_sentence(id)
+	else: GameAudio.play_word(id)
+
+
 func _repeat_word() -> void:
 	_speech_revision += 1
 	if lesson.is_translation_mode() and lesson.state in [RULES.State.PLAYING, RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE] and not get_tree().paused:
-		GameAudio.play_word(lesson.speech_id)
+		_play_lesson_speech(lesson.speech_id)
 
 
 func _on_preferences_changed() -> void:
@@ -389,7 +407,7 @@ func _speak_completed_word(id: String) -> void:
 	var revision := _speech_revision
 	await get_tree().create_timer(GameAudio.COMPLETE.get_length() + 0.1, false).timeout
 	if revision == _speech_revision and wave == _wave_id and lesson.speech_id == id and lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
-		GameAudio.play_word(id)
+		_play_lesson_speech(id)
 
 
 func _install_wave(choices: Array[String], positions: Array[Vector3]) -> void:
@@ -495,7 +513,7 @@ func _restore_progress(saved: Dictionary) -> bool:
 		hud.show_result(lesson)
 	if lesson.is_translation_mode() and lesson.state in [RULES.State.PLAYING, RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
 		if SceneLoader.active: _speak_on_wave = true
-		else: GameAudio.play_word(lesson.speech_id)
+		else: _play_lesson_speech(lesson.speech_id)
 	return true
 
 

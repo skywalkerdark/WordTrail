@@ -25,6 +25,11 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	visible = not _tracker.get_parent().lesson.is_bonus()
+	if not visible:
+		disabled = true
+		_set_hint_visible(false)
+		return
 	disabled = not _tracker.can_request()
 	var remaining := ceili(_tracker.wait_seconds())
 	var caption := "Шукаю сліди" if _tracker.sniffing else "Нюхати · %d с" % remaining if remaining > 0 else "Вистежити"

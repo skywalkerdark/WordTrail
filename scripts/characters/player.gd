@@ -33,6 +33,9 @@ const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 func _enter_tree() -> void:
 	if not use_shop_character: return
 	character_id = character_override if not character_override.is_empty() else CourseProgress.selected_companion()
+	if get_parent().has_method("companion_override_for_level"):
+		var trial: String = get_parent().companion_override_for_level()
+		if not trial.is_empty(): character_id = trial
 	var item := COMPANIONS.entry(character_id)
 	if item.is_empty():
 		character_id = COMPANIONS.STARTER

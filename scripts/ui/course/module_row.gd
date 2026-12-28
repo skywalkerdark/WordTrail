@@ -114,10 +114,12 @@ func finish_levels() -> void:
 		_tiles.add_child(tile)
 		tile.configure(BANK.entry(CourseProgress.profile.modules[module_index].order[0]),10,available,completed,0)
 		tile._picture.texture = load("res://assets/illustrations/bonus_sentence.svg")
-		tile._caption.text = "БОНУС · Речення"
+		var reward: String = CourseProgress.bonus_companion(module_index)
+		tile._caption.text = "БОНУС · Речення" + ("\n"+CourseProgress.COMPANIONS.entry(reward).name if not reward.is_empty() else "")
 		tile._number.text = "★"
 		tile._badge.text = "✓ Пройдено" if completed else "Відкрито" if available else "Після тесту"
 		tile.tooltip_text = "Доповни речення словами з помилок тесту. За 10/10 — одне випадкове слово модуля." if available else "Заверши фінальний тест модуля, щоб відкрити бонус."
+		if not reward.is_empty(): tile.tooltip_text += "\nГраєш за: %s. Після всіх речень цей друг — твій!" % CourseProgress.COMPANIONS.entry(reward).name
 		tile.pressed.connect(func(): bonus_requested.emit(module_index))
 		tile.focus_entered.connect(func(): tile_focused.emit(module_index,10))
 		var badge := TextureRect.new()
