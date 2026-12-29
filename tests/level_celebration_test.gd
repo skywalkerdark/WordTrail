@@ -34,6 +34,7 @@ func collect_word(game: Node) -> void:
 				pickup._on_body_entered(game.player)
 				break
 		await frames(2)
+		await game.wait_for_wave()
 	check(game.lesson.state in [game.RULES.State.WORD_COMPLETE, game.RULES.State.SESSION_COMPLETE], "Real pickups must complete the word.")
 
 

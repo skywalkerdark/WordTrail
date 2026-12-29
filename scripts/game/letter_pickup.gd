@@ -19,6 +19,8 @@ var _clock := 0.0
 var _flash := 0.0
 var _visual: Node3D
 var _material: StandardMaterial3D
+var _opacity := 1.0
+var _outline_instance: StandardMaterial3D
 var _halo: Sprite3D
 var _letter_color := CONSONANT_COLOR
 var _glow_color := CONSONANT_GLOW
@@ -45,6 +47,8 @@ func _ready() -> void:
 	_letter_color = VOWEL_COLOR if is_vowel(glyph) else CONSONANT_COLOR
 	_glow_color = VOWEL_GLOW if is_vowel(glyph) else CONSONANT_GLOW
 	_material.albedo_color = _letter_color
+	# Prepare alpha rendering once, rather than compile new shaders at collection.
+	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	_material.metallic = 0.0
 	_material.roughness = 0.32
 	_material.emission_enabled = true
@@ -67,7 +71,11 @@ func _ready() -> void:
 	var outline := MeshInstance3D.new()
 	outline.name = "Outline"
 	outline.mesh = letter.mesh
-	outline.material_override = _outline_material
+	_outline_instance = _outline_material.duplicate()
+	_outline_instance.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Keep the back-face shell behind the glyph during alpha blending, too.
+	_outline_instance.render_priority = -1
+	outline.material_override = _outline_instance
 	_visual.add_child(outline)
 	var ring := MeshInstance3D.new()
 	if _ring_mesh == null:
@@ -102,6 +110,7 @@ func reset_for_wave(next_glyph: String, next_wave: int, at: Vector3) -> void:
 		_material.emission = _glow_color
 		_halo.modulate = _glow_color
 		_visual.scale = Vector3.ONE
+	set_opacity(1.0)
 	set_process(true)
 	set_deferred("monitoring", true)
 
@@ -155,11 +164,26 @@ func _process(delta: float) -> void:
 		facing = atan2(direction.x, direction.z)
 	_visual.rotation = Vector3(0.0, facing + sin(_clock * 0.9) * 0.6, sin(_clock * 1.1) * 0.025)
 	var flash_weight := _flash / 0.6
-	_material.albedo_color = _letter_color.lerp(Color("ff786e"), flash_weight)
+	_material.albedo_color = Color(_letter_color.lerp(Color("ff786e"), flash_weight), _opacity)
 	_material.emission = _glow_color.lerp(Color("ff524c"), flash_weight)
-	_halo.modulate = _glow_color.lerp(Color("ff8880"), flash_weight)
+	_halo.modulate = Color(_glow_color.lerp(Color("ff8880"), flash_weight), _opacity)
 	_halo.scale = Vector3.ONE * (1.0 + sin(_clock * 2.0) * 0.06)
 	_visual.scale = Vector3.ONE * (1.0 + sin(flash_weight * PI) * 0.1)
+
+
+func set_opacity(value: float) -> void:
+	_opacity = clampf(value, 0.0, 1.0)
+	if not is_node_ready(): return
+	_material.albedo_color.a = _opacity
+	_outline_instance.albedo_color.a = _opacity
+	_halo.modulate.a = _opacity
+	# Hide the fully transparent shell as well as its shadow.
+	_visual.visible = _opacity > 0.0
+
+
+func activate() -> void:
+	active = true
+	set_deferred("monitoring", true)
 
 
 func _on_body_entered(body: Node3D) -> void:

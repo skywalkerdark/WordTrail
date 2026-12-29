@@ -79,7 +79,7 @@ func advance_time(delta: float) -> void:
 	if not is_course():
 		super.advance_time(delta)
 		return
-	if state != State.PLAYING or not _clock_started or delta <= 0.0 or get_tree().paused:
+	if state != State.PLAYING or not _clock_started or not search_active or delta <= 0.0 or get_tree().paused:
 		return
 	letter_search_elapsed += delta
 	if is_bonus(): return

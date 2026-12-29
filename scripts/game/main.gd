@@ -8,6 +8,8 @@ const CELEBRATION = preload("res://scripts/ui/level_celebration.gd")
 const WORD_PICKUP = preload("res://scripts/game/word_pickup.gd")
 const LETTER = preload("res://scripts/game/letter_pickup.gd")
 const RULES = preload("res://scripts/game/word_game.gd")
+const WAVE_FADE_OUT_SECONDS := 0.26
+const WAVE_FADE_IN_SECONDS := 0.34
 
 ## Zero scatters letters across the entire location; the default keeps the hunt nearby.
 @export var letter_spawn_radius := 28.8
@@ -18,6 +20,7 @@ const RULES = preload("res://scripts/game/word_game.gd")
 var celebration: CanvasLayer
 var _wave_id := 0
 var _rebuilding_wave := true
+var _wave_tween: Tween
 var _contact_shadow: Sprite3D
 var _letter_storage: Node3D
 var _warning_second := -1
@@ -208,6 +211,7 @@ func _update_contact_shadow() -> void:
 
 
 func _on_word_started() -> void:
+	_cancel_wave_transition()
 	celebration.cancel()
 	_speech_revision += 1
 	GameAudio.stop_word()
@@ -221,7 +225,7 @@ func _on_word_started() -> void:
 	_replace_wave.call_deferred()
 
 
-func _replace_wave() -> void:
+func _replace_wave(fading_in: bool = false) -> void:
 	if lesson.state != RULES.State.PLAYING:
 		return
 	var choices: Array[String] = lesson.make_letter_choices()
@@ -230,12 +234,50 @@ func _replace_wave() -> void:
 		push_error("Cannot create a complete letter wave with these world settings.")
 		return
 	_install_wave(choices, positions)
+	if fading_in:
+		_set_wave_opacity(0.0)
+		for pickup in $Letters.get_children(): pickup.deactivate()
+		return
+	_finish_wave_transition(_wave_id)
+
+
+func _finish_wave_transition(revision: int) -> void:
+	if revision != _wave_id or lesson.state != RULES.State.PLAYING: return
+	for pickup in $Letters.get_children(): pickup.activate()
 	_rebuilding_wave = false
 	lesson.begin_search()
 	if _speak_on_wave and not SceneLoader.active:
 		_speak_on_wave = false
 		_play_lesson_speech(lesson.speech_id)
 	checkpoint()
+
+
+func _set_wave_opacity(opacity: float) -> void:
+	for pickup in $Letters.get_children(): pickup.set_opacity(opacity)
+
+
+func _cancel_wave_transition() -> void:
+	if _wave_tween != null and _wave_tween.is_valid(): _wave_tween.kill()
+	_wave_tween = null
+
+
+func _transition_wave(revision: int, replace: bool) -> void:
+	if revision != _wave_id: return
+	_cancel_wave_transition()
+	_wave_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_BOUND)
+	_wave_tween.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_wave_tween.tween_method(_set_wave_opacity, 1.0, 0.0, WAVE_FADE_OUT_SECONDS)
+	if replace:
+		_wave_tween.tween_callback(_replace_wave.bind(true))
+		_wave_tween.tween_method(_set_wave_opacity, 0.0, 1.0, WAVE_FADE_IN_SECONDS)
+		_wave_tween.tween_callback(_finish_wave_transition.bind(revision))
+	else:
+		_wave_tween.tween_callback(_clear_letters)
+
+
+func wait_for_wave() -> void:
+	while _wave_tween != null and _wave_tween.is_valid() and _wave_tween.is_running() and not get_tree().paused:
+		await get_tree().process_frame
 
 
 func _on_letter_scored(points: int, seconds: float) -> void:
@@ -316,7 +358,8 @@ func _on_letter_touched(pickup: Area3D) -> void:
 	if accepted:
 		if lesson.state == RULES.State.PLAYING:
 			hud.show_feedback(pickup.glyph, expected, true)
-			_replace_wave.call_deferred()
+			lesson.search_active = false
+			_transition_wave.call_deferred(_wave_id, true)
 	else:
 		pickup.reject()
 		if lesson.state == RULES.State.PLAYING:
@@ -328,7 +371,11 @@ func _on_word_finished() -> void:
 	GameAudio.stop_movement()
 	_set_controls(false)
 	_deactivate_letters()
-	_clear_letters.call_deferred()
+	if lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
+		_transition_wave.call_deferred(_wave_id, false)
+	else:
+		_cancel_wave_transition()
+		_clear_letters.call_deferred()
 	if lesson.state in [RULES.State.WORD_COMPLETE, RULES.State.SESSION_COMPLETE]:
 		if celebration.active: return
 		hud.close_result()
@@ -352,6 +399,7 @@ func _return_to_modules() -> void:
 
 func restart_level() -> void:
 	if not lesson.is_course(): return
+	_cancel_wave_transition()
 	$ScentTracker.cancel()
 	_clear_letters()
 	if (CourseProgress.start_bonus(lesson.course.module) if lesson.is_bonus() else CourseProgress.start_level(lesson.course.module, lesson.course.slot)):

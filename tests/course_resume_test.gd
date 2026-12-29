@@ -12,6 +12,8 @@ func frames(count: int = 5) -> void:
 	for i in range(count): await physics_frame
 	await process_frame
 	await root.get_node("SceneLoader").wait_until_idle()
+	if current_scene != null and current_scene.has_method("wait_for_wave"):
+		await current_scene.wait_for_wave()
 func choices(browser: Control) -> Array[Node]:
 	return browser._confirmation.find_children("*", "Button", true, false)
 func run() -> void:

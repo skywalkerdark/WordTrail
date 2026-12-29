@@ -18,6 +18,8 @@ func _frames() -> void:
 	await physics_frame
 	await physics_frame
 	await process_frame
+	if current_scene != null and current_scene.has_method("wait_for_wave"):
+		await current_scene.wait_for_wave()
 
 func _ids(nodes: Array) -> Array:
 	return nodes.map(func(node): return node.get_instance_id())

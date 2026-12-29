@@ -12,6 +12,8 @@ func check(value: bool, message: String) -> void:
 func frames(count: int = 5) -> void:
 	for i in range(count): await physics_frame
 	await process_frame
+	if current_scene != null and current_scene.has_method("wait_for_wave"):
+		await current_scene.wait_for_wave()
 func read_profile(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	var value: Dictionary = file.get_var(false)
