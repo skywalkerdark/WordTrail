@@ -1,5 +1,6 @@
 extends SceneTree
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
+const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 var checks := 0
 var failures := 0
 func _initialize() -> void: run.call_deferred()
@@ -148,7 +149,7 @@ func run() -> void:
 	var shop = menu._shop_menu
 	shop._tab_buttons[1].pressed.emit()
 	await frames()
-	check(shop._location_grid.visible and not shop._grid.visible and shop._location_cards.size() == LOCATIONS.ENTRIES.size() and shop._cards.size() == 8, "The shop must offer every registered location and all eight available companions.")
+	check(shop._location_grid.visible and not shop._grid.visible and shop._location_cards.size() == LOCATIONS.ENTRIES.size() and shop._cards.keys() == COMPANIONS.AVAILABLE_IDS, "The shop must offer every registered location and every available companion in catalog order.")
 	var base_button: Button = shop._location_cards[LOCATIONS.DEFAULT].button
 	var forest_button: Button = shop._location_cards.pine_woodland.button
 	check(absf(base_button.get_global_rect().position.y - forest_button.get_global_rect().position.y) < 1 and is_equal_approx(base_button.size.x, forest_button.size.x), "Free and paid location actions must have matching alignment and widths.")
