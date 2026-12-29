@@ -2,6 +2,7 @@ extends Node3D
 ## Procedural meadow. Counts are totals for the whole location, not per square metre.
 ## All distances are in Godot metres. Settings are also exposed in the Inspector.
 
+const FRAME_BUDGET = preload("res://scripts/loading/frame_budget.gd")
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const WOODLAND = preload("res://scripts/world/woodland_biome.gd")
 const TROPICAL = preload("res://scripts/world/tropical_biome.gd")
@@ -53,6 +54,9 @@ var _step := Vector2.ZERO
 var _terrain_body: StaticBody3D
 var _reachable_points: Array[Vector3] = []
 var _scent_obstacle_bins: Dictionary = {}
+var _loading_budget: RefCounted
+var generating := false
+var generation_stats: Dictionary = {}
 
 
 func apply_location(id: String) -> void:
@@ -61,8 +65,34 @@ func apply_location(id: String) -> void:
 	for key in parameters: set(key, parameters[key])
 
 
-func generate() -> void:
+func generate_async() -> void:
+	# Explicit opt-in keeps synchronous tools and deterministic fixtures usable.
+	if generating:
+		while generating: await get_tree().process_frame
+		return
+	_loading_budget = FRAME_BUDGET.new(get_tree())
+	await generate()
+	generation_stats = {"yields": _loading_budget.yields, "max_slice_usec": _loading_budget.max_slice_usec}
+	_loading_budget = null
+
+
+func _generation_step(force: bool = false) -> void:
+	if _loading_budget != null: await _loading_budget.step(force)
+
+
+func clear_generated_async() -> void:
+	var budget = FRAME_BUDGET.new(get_tree())
 	for child in get_children():
+		remove_child(child)
+		child.free()
+		await budget.step()
+
+
+func generate() -> void:
+	generating = true
+	await _generation_step(true)
+	for child in get_children():
+		await _generation_step()
 		remove_child(child)
 		child.free()
 	_obstacles.clear()
@@ -83,26 +113,27 @@ func generate() -> void:
 	_detail_noise.seed = _rng.randi()
 	_detail_noise.frequency = 0.065
 	_detail_noise.fractal_octaves = 1
-	_create_terrain()
+	await _create_terrain()
 	if location_id == "tropical_forest":
-		TROPICAL.populate(self)
+		await TROPICAL.populate(self)
 		RIVER.create(self)
 	elif location_id == "night_forest":
-		NIGHT.populate(self)
+		await NIGHT.populate(self)
 	elif location_id == "pine_woodland":
-		WOODLAND.populate(self)
+		await WOODLAND.populate(self)
 	else:
-		_create_trees()
-		_create_bushes()
-		_create_rocks()
-		_create_grass()
-		_create_flowers()
-	_create_fence()
-	_flush_batches()
-	_bake_tree_shadows()
-	_build_walkable_points()
+		await _create_trees()
+		await _create_bushes()
+		await _create_rocks()
+		await _create_grass()
+		await _create_flowers()
+	await _create_fence()
+	await _flush_batches()
+	await _bake_tree_shadows()
+	await _build_walkable_points()
 	_build_scent_obstacle_bins()
 	print("Meadow seed: ", active_seed, " | objects: ", placed_counts)
+	generating = false
 
 
 func _height_function(x: float, z: float) -> float:
@@ -124,6 +155,7 @@ func _bake_tree_shadows() -> void:
 	for key in _batches:
 		if key == "TreeTrunks" or key.begins_with("WoodlandTrunk"): trunks.append_array(_batches[key].transforms)
 	for transform: Transform3D in trunks:
+		await _generation_step()
 		var scale_factor := transform.basis.get_scale().x
 		var center := Vector2(transform.origin.x, transform.origin.z) + Vector2(-0.75, 0.35) * scale_factor
 		var radius := Vector2(2.7, 2.2) * scale_factor
@@ -141,6 +173,7 @@ func _bake_tree_shadows() -> void:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	for i in range(vertices.size()):
+		if i % 256 == 0: await _generation_step()
 		var grid := (Vector2(vertices[i].x, vertices[i].z) + world_size * 0.5) / _step
 		var index := clampi(roundi(grid.y), 0, _rows) * (_columns + 1) + clampi(roundi(grid.x), 0, _columns)
 		colors[i] = colors[i].darkened(shade[index])
@@ -190,12 +223,14 @@ func _build_walkable_points() -> void:
 	open.resize(_heights.size())
 	open.fill(1)
 	for z in range(_rows + 1):
+		await _generation_step()
 		for x in range(_columns + 1):
 			var point := Vector2(x * _step.x, z * _step.y) - world_size * 0.5
 			if absf(point.x) > world_size.x * 0.5 - 2.0 or absf(point.y) > world_size.y * 0.5 - 2.0:
 				open[z * width + x] = 0
 	var max_gradient := tan(deg_to_rad(38.0))
 	for z in range(_rows):
+		await _generation_step()
 		for x in range(_columns):
 			var a := z * width + x
 			var b := a + 1
@@ -207,6 +242,7 @@ func _build_walkable_points() -> void:
 				for index in [a, b, c, d]:
 					open[index] = 0
 	for obstacle in _obstacles:
+		await _generation_step()
 		# This inflation protects the whole straight edge between neighbouring
 		# vertices, not just its endpoints, even with a coarser terrain grid.
 		var radius := sqrt(pow(obstacle.z + 0.65, 2) + pow(maxf(_step.x, _step.y) * 0.5, 2))
@@ -229,6 +265,7 @@ func _build_walkable_points() -> void:
 	open[start] = 0
 	var cursor := 0
 	while cursor < queue.size():
+		if cursor % 128 == 0: await _generation_step()
 		var index := queue[cursor]
 		cursor += 1
 		var x := index % width
@@ -375,6 +412,7 @@ func _create_terrain() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in range(_rows + 1):
+		await _generation_step()
 		for x in range(_columns + 1):
 			var px := x * _step.x - world_size.x * 0.5
 			var pz := z * _step.y - world_size.y * 0.5
@@ -392,6 +430,7 @@ func _create_terrain() -> void:
 			surface.set_color(color)
 			surface.add_vertex(Vector3(px, height, pz))
 	for z in range(_rows):
+		await _generation_step()
 		for x in range(_columns):
 			var a := z * (_columns + 1) + x
 			var b := a + 1
@@ -523,16 +562,17 @@ func _instance(key: String, at: Vector3, size: Vector3, color: Color, yaw: float
 
 func _flush_batches() -> void:
 	if location_id == "night_forest":
-		NIGHT.flush_batches(self)
+		await NIGHT.flush_batches(self)
 		return
 	if location_id == "tropical_forest":
-		TROPICAL.flush_batches(self)
+		await TROPICAL.flush_batches(self)
 		return
 	if location_id == "pine_woodland":
-		WOODLAND.flush_batches(self)
+		await WOODLAND.flush_batches(self)
 		return
 	for key in _batches:
-		_flush_batch(key, _batches[key])
+		await _generation_step()
+		await _flush_batch(key, _batches[key])
 
 
 func _flush_batch(key: String, batch: Dictionary) -> void:
@@ -546,6 +586,7 @@ func _flush_batch(key: String, batch: Dictionary) -> void:
 	multimesh.mesh = batch["mesh"]
 	multimesh.instance_count = transforms.size()
 	for i in range(transforms.size()):
+		if i % 64 == 0: await _generation_step()
 		multimesh.set_instance_transform(i, transforms[i])
 		multimesh.set_instance_color(i, batch["colors"][i])
 	var node := MultiMeshInstance3D.new()
@@ -570,6 +611,7 @@ func _add_round_collision(at: Vector3, radius: float, height: float) -> void:
 func _variant_batches(kind: String) -> void:
 	variant_counts[kind] = [0, 0, 0, 0]
 	for index in range(1, 4):
+		await _generation_step()
 		var material := _material(Color.WHITE)
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED if kind in ["grass", "bushes", "flowers"] else BaseMaterial3D.CULL_BACK
 		_batch("%sVariant%d" % [kind, index], VARIANTS.mesh(kind, index), material)
@@ -592,12 +634,13 @@ func _discard_variant_source(key: String, count: int) -> void:
 
 
 func _create_trees() -> void:
-	_variant_batches("trees")
+	await _variant_batches("trees")
 	_batch("TreeTrunks", _cylinder(0.19, 0.3, 3.0), _material(Color.WHITE))
 	_batch("TreeCrowns", _sphere(), _material(Color.WHITE))
 	var palette := [Color("48c79a"), Color("87ce59"), Color("a18ae2"), Color("e28ebd")]
 	var actual := 0
 	for i in range(maxi(tree_count, 0)):
+		if i % 16 == 0: await _generation_step()
 		var scale_factor := _rng.randf_range(0.85, 1.3)
 		var at := _find_obstacle_position(0.32 * scale_factor)
 		if not at.is_finite():
@@ -618,11 +661,12 @@ func _create_trees() -> void:
 
 
 func _create_bushes() -> void:
-	_variant_batches("bushes")
+	await _variant_batches("bushes")
 	_batch("BushLeaves", _sphere(), _material(Color.WHITE))
 	_batch("BushBerries", _sphere(), _material(Color.WHITE))
 	var actual := 0
 	for i in range(maxi(bush_count, 0)):
+		if i % 16 == 0: await _generation_step()
 		var scale_factor := _rng.randf_range(0.65, 1.0)
 		var at := _find_obstacle_position(0.75 * scale_factor)
 		if not at.is_finite():
@@ -644,10 +688,11 @@ func _create_bushes() -> void:
 
 
 func _create_rocks() -> void:
-	_variant_batches("rocks")
+	await _variant_batches("rocks")
 	_batch("Rocks", _rock_mesh(), _material(Color.WHITE))
 	var actual := 0
 	for i in range(maxi(rock_count, 0)):
+		if i % 16 == 0: await _generation_step()
 		var radius := _rng.randf_range(0.35, 0.8)
 		var at := _find_obstacle_position(radius)
 		if not at.is_finite():
@@ -676,7 +721,7 @@ func _decoration_position() -> Vector3:
 
 
 func _create_grass() -> void:
-	_variant_batches("grass")
+	await _variant_batches("grass")
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for blade in range(3):
@@ -690,6 +735,7 @@ func _create_grass() -> void:
 	_batch("Grass", surface.commit(), material)
 	var actual := 0
 	for i in range(maxi(grass_count, 0)):
+		if i % 16 == 0: await _generation_step()
 		var at := _decoration_position()
 		if not at.is_finite():
 			continue
@@ -706,13 +752,14 @@ func _create_grass() -> void:
 
 
 func _create_flowers() -> void:
-	_variant_batches("flowers")
+	await _variant_batches("flowers")
 	_batch("FlowerStems", _cylinder(0.018, 0.023, 0.4), _material(Color("54885d")))
 	_batch("FlowerPetals", _sphere(), _material(Color.WHITE))
 	_batch("FlowerCenters", _sphere(), _material(Color("ffe29b")))
 	var palette := [Color("ff78b5"), Color("b48aff"), Color("ffdb59"), Color("63d5ee")]
 	var actual := 0
 	for i in range(maxi(flower_count, 0)):
+		if i % 16 == 0: await _generation_step()
 		var at := _decoration_position()
 		if not at.is_finite():
 			continue
@@ -742,6 +789,7 @@ func _create_fence() -> void:
 	rail.size = Vector3(1.0, 0.12, 0.1)
 	_batch("FenceRails", rail, _material(Color("98866a") if LOCATIONS.is_forest(location_id) else Color("dec39a")))
 	for side in range(4):
+		await _generation_step()
 		var along_x := side < 2
 		var length := world_size.x if along_x else world_size.y
 		var across := world_size.y if along_x else world_size.x

@@ -40,6 +40,7 @@ var _shop_backdrop_suspended := false
 var _shop_previous_disable_3d := false
 var _shop_previous_process_mode := Node.PROCESS_MODE_INHERIT
 var _returning_from_shop := false
+var _initializing := true
 
 
 func _ready() -> void:
@@ -48,6 +49,7 @@ func _ready() -> void:
 	_idle_rng.randomize()
 	_next_sniff = _idle_rng.randf_range(4.5, 7.0)
 	SceneLoader.failed.connect(_on_start_failed)
+	await $Backdrop.wait_for_loading()
 	_build_backdrop()
 	_build_menu()
 	_backdrop_location = $Backdrop.world.location_id
@@ -67,6 +69,7 @@ func _ready() -> void:
 	else:
 		_play_button.grab_focus()
 	if _course_menu.visible: _course_menu._back.grab_focus()
+	_initializing = false
 
 
 func _build_backdrop() -> void:
@@ -319,6 +322,7 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _initializing: return
 	if _shop_backdrop_suspended: return
 	if _transitioning or _changing_location or _changing_character or SceneLoader.active:
 		return
@@ -381,6 +385,7 @@ func _sync_character() -> void:
 	_changing_character = true
 	var owns_loader := SceneLoader.begin("Готуємо друга…")
 	await SceneLoader.paint()
+	await SceneLoader.prepare_resource(backdrop.player.COMPANIONS.model_path(CourseProgress.selected_companion()), "PackedScene")
 	_sniff_left = 0.0
 	_sniff_circle.clear()
 	_next_sniff = 5.5
@@ -413,7 +418,13 @@ func _sync_location() -> void:
 	backdrop.world.apply_location(id)
 	backdrop._configure_location_environment()
 	backdrop._configure_graphics()
-	backdrop.world.generate()
+	var backdrop_physics: bool = backdrop.is_physics_processing()
+	var actor_physics: bool = backdrop.player.is_physics_processing()
+	backdrop.set_physics_process(false)
+	backdrop.player.set_physics_process(false)
+	await backdrop.world.generate_async()
+	backdrop.set_physics_process(backdrop_physics)
+	backdrop.player.set_physics_process(actor_physics)
 	backdrop.player.set_tracking(false)
 	backdrop.player.position = backdrop.world.get_spawn_position()
 	backdrop.player.rotation = Vector3(0, MENU_CHARACTER_YAW, 0)
@@ -444,6 +455,7 @@ func _open_return_quiz() -> void:
 
 
 func wait_for_loading() -> void:
+	while _initializing: await get_tree().process_frame
 	await $Backdrop.wait_for_loading()
 	await _course_menu.wait_for_loading()
 	while _changing_location or _changing_character or _returning_from_shop: await get_tree().process_frame

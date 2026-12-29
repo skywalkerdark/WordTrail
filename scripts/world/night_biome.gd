@@ -20,7 +20,7 @@ static func _foliage(far: bool, sway: float) -> ShaderMaterial:
 	return material
 
 static func populate(world: Node3D) -> void:
-	SHARED.populate(world,ASSETS,CATALOG.NIGHT_VARIANTS,floor_material())
+	await SHARED.populate(world,ASSETS,CATALOG.NIGHT_VARIANTS,floor_material())
 	var canopy := _foliage(false,0.06)
 	var plants := _foliage(false,0.025)
 	for key in world._batches:
@@ -32,6 +32,6 @@ static func populate(world: Node3D) -> void:
 	ambience.create(world)
 
 static func flush_batches(world: Node3D) -> void:
-	SHARED.flush_batches(world,ASSETS,{
+	await SHARED.flush_batches(world,ASSETS,{
 		"solid":_foliage(true,0.0), "canopy":_foliage(true,0.06),
 		"understory":_foliage(true,0.025), "groundcover":_foliage(true,0.025)})

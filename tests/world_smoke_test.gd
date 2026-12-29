@@ -148,6 +148,7 @@ func _check_game() -> void:
 	_check(game.lesson.letter_index == 1, "Letter progress must be tracked.")
 	menu._restart()
 	await scene_changed
+	await root.get_node("SceneLoader").wait_until_idle()
 	game = current_scene
 	_check(not paused, "Restart must unpause the new game.")
 	_check(game.world.active_seed != old_seed, "Restart must generate a fresh random location.")

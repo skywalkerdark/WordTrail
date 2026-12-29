@@ -29,6 +29,7 @@ var _progress_ready := false
 var _speech_revision := 0
 var _night_environment_pending := false
 var _environment_revision := 0
+var _initializing := true
 
 @onready var world = $World
 @onready var player: CharacterBody3D = $Fox
@@ -54,6 +55,9 @@ func companion_override_for_level() -> String:
 
 
 func _ready() -> void:
+	lesson.set_physics_process(false)
+	player.controls_enabled = false
+	$PauseMenu.enabled = false
 	_letter_storage = Node3D.new()
 	_letter_storage.name = "LetterPool"
 	_letter_storage.visible = false
@@ -74,7 +78,12 @@ func _ready() -> void:
 		for key in GameProgress.WORLD_PROPERTIES:
 			world.set(key, saved.world.parameters[key])
 		world.generation_seed = saved.world.seed
-	world.generate()
+	if SceneLoader.active:
+		player.set_physics_process(false)
+		await world.generate_async()
+		player.set_physics_process(true)
+	else:
+		world.generate()
 	$PauseMenu.set_location_name(LOCATIONS.entry(world.location_id).name)
 	player.position = world.get_spawn_position()
 	player.floor_snap_length = 0.5
@@ -84,7 +93,9 @@ func _ready() -> void:
 		$WordHUD.hide()
 		$PauseMenu.enabled = false
 		$PauseMenu.hide()
+		_initializing = false
 		return
+	$PauseMenu.enabled = true
 	SceneLoader.finished.connect(_on_loading_finished)
 	lesson.set_physics_process(not SceneLoader.active)
 	celebration = CELEBRATION.new()
@@ -110,9 +121,11 @@ func _ready() -> void:
 	if saved.is_empty() or not _restore_progress(saved):
 		lesson.start_session()
 	_begin_autosave()
+	_initializing = false
 
 
 func _physics_process(_delta: float) -> void:
+	if _initializing: return
 	# Safety net, including when testing new terrain settings.
 	if player.position.y < -15.0:
 		$ScentTracker.cancel()
@@ -156,7 +169,7 @@ func _finish_night_environment(revision: int) -> void:
 
 
 func wait_for_loading() -> void:
-	while _night_environment_pending: await get_tree().process_frame
+	while _initializing or _night_environment_pending: await get_tree().process_frame
 
 
 func _configure_graphics() -> void:

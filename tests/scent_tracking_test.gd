@@ -13,6 +13,8 @@ func _frames(count: int = 4) -> void:
 	for i in range(count):
 		await physics_frame
 	await process_frame
+	if current_scene != null and current_scene.has_method("wait_for_wave"):
+		await current_scene.wait_for_wave()
 func _length(points: PackedVector3Array) -> float:
 	var total := 0.0
 	for i in range(1, points.size()):

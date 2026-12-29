@@ -23,6 +23,7 @@ func _frames(count: int) -> void:
 	for frame in range(count):
 		await physics_frame
 	await process_frame
+	await root.get_node("SceneLoader").wait_until_idle()
 
 
 func _lag() -> float:

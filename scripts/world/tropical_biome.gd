@@ -9,6 +9,6 @@ static func floor_material() -> ShaderMaterial:
 	material.set_shader_parameter("forest_floor",SHARED.FLOOR_TEXTURE)
 	return material
 static func populate(world: Node3D) -> void:
-	SHARED.populate(world,ASSETS,CATALOG.TROPICAL_VARIANTS,floor_material())
+	await SHARED.populate(world,ASSETS,CATALOG.TROPICAL_VARIANTS,floor_material())
 static func flush_batches(world: Node3D) -> void:
-	SHARED.flush_batches(world,ASSETS)
+	await SHARED.flush_batches(world,ASSETS)
