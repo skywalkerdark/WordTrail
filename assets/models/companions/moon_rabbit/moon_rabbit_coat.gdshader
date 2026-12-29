@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode cull_disabled, blend_mix, depth_draw_always;
+render_mode cull_back, blend_mix, depth_draw_never;
 
 uniform sampler2D base_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D roughness_texture : filter_linear_mipmap, repeat_enable;
 uniform float shimmer_time = 0.0;
-uniform float ghost_alpha = 0.82;
+uniform float ghost_alpha : hint_range(0.0, 1.0) = 0.56;
 
 void fragment() {
     vec3 source = texture(base_texture, UV).rgb;
@@ -24,8 +24,12 @@ void fragment() {
     ALBEDO = coat;
     EMISSION = coat * (0.24 + pulse * 0.20) + vec3(0.12, 0.18, 0.34) * COLOR.g * 0.16;
     NORMAL_MAP = texture(normal_texture, UV).rgb;
-    NORMAL_MAP_DEPTH = 0.42;
+    NORMAL_MAP_DEPTH = 0.12;
     ROUGHNESS = 0.72;
-    SPECULAR = 0.32;
-    ALPHA = ghost_alpha;
+    SPECULAR = 0.12;
+    // A translucent centre with a brighter, denser rim keeps the silhouette readable.
+    float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+    float face_detail = COLOR.r * (1.0 - smoothstep(0.04, 0.28, tone));
+    EMISSION += vec3(0.18, 0.32, 0.52) * rim;
+    ALPHA = clamp(ghost_alpha + rim * 0.24 + face_detail * 0.26, 0.0, 0.92);
 }
