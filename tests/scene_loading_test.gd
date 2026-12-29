@@ -32,6 +32,17 @@ func run() -> void:
 	progress.discard()
 	course.browser_module = -1
 	loader = root.get_node("SceneLoader")
+	# Activity must animate even when the scene tree is paused, and stop when hidden.
+	loader.begin("Перевіряємо індикатор…")
+	paused = true
+	await frames(4)
+	check(loader._activity._elapsed > 0.0 and loader._activity.can_process(),
+		"Loading dots must keep animating while gameplay is paused.")
+	paused = false
+	await loader.finish()
+	await frames(2)
+	check(not loader._activity.is_processing() and loader._activity._elapsed == 0.0,
+		"A hidden loading indicator must reset and stop processing.")
 	var boot = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 	root.add_child(boot)
 	current_scene = boot

@@ -1,6 +1,8 @@
 extends ColorRect
 ## Actual tile preparation progress; the caller yields between small build batches.
 const UI = preload("res://scripts/ui/menu_theme.gd")
+const DOTS = preload("res://scripts/ui/loading_dots.gd")
+var _activity: Control
 var progress: ProgressBar
 var detail: Label
 
@@ -15,7 +17,7 @@ func _ready() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(520, 180)
+	panel.custom_minimum_size = Vector2(520, 220)
 	panel.add_theme_stylebox_override("panel", UI.style(Color("193f39"), UI.GOLD, 24))
 	center.add_child(panel)
 	var column := VBoxContainer.new()
@@ -25,6 +27,8 @@ func _ready() -> void:
 	var title := UI.label("Готуємо слова…", 32, UI.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
+	_activity = DOTS.new()
+	column.add_child(_activity)
 	progress = ProgressBar.new()
 	progress.custom_minimum_size = Vector2(440, 16)
 	progress.show_percentage = false

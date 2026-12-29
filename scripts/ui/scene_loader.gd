@@ -3,12 +3,12 @@ extends CanvasLayer
 signal failed(error: int)
 signal finished
 const UI = preload("res://scripts/ui/menu_theme.gd")
+const DOTS = preload("res://scripts/ui/loading_dots.gd")
 var active := false
 var overlay: ColorRect
 var _title: Label
 var _detail: Label
-var _activity: Label
-var _elapsed := 0.0
+var _activity: Control
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -32,25 +32,20 @@ func _ready() -> void:
 	_title = UI.label("Завантажуємо…", 30, UI.GOLD)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_title)
-	_activity = UI.label("●  ●  ●", 26, UI.GOLD)
-	_activity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_activity = DOTS.new()
 	column.add_child(_activity)
 	_detail = UI.label("Це може тривати кілька секунд", 19, UI.CREAM)
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_detail)
 	overlay.hide()
-	set_process(false)
 
 func begin(caption: String) -> bool:
 	if active: return false
 	active = true
-	_elapsed = 0.0
 	_title.text = caption
 	_detail.text = "Це може тривати кілька секунд"
-	_activity.modulate.a = 1.0
 	overlay.show()
 	overlay.grab_focus()
-	set_process(true)
 	return true
 
 func paint() -> void:
@@ -65,7 +60,6 @@ func finish() -> void:
 	active = false
 	overlay.hide()
 	overlay.release_focus()
-	set_process(false)
 	finished.emit()
 
 func set_detail(caption: String) -> void:
@@ -97,10 +91,6 @@ func change_scene(path: String, caption: String) -> Error:
 	await finish()
 	if error != OK: failed.emit(error)
 	return error
-
-func _process(delta: float) -> void:
-	_elapsed += delta
-	_activity.modulate.a = 0.55 + 0.45 * (0.5 + 0.5 * sin(_elapsed * 4.0))
 
 func _input(_event: InputEvent) -> void:
 	if active: get_viewport().set_input_as_handled()
