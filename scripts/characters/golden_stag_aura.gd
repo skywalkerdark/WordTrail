@@ -1,6 +1,6 @@
 extends Node3D
 ## Cheap bloom-independent glow for Compatibility and older Android GPUs.
-## Four soft billboards plus eight shared-texture glints; no lights/shadows.
+## Four warm halos and eight glints; no extra lights or shadow maps.
 const SPARK_COUNT := 8
 static var _halo_texture: GradientTexture2D
 static var _star_texture: ImageTexture
@@ -84,16 +84,16 @@ func _ready() -> void:
 	skeleton.add_child(_root_attachment)
 	var head_inverse := skeleton.get_bone_global_rest(skeleton.find_bone("head")).affine_inverse()
 	var root_inverse := skeleton.get_bone_global_rest(skeleton.find_bone("root")).affine_inverse()
-	_body_halo = _sprite(_halo_texture,_halo_material,1.9)
+	_body_halo = _sprite(_halo_texture,_halo_material,2.35)
 	_body_halo.name = "CoatHalo"
 	_body_halo.position = root_inverse * Vector3(0,.88,-.05)
 	_root_attachment.add_child(_body_halo)
-	_crown_halo = _sprite(_halo_texture,_halo_material,1.35)
+	_crown_halo = _sprite(_halo_texture,_halo_material,1.85)
 	_crown_halo.name = "CrownHalo"
 	_crown_halo.position = head_inverse * Vector3(0,1.73,.30)
 	_head_attachment.add_child(_crown_halo)
 	for side in [-1.0, 1.0]:
-		var halo := _sprite(_halo_texture,_antler_material,.65)
+		var halo := _sprite(_halo_texture,_antler_material,.88)
 		halo.name = "AntlerHaloLeft" if side < 0 else "AntlerHaloRight"
 		halo.position = head_inverse * Vector3(side*.23,1.76,.35)
 		_head_attachment.add_child(halo)
@@ -103,7 +103,7 @@ func _ready() -> void:
 		Vector3(-.09,2.01,.25), Vector3(.13,1.99,.30),
 		Vector3(-.29,.98,-.27), Vector3(.27,1.02,.12)]
 	for i in range(SPARK_COUNT):
-		var star := _sprite(_star_texture,_star_material,.18 if i < 6 else .085)
+		var star := _sprite(_star_texture,_star_material,.24 if i < 6 else .12)
 		star.name = "GoldenGlint%d" % i
 		var to_bone := head_inverse if i < 6 else root_inverse
 		var anchor := _head_attachment if i < 6 else _root_attachment
@@ -114,10 +114,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_clock += delta
 	_coat_material.set_shader_parameter("shimmer_time", _clock)
-	_body_halo.modulate = Color(1,.70,.20,.065 + sin(_clock*.8)*.015)
-	_crown_halo.modulate = Color(1,.74,.16,.36 + sin(_clock*1.1)*.045)
+	_body_halo.modulate = Color(1,.64,.12,.19 + sin(_clock*.8)*.025)
+	_crown_halo.modulate = Color(1,.76,.20,.58 + sin(_clock*1.1)*.06)
 	for halo in _antler_halos:
-		halo.modulate = Color(1,.49,.045,.56 + sin(_clock*1.1)*.04)
+		halo.modulate = Color(1,.55,.07,.65 + sin(_clock*1.1)*.05)
 	for i in range(_stars.size()):
 		var item: Dictionary = _stars[i]
 		var phase := _clock * (.7 + i*.03) + i * 2.399

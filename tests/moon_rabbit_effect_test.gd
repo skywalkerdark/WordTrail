@@ -1,8 +1,14 @@
 extends SceneTree
 ## Exercise real spectral mesh/material resources at different frame rates and stops.
-const MODEL = preload("res://assets/models/companions/moon_rabbit/moon_rabbit.glb")
+const CATALOG = preload("res://data/characters/companion_catalog.gd")
 var checks := 0
 var failures := 0
+
+func subject_id() -> String: return "moon_rabbit"
+func aura_name() -> String: return "MoonRabbitAura"
+func check_effect_colors(aura: Node3D) -> void:
+	var near_color: Vector3 = aura._trail_ribbons[0].material_override.get_shader_parameter("near_color")
+	check(near_color.z > near_color.x and near_color.z > near_color.y, "Rabbit ribbons must retain their blue colour.")
 
 func _initialize() -> void: run.call_deferred()
 func check(ok: bool, message: String) -> void:
@@ -12,10 +18,11 @@ func check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func run() -> void:
-	var model := MODEL.instantiate()
+	var model: Node3D = load(CATALOG.model_path(subject_id())).instantiate()
 	root.add_child(model)
-	var aura = model.get_node("MoonRabbitAura")
+	var aura = model.get_node(aura_name())
 	aura.set_process(false)
+	check_effect_colors(aura)
 	var skin: MeshInstance3D = model.find_children("*", "MeshInstance3D", true, false)[0]
 	var coat := skin.get_active_material(0) as ShaderMaterial
 	check(coat.shader.code.contains("depth_draw_never") and not coat.shader.code.contains("depth_draw_always"), "Transparent fur must not occlude additive trails with depth writes.")
@@ -74,5 +81,5 @@ func run() -> void:
 			voice.stop()
 			voice.stream = null
 	await process_frame
-	print("MOON RABBIT EFFECT TESTS: %d checks, %d failures" % [checks, failures])
+	print("SPECTRAL EFFECT TESTS (%s): %d checks, %d failures" % [subject_id(), checks, failures])
 	quit(1 if failures else 0)

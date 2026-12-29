@@ -1,5 +1,5 @@
 extends SceneTree
-## A free golden clone with the original rig and pause-safe, bone-attached glow.
+## The sun stag preserves ownership and has strong, pause-safe warm glow.
 const CATALOG = preload("res://data/characters/companion_catalog.gd")
 var checks := 0
 var failures := 0
@@ -26,6 +26,7 @@ func run() -> void:
 	course.profile.wallet = 2500
 	check(course.selected_companion() == "fox" and not course.owns_companion("golden_stag") and CATALOG.entry("stag").price == 6000, "The trial clone may not replace the starter or unlock the original paid stag.")
 	check(FileAccess.get_sha256(CATALOG.model_path("stag")) == "058f3b4169b59e41293102f303bf46647eb25b16436d49196109261f8ac370dc", "The approved stag geometry and belly binding must stay byte-for-byte intact.")
+	check(CATALOG.entry("golden_stag").name == "Сонячний олень", "The existing inventory ID must display the new Sun stag name.")
 	var menu = load("res://scenes/main_menu.tscn").instantiate()
 	root.add_child(menu)
 	current_scene = menu
@@ -75,7 +76,9 @@ func run() -> void:
 	check(material != null and material.get_shader_parameter("base_texture") == source.mesh.surface_get_material(0).albedo_texture, "The gold coat must share the original detailed fur texture.")
 	original.free()
 	var aura = model.get_node("GoldenAura")
-	check(aura._stars.size() == 8 and model.find_children("*", "Sprite3D", true, false).size() == 12 and model.find_children("*", "Light3D", true, false).is_empty(), "Glow budget must stay at four billboards and eight glints with no additional lights.")
+	check(aura._stars.size() == 8 and model.find_children("*", "Sprite3D", true, false).size() == 12 and model.find_children("*", "Light3D", true, false).is_empty(), "The sun glow must stay at four billboards and eight glints without additional lights.")
+	check(model.find_child("SunCorona", true, false) == null, "The sun stag must have soft glow without the removed ring corona.")
+	check(aura._body_halo.modulate.a > 0.15 and aura._crown_halo.modulate.a > 0.5, "The body and antler glow must remain strong between pulses.")
 	check(aura._head_attachment.get_parent() == skeleton and aura._head_attachment.bone_name == "head" and aura._root_attachment.bone_name == "root", "Crown glow and body aura must follow the actual animated bones.")
 	var shadowless := true
 	for sprite in model.find_children("*", "Sprite3D", true, false): shadowless = shadowless and sprite.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -85,10 +88,12 @@ func run() -> void:
 	check(before.distance_to(aura._stars[0].sprite.position) > .001 and float(material.get_shader_parameter("shimmer_time")) > 0, "Glints and surface shimmer must actually animate.")
 	var clock: float = aura._clock
 	var shimmer: float = material.get_shader_parameter("shimmer_time")
+	var glow_colour: Color = aura._crown_halo.modulate
 	var at: Vector3 = aura._stars[0].sprite.position
 	paused = true
 	await frames(20)
 	check(aura._clock == clock and material.get_shader_parameter("shimmer_time") == shimmer and aura._stars[0].sprite.position == at, "Pause must freeze glints, halo pulse and shader shimmer together.")
+	check(aura._crown_halo.modulate == glow_colour, "Pause must freeze the strengthened antler glow.")
 	paused = false
 	actor.controls_enabled = true
 	Input.action_press("ui_up")

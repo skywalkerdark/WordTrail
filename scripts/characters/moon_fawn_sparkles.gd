@@ -1,9 +1,9 @@
-extends Node3D
-## Four sparse silver glints, attached to the moving back. No lights or bloom.
+extends "res://scripts/characters/spectral_trails.gd"
+## Violet spectral ribbons and four silver glints. No extra lights or bloom.
 const SPARK_COUNT := 4
+const VIOLET_TRAIL_SHADER = preload("res://assets/models/companions/moon_fawn/violet_trail.gdshader")
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D
-var _clock := 0.0
 var _coat_material: ShaderMaterial
 var _anchors: Array[BoneAttachment3D] = []
 var _stars: Array[Dictionary] = []
@@ -28,12 +28,15 @@ static func _prepare_resources() -> void:
 	_material.albedo_texture = _texture
 	_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_material.render_priority = 2
 
 func _ready() -> void:
 	_prepare_resources()
 	var skin: MeshInstance3D = get_parent().find_children("*", "MeshInstance3D", true, false)[0]
 	# Each actor has a private clock/material; pause freezes every effect together.
 	_coat_material = skin.get_active_material(0).duplicate()
+	_coat_material.render_priority = 0
+	skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	skin.set_surface_override_material(0,_coat_material)
 	var skeleton: Skeleton3D = get_parent().find_children("*", "Skeleton3D", true, false)[0]
 	for bone_name in ["spine", "chest"]:
@@ -57,6 +60,7 @@ func _ready() -> void:
 		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		anchor.add_child(star)
 		_stars.append({"sprite":star,"at":points[i],"to_bone":to_bone})
+	_setup_trails(skeleton, "MoonFawn", Vector3(0.82, 0.48, 1.0), Vector3(0.48, 0.20, 0.88), VIOLET_TRAIL_SHADER)
 	_process(0.0)
 
 func _process(delta: float) -> void:
@@ -70,3 +74,4 @@ func _process(delta: float) -> void:
 		star.position = item.to_bone * (item.at + Vector3(sin(phase)*.02,sin(phase*1.3)*.035,cos(phase)*.02))
 		star.modulate = Color(.86,.91,1.0,pulse*.9)
 		star.scale = Vector3.ONE * (.65+pulse*.55)
+	_update_trails(delta)

@@ -17,7 +17,7 @@
 | Оленятко | fawn | `companions/fawn/fawn.glb` | Новый Spotted Fawn из chital-deer-animal-3d-model-free.zip |
 | Олениця | doe | `companions/doe/doe.glb` | low-poly-chital-deer-animal-3d-model-free.zip |
 | Олень | stag | `companions/stag/stag.glb` | realistic_stag_deer_animal_3d_model_free.glb |
-| Золотий олень | golden_stag | `companions/golden_stag/golden_stag.glb` + `gold_coat.gdshader` | Клон взрослого оленя с общей текстурой, золотым материалом и лёгким сиянием |
+| Сонячний олень | golden_stag | `companions/golden_stag/golden_stag.glb` + `gold_coat.gdshader` | Клон взрослого оленя с общей текстурой, усиленным золотым сиянием и крупными искорками |
 | Щурик | rat | `companions/rat/rat.glb` | low-poly-realistic-rat-3d-model-free.zip |
 | Муфлон | mouflon | `companions/mouflon/mouflon.glb` | wild-sheep-animal-3d-model-free.zip |
 | Білочка | squirrel | `companions/squirrel/squirrel.glb` | Локальная модель Blender |

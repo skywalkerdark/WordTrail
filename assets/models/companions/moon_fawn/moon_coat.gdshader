@@ -1,11 +1,12 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_back, blend_mix, depth_draw_never;
 
-// RGBA stores face, spotted back, silver bib and dark tips; always opaque.
+// RGBA stores face, spotted back, silver bib and dark tips.
 uniform sampler2D base_texture : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D normal_texture : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D roughness_texture : filter_linear_mipmap, repeat_enable;
 uniform float shimmer_time = 0.0;
+uniform float ghost_alpha : hint_range(0.0, 1.0) = 0.57;
 varying vec3 coat_position;
 void vertex() {
     coat_position = VERTEX;
@@ -30,9 +31,12 @@ void fragment() {
     float pulse = 0.5 + 0.5 * sin(shimmer_time * 1.6 + dot(coat_position, vec3(10.0, 5.0, 13.0)));
     ALBEDO = coat;
     NORMAL_MAP = texture(normal_texture, UV).rgb;
-    NORMAL_MAP_DEPTH = 0.5;
+    NORMAL_MAP_DEPTH = 0.20;
     ROUGHNESS = clamp(texture(roughness_texture, UV).g, 0.76, 0.96);
-    SPECULAR = 0.24;
+    SPECULAR = 0.12;
     METALLIC = 0.0;
-    EMISSION = vec3(0.65, 0.72, 1.0) * spots * (0.24 + pulse * 0.48);
+    float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
+    EMISSION = vec3(0.74, 0.58, 1.0) * spots * (0.30 + pulse * 0.48);
+    EMISSION += coat * 0.20 + vec3(0.36, 0.16, 0.62) * rim;
+    ALPHA = clamp(ghost_alpha + rim * 0.24 + ink * 0.28, 0.0, 0.92);
 }

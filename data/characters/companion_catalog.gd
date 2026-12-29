@@ -14,7 +14,7 @@ const ENTRIES := [
 	{"id": "moon_fawn", "name": "Місячне оленятко", "price": 0, "scale": 0.8, "imported": true, "fawn_rig": true},
 	{"id": "doe", "name": "Олениця", "price": 3000, "scale": 0.85, "imported": true},
 	{"id": "stag", "name": "Олень", "price": 6000, "scale": 0.85, "imported": true},
-	{"id": "golden_stag", "name": "Золотий олень", "price": 0, "scale": 0.85, "imported": true, "animation_source": "stag"},
+	{"id": "golden_stag", "name": "Сонячний олень", "price": 0, "scale": 0.85, "imported": true, "animation_source": "stag"},
 	{"id": "rat", "name": "Щурик", "price": 2000, "scale": 1.0, "imported": true},
 	{"id": "mouflon", "name": "Муфлон", "price": 5000, "scale": 1.0, "imported": true},
 	{"id": "squirrel", "name": "Білочка", "price": 3500, "scale": 0.9},
