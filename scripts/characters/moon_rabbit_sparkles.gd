@@ -1,5 +1,5 @@
 extends "res://scripts/characters/spectral_trails.gd"
-## Spectral glints and three time-sampled ribbons that return to the tail at rest.
+## Spectral glints and ear/tail ribbons that retract into their own origins at rest.
 const GLINT_COUNT := 5
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D

@@ -89,7 +89,7 @@ func run() -> void:
 	original.free()
 	var aura = model.get_node("MoonSparkles")
 	check(aura._stars.size() == 4 and model.find_children("*", "Sprite3D", true, false).size() == 4 and model.find_children("*", "Light3D", true, false).is_empty(), "Glow budget must stay at four glints with no additional lights.")
-	check(aura._trail_ribbons.size() == 3 and aura._trail_anchor.bone_name == "tail" and aura._trail_anchor.get_parent() == skeleton, "Three spectral ribbons must follow the fawn's animated tail.")
+	check(aura._trail_ribbons.size() == 3 and aura._trail_anchors.size() == 3 and aura._trail_anchors[0].bone_name == "tail" and aura._trail_anchors[1].bone_name == "ear_tip.L" and aura._trail_anchors[2].bone_name == "ear_tip.R", "Three spectral ribbons must follow the fawn's tail and both ears.")
 	check(aura._anchors.size() == 2 and aura._anchors[0].get_parent() == skeleton and aura._anchors[0].bone_name == "spine" and aura._anchors[1].bone_name == "chest", "Silver glints must follow the animated spine and chest.")
 	var shadowless := true
 	for sprite in model.find_children("*", "Sprite3D", true, false): shadowless = shadowless and sprite.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -109,11 +109,11 @@ func run() -> void:
 	await frames(60)
 	check(animator.state == &"run" and actor.velocity.length() > 3.8, "The moon clone must run normally.")
 	check(aura._trail_ribbons[0].visible and aura._trail_span() > 0.5, "The real running fawn must produce visible ribbons.")
-	var running_history: PackedVector3Array = aura._trail_history.duplicate()
+	var running_history: PackedVector3Array = aura._trails[0].points.duplicate()
 	clock = aura._clock
 	paused = true
 	await frames(12)
-	check(aura._trail_history == running_history and aura._clock == clock, "Pause must freeze an active movement trail as well as the coat.")
+	check(aura._trails[0].points == running_history and aura._clock == clock, "Pause must freeze an active movement trail as well as the coat.")
 	paused = false
 	actor.toggle_running_mode()
 	await frames(45)
