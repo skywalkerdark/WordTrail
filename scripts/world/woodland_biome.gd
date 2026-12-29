@@ -143,7 +143,7 @@ static func _bake_parts(parts: Array, detail: int, source_arrays: Dictionary, as
 	return result
 
 
-static func flush_batches(world: Node3D, assets: Script = ASSETS) -> void:
+static func flush_batches(world: Node3D, assets: Script = ASSETS, far_materials: Dictionary = {}) -> void:
 	# Static world-space tiles merge species that share a material. Unlike one
 	# full-map MultiMesh, they cull off-screen geometry and avoid a draw per species.
 	# The logical instance lists stay intact for shadows, counts and save checks.
@@ -188,7 +188,7 @@ static func flush_batches(world: Node3D, assets: Script = ASSETS) -> void:
 		var far_node := MeshInstance3D.new()
 		far_node.name = id + "_LOD"
 		far_node.mesh = _bake_parts(record.parts, 1, source_arrays, assets)
-		far_node.material_override = far_canopy if record.group == "canopy" else far_solid if record.group == "solid" else far_plants
+		far_node.material_override = far_materials.get(record.group, far_canopy if record.group == "canopy" else far_solid if record.group == "solid" else far_plants)
 		# Identical bounds make the two visibility thresholds complementary.
 		var bounds := node.mesh.get_aabb().grow(0.1)
 		node.custom_aabb = bounds

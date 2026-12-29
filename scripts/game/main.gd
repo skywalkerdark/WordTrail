@@ -2,6 +2,7 @@ extends Node3D
 
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const WOODLAND_ENVIRONMENT = preload("res://data/locations/pine_woodland_environment.tres")
+const NIGHT_ENVIRONMENT = preload("res://data/locations/night_forest_environment.tres")
 const TROPICAL_ENVIRONMENT = preload("res://data/locations/tropical_forest_environment.tres")
 const CELEBRATION = preload("res://scripts/ui/level_celebration.gd")
 const WORD_PICKUP = preload("res://scripts/game/word_pickup.gd")
@@ -23,6 +24,8 @@ var _warning_second := -1
 var _speak_on_wave := false
 var _progress_ready := false
 var _speech_revision := 0
+var _night_environment_pending := false
+var _environment_revision := 0
 
 @onready var world = $World
 @onready var player: CharacterBody3D = $Fox
@@ -119,21 +122,48 @@ func _physics_process(_delta: float) -> void:
 func _configure_location_environment() -> void:
 	# Reuse theme resources: repeatedly duplicating a rendered Sky leaks GL textures
 	# in the Compatibility renderer. The meadow's original resource is untouched.
-	var woodland: bool = world.location_id in ["pine_woodland","tropical_forest"]
-	$WorldEnvironment.environment = TROPICAL_ENVIRONMENT if world.location_id == "tropical_forest" else WOODLAND_ENVIRONMENT if woodland else _default_environment
-	$DirectionalLight3D.light_color = Color("fff0d5") if woodland else _default_sun_color
-	$DirectionalLight3D.light_energy = 0.9 if woodland else _default_sun_energy
-	$DirectionalLight3D.rotation = Vector3(deg_to_rad(-48), deg_to_rad(-32), 0) if woodland else _default_sun_rotation
+	_environment_revision += 1
+	_night_environment_pending = false
+	var woodland: bool = LOCATIONS.is_forest(world.location_id)
+	$WorldEnvironment.environment = NIGHT_ENVIRONMENT if world.location_id == "night_forest" else TROPICAL_ENVIRONMENT if world.location_id == "tropical_forest" else WOODLAND_ENVIRONMENT if woodland else _default_environment
+	$DirectionalLight3D.light_color = Color("90b5ff") if world.location_id == "night_forest" else Color("fff0d5") if woodland else _default_sun_color
+	$DirectionalLight3D.light_energy = 0.72 if world.location_id == "night_forest" else 0.9 if woodland else _default_sun_energy
+	$DirectionalLight3D.rotation = Vector3(deg_to_rad(-32), deg_to_rad(-20), 0) if world.location_id == "night_forest" else Vector3(deg_to_rad(-48), deg_to_rad(-32), 0) if woodland else _default_sun_rotation
+	if world.location_id == "night_forest" and _legacy_graphics_driver():
+		# Adreno 505 hangs when its first frame initializes a new night sky and
+		# forest shaders together. Submit the known-safe sky first, under the loader.
+		$WorldEnvironment.environment = WOODLAND_ENVIRONMENT
+		_night_environment_pending = true
+		_finish_night_environment.call_deferred(_environment_revision)
+
+
+func _legacy_graphics_driver() -> bool:
+	return OS.has_feature("android") and RenderingServer.get_video_adapter_name().contains("Adreno (TM) 505")
+
+
+func _finish_night_environment(revision: int) -> void:
+	for i in range(4):
+		await get_tree().process_frame
+		if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+		if revision != _environment_revision: return
+	if world.location_id == "night_forest": $WorldEnvironment.environment = NIGHT_ENVIRONMENT
+	await get_tree().process_frame
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+	if revision == _environment_revision: _night_environment_pending = false
+
+
+func wait_for_loading() -> void:
+	while _night_environment_pending: await get_tree().process_frame
 
 
 func _configure_graphics() -> void:
 	var settings = get_node("/root/GameSettings")
 	player.spring_arm.orbit_sensitivity = 0.005 * settings.camera_sensitivity
-	var legacy_driver := OS.has_feature("android") and RenderingServer.get_video_adapter_name().contains("Adreno (TM) 505")
+	var legacy_driver := _legacy_graphics_driver()
 	var quality: int = settings.graphics_quality
 	world.woodland_detail_distance = [12.0, 20.0, 42.0][quality]
 	get_viewport().scaling_3d_scale = 0.75 if quality == 0 else 1.0
-	if legacy_driver and world.location_id in ["pine_woodland","tropical_forest"]:
+	if legacy_driver and LOCATIONS.is_forest(world.location_id):
 		# Device-tested woodland profile. Keep UI at native resolution; only the
 		# 3D buffer and sub-pixel vegetation detail change on this old GPU.
 		world.woodland_detail_distance = [10.0, 12.0, 20.0][quality]

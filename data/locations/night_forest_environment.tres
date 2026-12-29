@@ -1,0 +1,20 @@
+[gd_resource type="Environment" load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/night_forest/moonlit_sky.png" id="1"]
+[sub_resource type="PanoramaSkyMaterial" id="NightSkyMaterial"]
+panorama = ExtResource("1")
+[sub_resource type="Sky" id="NightSky"]
+radiance_size = 0
+sky_material = SubResource("NightSkyMaterial")
+[resource]
+background_mode = 2
+sky = SubResource("NightSky")
+ambient_light_source = 2
+ambient_light_sky_contribution = 0.0
+ambient_light_color = Color(0.43, 0.53, 0.82, 1)
+ambient_light_energy = 0.65
+reflected_light_source = 1
+fog_enabled = true
+fog_light_color = Color(0.10, 0.15, 0.29, 1)
+fog_density = 0.004
+fog_sky_affect = 0.12

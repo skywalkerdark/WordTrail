@@ -423,6 +423,7 @@ func _sync_location() -> void:
 	_sniff_circle.clear()
 	_next_sniff = 5.5
 	_location_caption.text = "Румунська мова · " + backdrop.LOCATIONS.entry(id).name
+	await backdrop.wait_for_loading()
 	if owns_loader: await SceneLoader.finish()
 	_changing_location = false
 	if CourseProgress.selected_location() != id: _sync_location()
@@ -443,5 +444,6 @@ func _open_return_quiz() -> void:
 
 
 func wait_for_loading() -> void:
+	await $Backdrop.wait_for_loading()
 	await _course_menu.wait_for_loading()
 	while _changing_location or _changing_character or _returning_from_shop: await get_tree().process_frame

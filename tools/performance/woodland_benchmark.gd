@@ -29,6 +29,10 @@ func run() -> void:
   game = load("res://scenes/main.tscn").instantiate()
   game.get_node("World").generation_seed = 42
   add_child(game)
+  await game.wait_for_loading()
+  # Let the actual game camera submit its first frame before the orbit camera.
+  await RenderingServer.frame_post_draw
+  await get_tree().process_frame
   # Full lesson, letters, HUD, player physics and animation remain active.
   camera = Camera3D.new()
   game.add_child(camera)
@@ -101,7 +105,7 @@ func average(values: Array[float]) -> float:
  return total / maxi(1, values.size())
 
 func _process(delta: float) -> void:
- if not is_instance_valid(game): return
+ if not is_instance_valid(game) or not is_instance_valid(camera): return
  elapsed += delta
  # Repeated deterministic near-ground sweep exposes all tree types and grass.
  var angle := elapsed * TAU / 24.0
