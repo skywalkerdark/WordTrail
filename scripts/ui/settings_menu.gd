@@ -49,7 +49,7 @@ func _ready() -> void:
 	_child_mode_button.add_theme_font_size_override("font_size", 21)
 	_child_mode_button.tooltip_text = "Спрощує пояснення правил і допомагає підказками під час пошуку."
 	column.add_child(_child_mode_button)
-	UI.center_half_width(_child_mode_button)
+	_center_action(_child_mode_button)
 	_child_mode_button.pressed.connect(func(): GameSettings.set_option("child_mode", _child_mode_button.button_pressed))
 	_slider(column, "sound_volume", "Звуки", 0.0, 1.0, 0.01)
 	_slider(column, "music_volume", "Музика", 0.0, 1.0, 0.01)
@@ -86,12 +86,12 @@ func _ready() -> void:
 	var reset := UI.button("Повернути стандартні", false, "restart")
 	reset.custom_minimum_size.y = 52
 	column.add_child(reset)
-	UI.center_half_width(reset)
+	_center_action(reset)
 	reset.pressed.connect(GameSettings.reset_defaults)
 	var progress_button := UI.button("Прогрес навчання та скидання", false, "modules")
 	progress_button.custom_minimum_size.y = 52
 	column.add_child(progress_button)
-	UI.center_half_width(progress_button)
+	_center_action(progress_button)
 	column.move_child(progress_button, column.get_child_count() - 2)
 	_progress_panel = COURSE_MENU.new()
 	add_child(_progress_panel)
@@ -100,12 +100,18 @@ func _ready() -> void:
 	_back_button = UI.button("Готово", true, "check")
 	_back_button.custom_minimum_size.y = 64
 	layout.add_child(_back_button)
-	UI.center_half_width(_back_button)
+	_center_action(_back_button)
 	_back_button.pressed.connect(close)
 	GameSettings.changed.connect(_sync)
 	GameSettings.save_failed.connect(_on_save_failed)
 	_sync()
 	hide()
+
+
+func _center_action(button: Button) -> void:
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.custom_minimum_size.x = 520
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
 
 
 func _slider(parent: Control, option: String, caption: String, minimum: float, maximum: float, step: float) -> void:

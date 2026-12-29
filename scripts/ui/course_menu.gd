@@ -50,7 +50,7 @@ func _ready() -> void:
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_title)
 	_back = UI.button("Назад", false, "back")
-	_back.custom_minimum_size = Vector2(150, 56)
+	_back.custom_minimum_size = Vector2(190, 56)
 	header.add_child(_back)
 	_back.pressed.connect(go_back)
 	_status = UI.label("", 20, Color("bed7c0"))
@@ -138,7 +138,11 @@ func _button(parent: Node, caption: String, action: Callable, primary: bool = fa
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(action)
 	parent.add_child(button)
-	if parent == _content: UI.center_half_width(button, true)
+	if parent == _content and _reset_only:
+		button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		button.custom_minimum_size.x = 520
+		button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	elif parent == _content: UI.center_half_width(button, true)
 	elif parent is VBoxContainer: UI.center_half_width(button)
 	return button
 
@@ -158,11 +162,14 @@ func _show_modules() -> void:
 		return
 	_screen = "modules"
 	_clear("Скидання прогресу", "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet))
-	_button(_content, "Скинути весь прогрес і рахунок", func():
+	var reset_all_button := _button(_content, "Скинути весь прогрес і рахунок", func():
 		_confirm("Очистити всі рівні, тести, рекорди та рахунок?\nКуплені друзі також будуть видалені.", func(): CourseProgress.reset_all(); _show_modules())
 	, false, "reset")
+	reset_all_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	reset_all_button.add_theme_font_size_override("font_size", 22)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 2 if size.x >= 960 else 1
+	grid.resized.connect(func(): grid.columns = 2 if size.x >= 960 else 1)
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 12)
 	_content.add_child(grid)
@@ -171,13 +178,23 @@ func _show_modules() -> void:
 		var status := "%d / 10 слів" % record.scores.size()
 		if record.finished: status = "Завершено · рекорд %s ★" % CourseProgress.money(record.best_paid)
 		elif not CourseProgress.unlocked(i): status = "Пройди попередній модуль"
-		var caption := "%d. %s\n%s" % [i + 1, BANK.MODULES[i].title, status]
-		var button := _button(grid, caption, func():
-			_confirm("Скинути проходження модуля %d? Рахунок і рекорд виплат залишаться." % (i + 1), func(): CourseProgress.restart_module(i); _show_modules())
-		)
-		button.custom_minimum_size.y = 86
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.add_theme_constant_override("separation", 6)
+		grid.add_child(cell)
+		var button := UI.button("%d. %s" % [i + 1, BANK.MODULES[i].title], false, "reset")
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		button.custom_minimum_size.y = 58
 		button.add_theme_font_size_override("font_size", 21)
 		button.disabled = not CourseProgress.unlocked(i)
+		cell.add_child(button)
+		button.pressed.connect(func():
+			_confirm("Скинути проходження модуля %d? Рахунок і рекорд виплат залишаться." % (i + 1), func(): CourseProgress.restart_module(i); _show_modules())
+		)
+		var detail := UI.label(status, 18, Color("bfd5c0"))
+		detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(detail)
 		_module_buttons.append(button)
 
 

@@ -6,9 +6,12 @@ const BANK = preload("res://data/words/romanian_bank.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
 const SHOP_INVENTORY_REVISION := 1
+# TEMPORARY playtest access. Set false to restore purchases without a save migration.
+const SHOP_TEST_ACCESS_ENABLED := true
 const BONUS_COMPANIONS := ["rabbit","fawn","stag","arctic_fox","pink_rabbit","moon_fawn","golden_stag"]
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
+var shop_test_access_enabled := SHOP_TEST_ACCESS_ENABLED
 var storage_path := "user://course.save"
 var persist_enabled := not OS.get_cmdline_args().has("--script")
 var profile: Dictionary = {}
@@ -41,11 +44,12 @@ func _empty_profile() -> Dictionary:
 
 
 func owns_companion(id: String) -> bool:
-	return profile.get("owned_companions", [COMPANIONS.STARTER]).has(id)
+	return (shop_test_access_enabled and COMPANIONS.is_available(id)) or profile.get("owned_companions", [COMPANIONS.STARTER]).has(id)
 
 
 func selected_companion() -> String:
 	var id: String = profile.get("selected_companion", COMPANIONS.STARTER)
+	if shop_test_access_enabled: id = profile.get("shop_test_companion", id)
 	return id if COMPANIONS.is_available(id) and owns_companion(id) else COMPANIONS.STARTER
 
 
@@ -64,17 +68,19 @@ func purchase_companion(id: String) -> bool:
 func select_companion(id: String) -> bool:
 	if not COMPANIONS.is_available(id) or not owns_companion(id) or COMPANIONS.entry(id).is_empty(): return false
 	if selected_companion() == id: return true
-	profile.selected_companion = id
+	if shop_test_access_enabled: profile.shop_test_companion = id
+	else: profile.selected_companion = id
 	_commit()
 	return true
 
 
 func owns_location(id: String) -> bool:
-	return profile.get("owned_locations", LOCATIONS.initial_owned()).has(id)
+	return (shop_test_access_enabled and not LOCATIONS.entry(id).is_empty()) or profile.get("owned_locations", LOCATIONS.initial_owned()).has(id)
 
 
 func selected_location() -> String:
 	var id: String = profile.get("selected_location", LOCATIONS.DEFAULT)
+	if shop_test_access_enabled: id = profile.get("shop_test_location", id)
 	return id if owns_location(id) and not LOCATIONS.entry(id).is_empty() else LOCATIONS.DEFAULT
 
 
@@ -91,7 +97,8 @@ func purchase_location(id: String) -> bool:
 func select_location(id: String) -> bool:
 	if LOCATIONS.entry(id).is_empty() or not owns_location(id): return false
 	if selected_location() == id: return true
-	profile.selected_location = id
+	if shop_test_access_enabled: profile.shop_test_location = id
+	else: profile.selected_location = id
 	_commit()
 	return true
 
@@ -193,7 +200,7 @@ func _grant_bonus_companion(index: int) -> bool:
 	var id := bonus_companion(index)
 	var bonus: Dictionary = profile.modules[index].bonus
 	if id.is_empty() or bonus.get("reward_claimed",false): return false
-	bonus.reward_new = not owns_companion(id)
+	bonus.reward_new = not profile.get("owned_companions", [COMPANIONS.STARTER]).has(id)
 	bonus.reward_claimed = true
 	if bonus.reward_new: profile.owned_companions.append(id)
 	# The caller commits completion and ownership in one atomic profile write.
@@ -461,6 +468,8 @@ func _read(path: String) -> Dictionary:
 static func validate(data: Dictionary) -> bool:
 	if data.get("version") != VERSION or not (data.get("wallet") is int) or data.wallet < 0 or not (data.get("modules") is Array) or data.modules.size() != 10:
 		return false
+	for key in ["shop_test_companion", "shop_test_location"]:
+		if data.has(key) and not (data[key] is String): return false
 	if data.has("shop_inventory_revision"):
 		var revision = data.shop_inventory_revision
 		if not (revision is int) or revision < 0 or revision > SHOP_INVENTORY_REVISION: return false

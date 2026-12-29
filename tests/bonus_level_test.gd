@@ -38,6 +38,7 @@ func run() -> void:
 	root.size = Vector2i(1280,720)
 	root.content_scale_size = root.size
 	var course = root.get_node("CourseProgress")
+	course.shop_test_access_enabled = false
 	var saves = root.get_node("GameProgress")
 	var settings = root.get_node("GameSettings")
 	settings.storage_path = "res://.godot/verification/bonus-settings.cfg"

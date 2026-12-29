@@ -30,6 +30,9 @@ func run() -> void:
 	game.get_node("MobileControls").hide()
 	game.get_node("PauseMenu").hide()
 	game.player.controls_enabled = false
+	# Location thumbnails show scenery only, including no detached contact shadow.
+	game.player.hide()
+	if is_instance_valid(game._contact_shadow): game._contact_shadow.hide()
 	var camera := Camera3D.new()
 	game.add_child(camera)
 	camera.current = true

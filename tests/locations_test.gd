@@ -25,6 +25,7 @@ func run() -> void:
 	settings.set_option("music_volume", 0.0)
 	settings.set_option("study_mode", 1)
 	var course = root.get_node("CourseProgress")
+	course.shop_test_access_enabled = false
 	course.storage_path = "res://.godot/verification/locations-course.save"
 	course.persist_enabled = true
 	course.reset_all()
