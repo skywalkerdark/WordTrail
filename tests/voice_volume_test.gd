@@ -96,8 +96,13 @@ func run() -> void:
 	panel.free()
 	for player in audio.get_children():
 		if player is AudioStreamPlayer:
+			player.stream_paused = false
 			player.stop()
 			player.stream = null
-	await frames()
+	audio._sentence_clips.clear()
+	# With --fixed-fps, scene frames can outrun the real audio mixing thread.
+	# Let its queued Ogg playback releases complete before the engine shuts down.
+	OS.delay_msec(80)
+	await frames(8)
 	print("VOICE VOLUME TESTS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
