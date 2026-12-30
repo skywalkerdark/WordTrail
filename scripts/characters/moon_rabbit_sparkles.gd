@@ -1,11 +1,12 @@
-extends "res://scripts/characters/spectral_trails.gd"
-## Spectral glints and ear/tail ribbons that retract into their own origins at rest.
+extends "res://scripts/characters/spirit_mist.gd"
+## Spectral rabbit: soft body haze and curling wisps that gather back at rest.
 const GLINT_COUNT := 5
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D
 var _coat_material: ShaderMaterial
 var _anchors: Array[BoneAttachment3D] = []
 var _glints: Array[Dictionary] = []
+
 static func _prepare_resources() -> void:
 	if _texture != null:
 		return
@@ -65,6 +66,7 @@ func _ready() -> void:
 		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		anchor.add_child(glint)
 		_glints.append({"sprite": glint, "at": points[i], "to_bone": rest})
+	_configure_mist(_glints)
 	_setup_trails(skeleton, "MoonRabbit")
 	_process(0.0)
 
@@ -79,4 +81,4 @@ func _process(delta: float) -> void:
 		glint.position = item.to_bone * (item.at + Vector3(sin(phase) * 0.018, sin(phase * 1.2) * 0.024, cos(phase) * 0.018))
 		glint.modulate = Color(0.72, 0.84, 1.0, pulse * 0.72)
 		glint.scale = Vector3.ONE * (0.58 + pulse * 0.52)
-	_update_trails(delta)
+	_queue_trail_update(delta)

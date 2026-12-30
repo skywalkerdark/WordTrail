@@ -1,7 +1,6 @@
-extends "res://scripts/characters/spectral_trails.gd"
-## Native wolf glints and retracting tail/ear ribbons, with private coat state.
+extends "res://scripts/characters/spirit_mist.gd"
+## Native wolf glints and blue flowing mist, with private coat state.
 const GLINT_COUNT := 5
-const WOLF_TRAIL_SHADER = preload("res://assets/models/companions/moon_wolf/blue_trail.gdshader")
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D
 var _coat_material: ShaderMaterial
@@ -61,8 +60,10 @@ func _ready() -> void:
 		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		anchor.add_child(glint)
 		_glints.append({"sprite": glint, "at": points[i], "to_bone": rest})
-	_setup_trails(skeleton, "MoonWolf", Vector3(0.36, 0.85, 1.0), Vector3(0.30, 0.52, 0.96), WOLF_TRAIL_SHADER,
+	_configure_mist(_glints, 1.4)
+	_setup_trails(skeleton, "MoonWolf", Vector3(0.36, 0.85, 1.0), Vector3(0.30, 0.52, 0.96), MIST_SHADER,
 		["tail_05_036", "ear_02_L_021", "ear_02_R_023"], [Vector3(0.3142, -0.0010, 0.0017), Vector3(0.1508, -0.0046, 0.0130), Vector3(0.1508, -0.0046, -0.0130)])
+	_trail_ribbons[0].material_override.set_shader_parameter("attached_head", true)
 	_process(0.0)
 
 func _process(delta: float) -> void:
@@ -76,4 +77,4 @@ func _process(delta: float) -> void:
 		glint.position = item.to_bone * (item.at + Vector3(sin(phase) * 0.018, sin(phase * 1.2) * 0.024, cos(phase) * 0.018))
 		glint.modulate = Color(0.72, 0.84, 1.0, pulse * 0.72)
 		glint.scale = Vector3.ONE * (0.58 + pulse * 0.52)
-	_update_trails(delta)
+	_queue_trail_update(delta)
