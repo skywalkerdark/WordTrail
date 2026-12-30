@@ -20,7 +20,7 @@ const ENTRIES := [
 	{"id": "squirrel", "name": "Білочка", "price": 3500, "scale": 0.9},
 	{"id": "capybara", "name": "Капібара", "price": 4500, "scale": 1.1},
 	{"id": "wolf", "name": "Вовченя", "price": 5500, "scale": 1.0, "imported": true, "native_wolf_rig": true},
-	{"id": "moon_wolf", "name": "Місячний вовк", "price": 0, "scale": 1.0, "imported": true, "native_wolf_rig": true},
+	{"id": "moon_wolf", "name": "Дух вовка", "price": 0, "scale": 1.0, "imported": true, "native_wolf_rig": true},
 	{"id": "bear_cub", "name": "Ведмежатко", "price": 6500, "scale": 1.0},
 	{"id": "monkey", "name": "Мавпеня", "price": 7500, "scale": 0.95},
 	{"id": "panda", "name": "Панденя", "price": 8500, "scale": 1.0},

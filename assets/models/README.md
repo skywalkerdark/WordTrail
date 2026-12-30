@@ -53,7 +53,7 @@ hino, лицензии и изменениях сохранены в `companions
 | Білочка | squirrel | `companions/squirrel/squirrel.glb` | Локальная модель Blender |
 | Капібара | capybara | `companions/capybara/capybara.glb` | Локальная модель Blender |
 | Вовченя | wolf | `companions/wolf/wolf.glb` | Предоставленный fantasy_wolf_animation.glb, родные клипы; CC BY 4.0 |
-| Місячний вовк | moon_wolf | `companions/moon_wolf/moon_wolf.glb` + `moon_wolf_coat.gdshader` | Отдельная призрачная производная текущего волка, общая текстура и родные анимации; CC BY 4.0 |
+| Дух вовка | moon_wolf | `companions/moon_wolf/moon_wolf.glb` + `moon_wolf_coat.gdshader` | Отдельная призрачная производная текущего волка, общая текстура и родные анимации; CC BY 4.0 |
 | Ведмежатко | bear_cub | `companions/bear_cub/bear_cub.glb` | Локальная модель Blender |
 | Мавпеня | monkey | `companions/monkey/monkey.glb` | Локальная модель Blender |
 | Панденя | panda | `companions/panda/panda.glb` | Локальная модель Blender |
