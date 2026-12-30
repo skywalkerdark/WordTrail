@@ -1,10 +1,11 @@
-extends "res://scripts/characters/rabbit_spirit_mist.gd"
+extends "res://scripts/characters/spirit_mist.gd"
 ## Spectral rabbit: soft body haze and curling wisps that gather back at rest.
 const GLINT_COUNT := 5
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D
 var _coat_material: ShaderMaterial
 var _anchors: Array[BoneAttachment3D] = []
+var _glints: Array[Dictionary] = []
 
 static func _prepare_resources() -> void:
 	if _texture != null:
@@ -65,6 +66,7 @@ func _ready() -> void:
 		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		anchor.add_child(glint)
 		_glints.append({"sprite": glint, "at": points[i], "to_bone": rest})
+	_configure_mist(_glints)
 	_setup_trails(skeleton, "MoonRabbit")
 	_process(0.0)
 

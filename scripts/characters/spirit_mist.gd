@@ -1,15 +1,22 @@
 extends "res://scripts/characters/spectral_trails.gd"
-## Rabbit-only experimental smoke. Reuse pause-safe histories, not the old flat strips.
-const MIST_SHADER = preload("res://assets/shaders/rabbit_spirit_mist.gdshader")
+## Shared spectral smoke: animated bone sources, per-companion colour and scale.
+const MIST_SHADER = preload("res://assets/shaders/spirit_mist.gdshader")
 const WISP_LAYERS := 2
 const BODY_CARDS := 10
-var _glints: Array[Dictionary] = []
+var _mist_sources: Array[Sprite3D] = []
+var _mist_scale := 1.0
 var _mist_camera: Camera3D
 var _body_haze: MeshInstance3D
 var _body_mesh: ArrayMesh
 var _body_material: ShaderMaterial
 var _mist_motion := 0.0
 var _flow_direction := Vector3.ZERO
+
+func _configure_mist(sparks: Array[Dictionary], size: float = 1.0) -> void:
+    _mist_sources.clear()
+    for item in sparks:
+        _mist_sources.append(item.sprite)
+    _mist_scale = size
 
 func _setup_trails(skeleton: Skeleton3D, prefix: String,
         near_color: Vector3 = Vector3(0.30, 0.70, 1.0),
@@ -22,8 +29,10 @@ func _setup_trails(skeleton: Skeleton3D, prefix: String,
     _body_material.shader = MIST_SHADER
     _body_material.render_priority = 1
     _body_material.set_shader_parameter("body_haze", true)
+    _body_material.set_shader_parameter("near_color", near_color)
+    _body_material.set_shader_parameter("far_color", far_color)
     _body_haze = MeshInstance3D.new()
-    _body_haze.name = "RabbitSpiritBodyMist"
+    _body_haze.name = prefix + "BodyMist"
     _body_haze.mesh = _body_mesh
     _body_haze.material_override = _body_material
     _body_haze.top_level = true
@@ -51,23 +60,34 @@ func _build_trail() -> void:
         var uv := PackedVector2Array()
         var colors := PackedColorArray()
         var indices := PackedInt32Array()
+        var path := trail.points.duplicate()
+        # Native tails can flick sharply during a stride. Smooth the visual path,
+        # retaining the exact animated attachment and untouched retraction history.
+        for i in range(1, TRAIL_POINTS - 1):
+            path[i] = (trail.points[i - 1] + trail.points[i] * 2.0 + trail.points[i + 1]) * 0.25
         var sides := PackedVector3Array()
+        var previous_side := Vector3.ZERO
         for i in range(TRAIL_POINTS):
-            var tangent := (trail.points[mini(i + 1, TRAIL_POINTS - 1)] - trail.points[maxi(i - 1, 0)]).normalized()
-            sides.append(_view_side(tangent, trail.points[i]))
+            var tangent := (path[mini(i + 1, TRAIL_POINTS - 1)] - path[maxi(i - 1, 0)]).normalized()
+            var side := _view_side(tangent, path[i])
+            # Prevent a view-parallel tangent from flipping the strip inside out.
+            if side.dot(previous_side) < 0.0:
+                side = -side
+            sides.append(side)
+            previous_side = side
         for layer in range(WISP_LAYERS):
             for i in range(TRAIL_POINTS):
                 var fraction := float(i) / float(TRAIL_POINTS - 1)
-                var base := trail.last if i == TRAIL_POINTS - 1 else trail.points[i]
+                var base := trail.last if i == TRAIL_POINTS - 1 else path[i]
                 var side := sides[i]
                 var attachment := 1.0 - smoothstep(0.70, 1.0, fraction)
                 var angle := _clock * 1.15 + fraction * 9.0 + layer * 2.4 + lane
                 var spread := sin(fraction * PI) * strength
-                base += side * sin(angle) * (0.10 + layer * 0.065) * spread
-                base += Vector3.UP * (sin(angle * 0.8) * 0.07 + (1.0 - fraction) * 0.16) * attachment * strength
+                base += side * sin(angle) * (0.10 + layer * 0.065) * spread * _mist_scale
+                base += Vector3.UP * (sin(angle * 0.8) * 0.07 + (1.0 - fraction) * 0.16) * attachment * strength * _mist_scale
                 # Broad smoke behind the haunches, finer eddies from each ear.
                 var width := lerpf(0.055, 0.40 if lane == 0 else 0.24, fraction)
-                width *= (1.0 - layer * 0.17) * strength
+                width *= (1.0 - layer * 0.17) * strength * _mist_scale
                 for sign_value in [-1.0, 1.0]:
                     vertices.append(base + side * width * sign_value)
                     uv.append(Vector2(fraction, (sign_value + 1.0) * 0.5))
@@ -100,12 +120,11 @@ func _build_body_haze() -> void:
     var indices := PackedInt32Array()
     # Distributed on the animated spine/chest, rather than a detached emitter cloud.
     for i in range(BODY_CARDS):
-        var item: Dictionary = _glints[i % _glints.size()]
-        var sprite: Sprite3D = item.sprite
+        var sprite: Sprite3D = _mist_sources[i % _mist_sources.size()]
         var angle := _clock * 0.45 + i * 2.399
-        var center := sprite.global_position + right * sin(angle) * 0.08 + up * cos(angle * 0.8) * 0.055
-        center -= _flow_direction * float(i % 4) * 0.14 * _mist_motion
-        var radius := 0.30 + float(i % 3) * 0.035
+        var center := sprite.global_position + (right * sin(angle) * 0.08 + up * cos(angle * 0.8) * 0.055) * _mist_scale
+        center -= _flow_direction * float(i % 4) * 0.14 * _mist_motion * _mist_scale
+        var radius := (0.30 + float(i % 3) * 0.035) * _mist_scale
         var opacity := 0.50 + 0.12 * sin(angle * 1.3)
         var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
         for corner in corners:

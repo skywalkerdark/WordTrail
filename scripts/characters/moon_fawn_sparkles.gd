@@ -1,7 +1,6 @@
-extends "res://scripts/characters/spectral_trails.gd"
-## Violet spectral ribbons and four silver glints. No extra lights or bloom.
+extends "res://scripts/characters/spirit_mist.gd"
+## Violet flowing mist and four silver glints. No extra lights or bloom.
 const SPARK_COUNT := 4
-const VIOLET_TRAIL_SHADER = preload("res://assets/models/companions/moon_fawn/violet_trail.gdshader")
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D
 var _coat_material: ShaderMaterial
@@ -60,7 +59,8 @@ func _ready() -> void:
 		star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		anchor.add_child(star)
 		_stars.append({"sprite":star,"at":points[i],"to_bone":to_bone})
-	_setup_trails(skeleton, "MoonFawn", Vector3(0.82, 0.48, 1.0), Vector3(0.48, 0.20, 0.88), VIOLET_TRAIL_SHADER)
+	_configure_mist(_stars, 1.15)
+	_setup_trails(skeleton, "MoonFawn", Vector3(0.82, 0.48, 1.0), Vector3(0.48, 0.20, 0.88))
 	_process(0.0)
 
 func _process(delta: float) -> void:

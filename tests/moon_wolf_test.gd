@@ -26,7 +26,7 @@ func check_source_asset(source: Dictionary, active: Dictionary) -> void:
 	var coat := skin.get_active_material(0) as ShaderMaterial
 	check(coat != null and coat.shader.resource_path.ends_with("moon_wolf_coat.gdshader") and coat.get_shader_parameter("ghost_alpha") > 0.45 and coat.get_shader_parameter("ghost_alpha") < 0.7, "The spectral coat must be translucent and retain a readable silhouette.")
 	check(coat.get_shader_parameter("base_texture").resource_path == "res://assets/models/companions/wolf/wolf_0.png", "The spectral wolf must share the original texture.")
-	check(aura._glints.size() == 5 and aura._trail_ribbons.size() == 3 and model.find_children("*", "Light3D", true, false).is_empty(), "The wolf aura must reuse five glints and three ribbons without extra lights.")
+	check(aura._glints.size() == 5 and aura._trail_ribbons.size() == 3 and model.find_children("*", "Light3D", true, false).is_empty(), "The wolf aura must reuse five glints and three mist emitters without extra lights.")
 	check(CATALOG.entry(subject_id()).native_wolf_rig and CATALOG.is_available(subject_id()), "The spectral variant must be selectable with the same native animator.")
 	var portrait: Texture2D = load(CATALOG.portrait_path(subject_id()))
 	check(portrait != null and portrait.get_size() == Vector2(512, 512), "The shop needs a separate baked 512 px spectral-wolf portrait.")
