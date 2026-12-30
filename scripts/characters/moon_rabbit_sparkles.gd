@@ -1,11 +1,11 @@
-extends "res://scripts/characters/spectral_trails.gd"
-## Spectral glints and ear/tail ribbons that retract into their own origins at rest.
+extends "res://scripts/characters/rabbit_spirit_mist.gd"
+## Spectral rabbit: soft body haze and curling wisps that gather back at rest.
 const GLINT_COUNT := 5
 static var _texture: ImageTexture
 static var _material: StandardMaterial3D
 var _coat_material: ShaderMaterial
 var _anchors: Array[BoneAttachment3D] = []
-var _glints: Array[Dictionary] = []
+
 static func _prepare_resources() -> void:
 	if _texture != null:
 		return

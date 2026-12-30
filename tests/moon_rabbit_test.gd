@@ -30,9 +30,9 @@ func check_skin(mesh: MeshInstance3D, skeleton: Skeleton3D) -> void:
 	check(aura != null and aura._glints.size() == 5, "Moon rabbit must include a restrained five-glint spectral aura.")
 	if aura != null:
 		check(root_node.find_children("*", "Light3D", true, false).is_empty(), "The patronus aura must use no extra scene lights.")
-		check(root_node.find_children("*", "Sprite3D", true, false).size() == 5, "The patronus aura must use only five billboards.")
-		check(aura._trail_ribbons.size() == 3 and aura._trails.size() == 3 and aura._trails[0].points.size() == 32, "Moon rabbit must have three 32-point spectral trail ribbons.")
-		check(aura._trail_ribbons.size() == 3 and aura._trail_ribbons[0].mesh != null and aura._trail_ribbons[1].mesh != null and aura._trail_ribbons[2].mesh != null, "All three spectral trail lanes must keep usable mesh resources.")
+		check(root_node.find_children("*", "Sprite3D", true, false).size() == 5, "The patronus aura must use only five glint Sprite3D nodes; mist cards are batched.")
+		check(aura._trail_ribbons.size() == 3 and aura._trails.size() == 3 and aura._trails[0].points.size() == 32, "Moon rabbit must retain three 32-point histories for its flowing mist.")
+		check(aura._trail_ribbons.size() == 3 and aura._trail_ribbons[0].mesh != null and aura._trail_ribbons[1].mesh != null and aura._trail_ribbons[2].mesh != null, "All three moving smoke emitters must keep usable mesh resources.")
 	original.free()
 
 func glb_data(path: String) -> Dictionary:
