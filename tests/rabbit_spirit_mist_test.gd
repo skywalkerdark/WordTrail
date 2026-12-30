@@ -12,6 +12,9 @@ func check(ok: bool, message: String) -> void:
     if not ok:
         failures += 1
         push_error(message)
+func tick(aura: Node3D, delta: float) -> void:
+    aura._process(delta)
+    aura._flush_trail_update()
 func run() -> void:
     var model: Node3D = load(CATALOG.model_path(subject_id())).instantiate()
     root.add_child(model)
@@ -30,7 +33,7 @@ func run() -> void:
         model.rotation.y += 0.005
         await process_frame
         var started := Time.get_ticks_usec()
-        aura._process(1.0 / 60.0)
+        tick(aura, 1.0 / 60.0)
         cpu_usec += Time.get_ticks_usec() - started
     check(aura._mist_motion > 0.9, "Movement must feed the body mist gradually.")
     var meshes: Array = aura._trail_meshes.duplicate()
@@ -44,7 +47,7 @@ func run() -> void:
     for angle in [0.0, PI * 0.5, PI, PI * 1.5]:
         camera.position = model.position + Vector3(sin(angle) * 4, 1.8, cos(angle) * 4)
         camera.look_at(model.position + Vector3(0, 0.5, 0))
-        aura._process(0.0)
+        tick(aura, 0.0)
         for mesh in meshes:
             var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
             var finite := true
@@ -57,20 +60,20 @@ func run() -> void:
     var frozen: PackedVector3Array = aura._body_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].duplicate()
     var clock: float = aura._clock
     var motion: float = aura._mist_motion
-    for frame in range(20): aura._process(0.0)
+    for frame in range(20): tick(aura, 0.0)
     check(aura._clock == clock and aura._mist_motion == motion,
         "Pause must freeze smoke flow and its movement envelope.")
     check(frozen == aura._body_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX],
         "Pause must freeze every body-haze card.")
-    aura._process(1.0 / 60.0)
+    tick(aura, 1.0 / 60.0)
     check(aura._mist_motion > 0.7, "Stopping must not abruptly remove body smoke.")
-    for frame in range(120): aura._process(1.0 / 60.0)
+    for frame in range(120): tick(aura, 1.0 / 60.0)
     check(aura._mist_motion < 0.001, "The moving cloud must gather back into its animal at rest.")
     for ribbon in aura._trail_ribbons:
         check(not ribbon.visible, "Rest must leave no detached moving wisps.")
     model.position.x += 50.0
     await process_frame
-    aura._process(1.0 / 60.0)
+    tick(aura, 1.0 / 60.0)
     check(aura._mist_motion == 0.0 and aura._flow_direction.is_zero_approx(),
         "Teleport must reset smoke advection instead of streaking across the map.")
     var vertices: PackedVector3Array = aura._body_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]

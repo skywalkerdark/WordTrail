@@ -81,4 +81,4 @@ func _process(delta: float) -> void:
 		glint.position = item.to_bone * (item.at + Vector3(sin(phase) * 0.018, sin(phase * 1.2) * 0.024, cos(phase) * 0.018))
 		glint.modulate = Color(0.72, 0.84, 1.0, pulse * 0.72)
 		glint.scale = Vector3.ONE * (0.58 + pulse * 0.52)
-	_update_trails(delta)
+	_queue_trail_update(delta)

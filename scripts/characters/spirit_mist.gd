@@ -11,6 +11,8 @@ var _body_mesh: ArrayMesh
 var _body_material: ShaderMaterial
 var _mist_motion := 0.0
 var _flow_direction := Vector3.ZERO
+var _trail_update_pending := false
+var _pending_trail_delta := 0.0
 
 func _configure_mist(sparks: Array[Dictionary], size: float = 1.0) -> void:
     _mist_sources.clear()
@@ -23,6 +25,9 @@ func _setup_trails(skeleton: Skeleton3D, prefix: String,
         far_color: Vector3 = Vector3(0.12, 0.38, 0.80),
         trail_shader: Shader = MIST_SHADER,
         bone_names: Array[String] = [], tip_offsets: Array[Vector3] = []) -> void:
+    # Pose producers run first; commit the geometry after Skeleton3D's deferred
+    # pose update has moved BoneAttachment3D to the same pose the skin will render.
+    process_priority = 100
     super._setup_trails(skeleton, prefix, near_color, far_color, trail_shader, bone_names, tip_offsets)
     _body_mesh = ArrayMesh.new()
     _body_material = ShaderMaterial.new()
@@ -56,6 +61,7 @@ func _build_trail() -> void:
             ribbon.visible = false
             continue
         var strength := minf(1.0, span / 0.6)
+        var attached_head: bool = ribbon.material_override.get_shader_parameter("attached_head") == true
         var vertices := PackedVector3Array()
         var uv := PackedVector2Array()
         var colors := PackedColorArray()
@@ -88,6 +94,8 @@ func _build_trail() -> void:
                 # Broad smoke behind the haunches, finer eddies from each ear.
                 var width := lerpf(0.055, 0.40 if lane == 0 else 0.24, fraction)
                 width *= (1.0 - layer * 0.17) * strength * _mist_scale
+                if attached_head:
+                    width *= lerpf(1.0, 0.20, smoothstep(0.85, 1.0, fraction))
                 for sign_value in [-1.0, 1.0]:
                     vertices.append(base + side * width * sign_value)
                     uv.append(Vector2(fraction, (sign_value + 1.0) * 0.5))
@@ -151,3 +159,20 @@ func _update_trails(delta: float) -> void:
                 _flow_direction = _flow_direction.lerp(travel.normalized(), response)
     super._update_trails(delta)
     _build_body_haze()
+
+func _queue_trail_update(delta: float) -> void:
+    if not _trails[0].initialized:
+        _update_trails(0.0)
+    _pending_trail_delta += delta
+    if not _trail_update_pending:
+        _trail_update_pending = true
+        _flush_trail_update.call_deferred()
+
+func _flush_trail_update() -> void:
+    if not _trail_update_pending:
+        return
+    _trail_update_pending = false
+    var delta := _pending_trail_delta
+    _pending_trail_delta = 0.0
+    if can_process():
+        _update_trails(delta)

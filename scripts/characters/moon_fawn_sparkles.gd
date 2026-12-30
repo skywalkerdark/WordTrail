@@ -74,4 +74,4 @@ func _process(delta: float) -> void:
 		star.position = item.to_bone * (item.at + Vector3(sin(phase)*.02,sin(phase*1.3)*.035,cos(phase)*.02))
 		star.modulate = Color(.86,.91,1.0,pulse*.9)
 		star.scale = Vector3.ONE * (.65+pulse*.55)
-	_update_trails(delta)
+	_queue_trail_update(delta)
