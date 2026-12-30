@@ -4,6 +4,8 @@ extends "res://scripts/characters/fox_animator.gd"
 ## Sampling in the controller's physics tick keeps pause, distance and IK in sync.
 const SEARCH_WALK_BLEND_IN := 0.30
 const SEARCH_WALK_BLEND_OUT := 0.70
+const MODEL_RETURN_DURATION := 0.65
+const POSE_BLEND_DURATION := 0.28
 var _clips: Dictionary = {}
 var _clip_tracks: Dictionary = {}
 var _bone_parents: Array[int] = []
@@ -16,6 +18,18 @@ var _search_pose: Array[Transform3D] = []
 var _last_pose: Array[Transform3D] = []
 var _idle_clock := 0.0
 var _search_time := 0.0
+var _bored_clock := 0.0
+var _bored_pose: Array[Transform3D] = []
+var _neutral_model := Transform3D.IDENTITY
+var _model_return_from := Transform3D.IDENTITY
+var _model_return_time := MODEL_RETURN_DURATION
+var _celebration_entry := Transform3D.IDENTITY
+var _celebration_entry_time := 0.0
+var _blend_celebration_entry := false
+var _celebration_entry_yaw := 0.0
+var _sniff_restart_pose: Array[Transform3D] = []
+var _sniff_restart_time := 0.4
+var _state_blend_time := POSE_BLEND_DURATION
 
 func _init() -> void:
 	walk_stride = 1.35
@@ -24,6 +38,7 @@ func _init() -> void:
 func _ready() -> void:
 	_actor = get_parent() as CharacterBody3D
 	_model = _actor.get_node(_actor.model_path)
+	_neutral_model = _model.transform
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0]
 	_model_scale = _skeleton.global_basis.get_scale().y
 	var player := _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -50,6 +65,7 @@ func _ready() -> void:
 	_walk_pose = _base_poses.duplicate()
 	_run_pose = _base_poses.duplicate()
 	_search_pose = _base_poses.duplicate()
+	_bored_pose = _base_poses.duplicate()
 	_sample("idle", 0.0, _idle_pose)
 	_sniff_reference = _global_poses(_idle_pose)
 	_apply_pose(_idle_pose)
@@ -68,6 +84,48 @@ func _ready() -> void:
 				"pole": Vector3(0.1 if left else -0.1, 0, -1.0 if front else 1.0),
 				"contact": false, "target": Vector3.ZERO})
 	_last_position = _actor.global_position
+
+func set_sniffing(active: bool, duration: float = 10.0) -> void:
+	if active and _sniff_weight > 0.1:
+		_sniff_restart_pose.clear()
+		for i in range(_skeleton.get_bone_count()): _sniff_restart_pose.append(_skeleton.get_bone_pose(i))
+		_sniff_restart_time = 0.0
+	super.set_sniffing(active, duration)
+
+func begin_celebration() -> void:
+	# A restart or a new celebration can interrupt the previous visual turn.
+	# Capture its displayed transform, but keep the actual forward-facing base.
+	_celebration_entry = _model.transform
+	var entry_basis := _neutral_model.basis.inverse() * _celebration_entry.basis
+	_celebration_entry_yaw = atan2(entry_basis.z.x, entry_basis.z.z)
+	if _celebration_entry_yaw < -PI * 0.5: _celebration_entry_yaw += TAU
+	_blend_celebration_entry = not _actor.is_on_floor() or not _celebration_entry.is_equal_approx(_neutral_model)
+	_celebration_entry_time = 0.0
+	_celebration_base = _neutral_model
+	_model_return_time = MODEL_RETURN_DURATION
+	_celebration_progress = 0.0
+	celebrating = true
+	sniffing = false
+	idle_time = 0.0
+
+func end_celebration() -> void:
+	if not celebrating: return
+	celebrating = false
+	# Do not reset to the imported rest pose or teleport a half-turned model.
+	# The next target is composed normally and fades from the displayed bones.
+	_model_return_from = _model.transform
+	_model_return_time = 0.0
+	if _model.transform.is_equal_approx(_neutral_model):
+		_model.transform = _neutral_model
+		_model_return_time = MODEL_RETURN_DURATION
+	idle_time = 0.0
+
+func _update_model_return(delta: float) -> void:
+	if celebrating or _model_return_time >= MODEL_RETURN_DURATION: return
+	_model_return_time = minf(_model_return_time + delta, MODEL_RETURN_DURATION)
+	_model.transform = _model_return_from.interpolate_with(_neutral_model,
+		smoothstep(0.0, MODEL_RETURN_DURATION, _model_return_time))
+	if _model_return_time >= MODEL_RETURN_DURATION: _model.transform = _neutral_model
 
 func _sample(name_value: String, time: float, pose: Array[Transform3D]) -> void:
 	var animation: Animation = _clips[name_value]
@@ -100,7 +158,7 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 		idle_time += delta
 	_idle_clock += delta
 	if sniffing: _sniff_clock = minf(_sniff_clock + delta * _sniff_speed, 1.0)
-	_sniff_weight = move_toward(_sniff_weight, 1.0 if sniffing else 0.0, delta * 4.0)
+	_sniff_weight = move_toward(_sniff_weight, 1.0 if sniffing else 0.0, delta * 2.0)
 	_sniff_ground = smoothstep(0.0, 0.08, _sniff_clock) * (1.0 - smoothstep(0.80, 0.90, _sniff_clock)) * _sniff_weight
 	_sniff_air = smoothstep(0.85, 0.95, _sniff_clock) * _sniff_weight
 	_look_pitch = _sniff_ground
@@ -109,8 +167,11 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	movement_weight = move_toward(movement_weight, 1.0 if moving or turning else 0.0, delta * 7.0)
 	_air_weight = move_toward(_air_weight, 0.0 if grounded else 1.0, delta * 10.0)
 	_landing = maxf(_landing - delta * 5.0, clampf(landing_speed / 7.0, 0.0, 1.0))
+	var previous_state := state
 	_update_state(grounded, moving, turning, running, jump_preparation)
 	if celebrating and grounded: state = &"celebrate"
+	if state != previous_state: _state_blend_time = 0.0
+	_state_blend_time = minf(_state_blend_time + delta, POSE_BLEND_DURATION)
 	if grounded:
 		var direction := -1.0 if not sniffing and _actor.global_basis.z.dot(displacement) > delta * 0.05 else 1.0
 		# On a curve, distance already includes the travelled arc. Counting the
@@ -122,12 +183,22 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	_sample("run", gait_phase * _clips.run.length, _run_pose)
 	# Retime Idle01 to the ten-second search. At rest use its complete pose;
 	# during locomotion keep the authored walk and layer only head/neck pitch.
-	var bored := 1.0 if idle_time > idle_delay else 0.0
-	var search_blend := maxf(_sniff_weight, bored)
+	# Idle01 is an action, not a seamless loop. Fade out before its endpoint
+	# and leave an idle interval, so wrapping or waking up never restarts a
+	# lowered head at frame zero while it is still fully visible.
+	var bored := idle_time > idle_delay and not sniffing and not celebrating
+	_bored_weight = move_toward(_bored_weight, 1.0 if bored else 0.0, delta * 2.5)
+	if bored or _bored_weight > 0.0: _bored_clock += delta
+	else: _bored_clock = 0.0
+	var bored_at := fposmod(_bored_clock, _clips.Idle01.length + 2.0)
+	var bored_envelope := smoothstep(0.0, 0.45, bored_at) * (1.0 - smoothstep(_clips.Idle01.length - 0.65, _clips.Idle01.length, bored_at))
+	_sample("Idle01", minf(bored_at, _clips.Idle01.length), _bored_pose)
+	var search_blend := _sniff_weight
 	var search_walking := sniffing and moving
 	var blend_duration := SEARCH_WALK_BLEND_IN if search_walking else SEARCH_WALK_BLEND_OUT
 	_search_walk_weight = move_toward(_search_walk_weight, 1.0 if search_walking else 0.0, delta / blend_duration)
-	_search_time = _sniff_clock * _clips.Idle01.length if _sniff_weight > 0.0 else fposmod(maxf(idle_time - idle_delay, 0.0), _clips.Idle01.length)
+	# Keep the sniff cursor during cancellation instead of jumping to frame zero.
+	_search_time = _sniff_clock * _clips.Idle01.length
 	_sample("Idle01", _search_time, _search_pose)
 	# Compose a complete walking-search target first. In particular, keep the
 	# last walking pose while decelerating instead of briefly switching to idle
@@ -135,23 +206,35 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	_apply_pose(_walk_pose)
 	_apply_moving_sniff()
 	var walking_blend := smoothstep(0.0, 1.0, _search_walk_weight)
-	var smoothing := 1.0 - exp(-22.0 * delta)
 	for i in range(_base_poses.size()):
 		var motion := _walk_pose[i].interpolate_with(_run_pose[i], _run_weight)
 		var pose := _idle_pose[i].interpolate_with(motion, movement_weight)
+		pose = pose.interpolate_with(_bored_pose[i], _bored_weight * bored_envelope)
 		# Blend complete search poses, including the downward head pitch. Adding
 		# that pitch after filtering made it disappear abruptly at the stop and
 		# also added it twice while blending back into the full authored Idle01.
 		var search := _search_pose[i].interpolate_with(_skeleton.get_bone_pose(i), walking_blend)
 		pose = pose.interpolate_with(search, search_blend)
-		# Cache and smooth the composed pose, so the next frame starts from what
-		# was actually displayed, including the head and neck overlay.
-		pose = _last_pose[i].interpolate_with(pose, smoothing)
 		_skeleton.set_bone_pose(i, pose)
-		_last_pose[i] = pose
 	_apply_ground_and_jump(delta, jump_preparation, grounded)
-	if celebrating and grounded: _animate_celebration()
+	_update_model_return(delta)
+	if celebrating and grounded:
+		_celebration_entry_time += delta
+		_animate_celebration()
+	_correct_ground_paws(grounded)
+	_sniff_restart_time = minf(_sniff_restart_time + delta, 0.4)
+	# All procedural layers belong to the same filter: jump/landing, neck
+	# pitch and celebration must not bypass it or disappear between frames.
+	# Ease into a new state; full-speed clip playback keeps its normal response.
+	var response := lerpf(12.0, 22.0, smoothstep(0.0, POSE_BLEND_DURATION, _state_blend_time))
+	var smoothing := 1.0 - exp(-response * delta)
+	for i in range(_base_poses.size()):
+		var target := _skeleton.get_bone_pose(i)
+		if _sniff_restart_time < 0.4:
+			target = _sniff_restart_pose[i].interpolate_with(target, smoothstep(0.0, 0.4, _sniff_restart_time))
+		_skeleton.set_bone_pose(i, _last_pose[i].interpolate_with(target, smoothing))
 	_update_paws(grounded, moving)
+	for i in range(_base_poses.size()): _last_pose[i] = _skeleton.get_bone_pose(i)
 	_last_position = _actor.global_position
 
 func _global_poses(pose: Array[Transform3D]) -> Array[Transform3D]:
@@ -191,9 +274,9 @@ func _apply_ground_and_jump(delta: float, preparation: float, grounded: bool) ->
 	var position_value := _skeleton.get_bone_pose_position(root)
 	position_value.y -= (preparation * 0.10 + _landing * 0.075) / _model_scale
 	_skeleton.set_bone_pose_position(root, position_value)
-	if not grounded:
-		_rotate_global(root, Quaternion(Vector3.RIGHT, clampf(-_actor.velocity.y * 0.035, -0.15, 0.15)))
-		var tuck := clampf((_actor.velocity.y + 2.0) / 5.0, 0.15, 1.0)
+	if _air_weight > 0.001:
+		_rotate_global(root, Quaternion(Vector3.RIGHT, clampf(-_actor.velocity.y * 0.035, -0.15, 0.15) * _air_weight))
+		var tuck := clampf((_actor.velocity.y + 2.0) / 5.0, 0.15, 1.0) * _air_weight
 		for leg in _legs:
 			var foot: Transform3D = _skeleton.get_bone_global_pose(leg.foot)
 			_solve_leg(leg, foot.origin + Vector3(0, 0.16 * tuck, (0.08 if leg.front else -0.08) * tuck))
@@ -209,19 +292,32 @@ func _update_paws(grounded: bool, moving: bool) -> void:
 			paw_landed.emit(_skeleton.get_bone_name(leg.foot), _run_weight)
 		leg.contact = contact
 		leg.target = _skeleton.to_global(_skeleton.get_bone_global_pose(leg.foot).origin)
-		# Correct penetration on uneven ground while retaining the source gait.
-		if grounded and height < 0.06:
+
+func _correct_ground_paws(grounded: bool) -> void:
+	if not grounded: return
+	for leg in _legs:
+		var sole := _skeleton.to_global(_skeleton.get_bone_global_pose(leg.sole).origin)
+		var ground := _ground_foot(sole, 0.0)
+		var height: float = sole.y - (ground.position as Vector3).y
+		# IK is a target layer too. Applying it after filtering caused a second
+		# unfiltered knee/ankle pose at takeoff and touchdown.
+		if height < 0.06:
 			var foot := _skeleton.get_bone_global_pose(leg.foot)
-			var target: Vector3 = leg.target + Vector3.UP * minf(0.06 - height, 0.18)
+			var target := _skeleton.to_global(foot.origin) + Vector3.UP * minf(0.06 - height, 0.18)
 			_solve_leg(leg, _skeleton.to_local(target))
 			_set_global_rotation(leg.foot, foot.basis.orthonormalized().get_rotation_quaternion())
 
 func _animate_celebration() -> void:
 	var p := _celebration_progress
-	var envelope := smoothstep(0.0, 0.16, p) * (1.0 - smoothstep(0.82, 1.0, p))
+	var envelope := smoothstep(0.0, 0.22, p) * (1.0 - smoothstep(0.78, 1.0, p))
 	var beat := p * TAU * 3.0
-	_model.transform = _celebration_base
-	_model.basis = _celebration_base.basis * Basis(Vector3.UP, PI * envelope + sin(beat) * envelope * 0.10)
-	_model.position.y += pow(maxf(sin(beat), 0.0), 2.0) * envelope * 0.10
+	var yaw := PI * envelope + sin(beat) * envelope * 0.10
+	var target_position := _celebration_base.origin + Vector3.UP * pow(maxf(sin(beat), 0.0), 2.0) * envelope * 0.10
+	var entry_weight := smoothstep(0.0, MODEL_RETURN_DURATION, _celebration_entry_time) if _blend_celebration_entry else 1.0
+	# Use the authored, continuous yaw rather than shortest-arc slerp to a
+	# moving target. Crossing 180 degrees during an airborne entry otherwise
+	# flips the interpolation direction in the middle of the blend.
+	_model.basis = _celebration_base.basis * Basis(Vector3.UP, lerpf(_celebration_entry_yaw, yaw, entry_weight))
+	_model.position = _celebration_entry.origin.lerp(target_position, entry_weight)
 	_rotate_global(_bones.head, Quaternion(Vector3.FORWARD, sin(beat) * envelope * 0.10))
 	_rotate_global(_bones.tail, Quaternion(Vector3.UP, sin(beat * 1.5) * envelope * 0.25))

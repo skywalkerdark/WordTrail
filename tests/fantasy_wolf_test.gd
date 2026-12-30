@@ -239,6 +239,7 @@ func run() -> void:
 	await frames(3)
 	check(animator.state == &"celebrate", "The replacement wolf must support the existing word-complete celebration.")
 	animator.end_celebration()
+	await frames(45)
 	check(absf(angle_difference(animator._model.rotation.y, PI)) < 0.001 and animator._model.position.is_equal_approx(Vector3.ZERO), "Celebration must restore the forward-facing model transform.")
 	print("WOLF SEARCH nose=", minimum_nose, "..", maximum_nose, " travelled=", travelled, " paws=", contacts)
 	game.free()
