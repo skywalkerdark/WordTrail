@@ -177,6 +177,10 @@ func run() -> void:
 	for item in CATALOG.ENTRIES:
 		var game = load("res://scenes/main.tscn").instantiate()
 		game.menu_preview = true
+		# Rig clearance is measured on a fixed, flat stage. Random hills can add
+		# centimetres under the nose while the paws stand on lower ground.
+		game.get_node("World").generation_seed = 42
+		game.get_node("World").hill_height = 0.0
 		game.get_node("World").tree_count = 0
 		game.get_node("World").bush_count = 0
 		game.get_node("World").rock_count = 0
