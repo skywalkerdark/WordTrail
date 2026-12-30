@@ -2,6 +2,8 @@ extends "res://scripts/characters/fox_animator.gd"
 ## Native fantasy-wolf clips; moving search keeps the gait and borrows only
 ## Idle01 neck/head pitch. A blocked search plays the complete original Idle01.
 ## Sampling in the controller's physics tick keeps pause, distance and IK in sync.
+const SEARCH_WALK_BLEND_IN := 0.30
+const SEARCH_WALK_BLEND_OUT := 0.70
 var _clips: Dictionary = {}
 var _clip_tracks: Dictionary = {}
 var _bone_parents: Array[int] = []
@@ -122,25 +124,32 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	# during locomotion keep the authored walk and layer only head/neck pitch.
 	var bored := 1.0 if idle_time > idle_delay else 0.0
 	var search_blend := maxf(_sniff_weight, bored)
-	_search_walk_weight = move_toward(_search_walk_weight, 1.0 if sniffing and moving else 0.0, delta * 7.0)
+	var search_walking := sniffing and moving
+	var blend_duration := SEARCH_WALK_BLEND_IN if search_walking else SEARCH_WALK_BLEND_OUT
+	_search_walk_weight = move_toward(_search_walk_weight, 1.0 if search_walking else 0.0, delta / blend_duration)
 	_search_time = _sniff_clock * _clips.Idle01.length if _sniff_weight > 0.0 else fposmod(maxf(idle_time - idle_delay, 0.0), _clips.Idle01.length)
 	_sample("Idle01", _search_time, _search_pose)
+	# Compose a complete walking-search target first. In particular, keep the
+	# last walking pose while decelerating instead of briefly switching to idle
+	# before Idle01 takes over. Its legs and torso settle together over 0.7 s.
+	_apply_pose(_walk_pose)
+	_apply_moving_sniff()
+	var walking_blend := smoothstep(0.0, 1.0, _search_walk_weight)
 	var smoothing := 1.0 - exp(-22.0 * delta)
 	for i in range(_base_poses.size()):
 		var motion := _walk_pose[i].interpolate_with(_run_pose[i], _run_weight)
 		var pose := _idle_pose[i].interpolate_with(motion, movement_weight)
-		# The stationary pose also moves the torso and shoulder parents. Mixing
-		# it above walking legs lifts the front paws by half a metre. Only use
-		# the full authored pose when there is no actual search locomotion.
-		var sniff_blend := search_blend * (1.0 - _search_walk_weight)
-		pose = pose.interpolate_with(_search_pose[i], sniff_blend)
-		# Smooth start/stop and cancellation without an AnimationPlayer also
-		# writing the same skeleton later in the frame.
+		# Blend complete search poses, including the downward head pitch. Adding
+		# that pitch after filtering made it disappear abruptly at the stop and
+		# also added it twice while blending back into the full authored Idle01.
+		var search := _search_pose[i].interpolate_with(_skeleton.get_bone_pose(i), walking_blend)
+		pose = pose.interpolate_with(search, search_blend)
+		# Cache and smooth the composed pose, so the next frame starts from what
+		# was actually displayed, including the head and neck overlay.
 		pose = _last_pose[i].interpolate_with(pose, smoothing)
 		_skeleton.set_bone_pose(i, pose)
 		_last_pose[i] = pose
 	_apply_ground_and_jump(delta, jump_preparation, grounded)
-	_apply_moving_sniff()
 	if celebrating and grounded: _animate_celebration()
 	_update_paws(grounded, moving)
 	_last_position = _actor.global_position
@@ -168,8 +177,8 @@ func _apply_moving_sniff() -> void:
 		var pitch := wrapf(2.0 * atan2(difference.x, difference.w), -PI, PI)
 		pitch = clampf(pitch, -0.08, 1.1 if name_value == "neck" else 1.25)
 		var current := _skeleton.get_bone_global_pose(bone).basis.orthonormalized().get_rotation_quaternion()
-		var down := _surface_rotation * Quaternion(Vector3.RIGHT, pitch) * _surface_rotation.inverse()
-		targets.append(current.slerp(down * current, _search_walk_weight))
+		# This target is built before the ground tilt and final pose filtering.
+		targets.append(Quaternion(Vector3.RIGHT, pitch) * current)
 	_set_global_rotation(_bones.neck, targets[0])
 	_set_global_rotation(_bones.head, targets[1])
 

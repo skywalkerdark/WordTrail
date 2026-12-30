@@ -22,6 +22,31 @@ func search_pose_metrics(actor: CharacterBody3D) -> Vector2:
 			maximum_height = maxf(maximum_height, sole.y - actor.global_position.y)
 	return Vector2(absf(direction.angle_to(forward)), maximum_height)
 
+func record_search_settle(actor: CharacterBody3D, tracker: Node, samples: Array[Dictionary]) -> void:
+	if tracker.elapsed < 7.4 or tracker.elapsed > 9.5: return
+	var animator = actor.fox_animator
+	var skeleton: Skeleton3D = animator._skeleton
+	var rotations: Array[Quaternion] = []
+	for name_value in ["chest", "neck", "head"]:
+		rotations.append(skeleton.get_bone_pose_rotation(animator._bones[name_value]))
+	var muzzle := actor.to_local(skeleton.to_global(skeleton.get_bone_global_pose(animator._bones.nose).origin))
+	samples.append({"rotations": rotations, "muzzle": muzzle})
+
+func check_search_settle(samples: Array[Dictionary], label: String) -> void:
+	var maximum_angle := 0.0
+	var maximum_shift := 0.0
+	for i in range(1, samples.size()):
+		for bone in range(3):
+			var previous: Quaternion = samples[i - 1].rotations[bone]
+			maximum_angle = maxf(maximum_angle, previous.angle_to(samples[i].rotations[bone]))
+		var previous_muzzle: Vector3 = samples[i - 1].muzzle
+		maximum_shift = maxf(maximum_shift, previous_muzzle.distance_to(samples[i].muzzle))
+	# Fixed-60-Hz playback: the old overlay changed the neck by 5.5 degrees and
+	# displaced the muzzle by 5.7 cm per tick when it switched back to Idle01.
+	check(samples.size() > 100 and maximum_angle < deg_to_rad(2.25), "%s search must settle its torso, neck and head smoothly: %.2f degrees/frame." % [label, rad_to_deg(maximum_angle)])
+	check(maximum_shift < 0.025, "%s search must not snap the muzzle into the stationary sniff pose: %.4f m/frame." % [label, maximum_shift])
+	print("WOLF SETTLE ", label, " angle=", rad_to_deg(maximum_angle), " muzzle step=", maximum_shift)
+
 func check_opposite_and_blocked_search(game: Node3D) -> void:
 	var actor = game.player
 	var animator = actor.fox_animator
@@ -39,13 +64,16 @@ func check_opposite_and_blocked_search(game: Node3D) -> void:
 	var maximum_yaw := 0.0
 	var maximum_paw_height := 0.0
 	var samples := 0
+	var settling: Array[Dictionary] = []
 	for tick in range(610):
 		await frames(1)
+		record_search_settle(actor, tracker, settling)
 		if tracker.elapsed > 2.0 and tracker.elapsed < 7.5 and animator._search_walk_weight > 0.99:
 			var metrics := search_pose_metrics(actor)
 			maximum_yaw = maxf(maximum_yaw, metrics.x)
 			maximum_paw_height = maxf(maximum_paw_height, metrics.y)
 			samples += 1
+	check_search_settle(settling, "Counterclockwise")
 	check(samples > 200 and maximum_yaw < deg_to_rad(18.0), "Counterclockwise sniffing must keep the lowered muzzle facing along the walk, not outside the circle: %.1f degrees." % rad_to_deg(maximum_yaw))
 	check(maximum_paw_height < 0.27, "Counterclockwise sniffing must retain the walk's grounded shoulders and paws: %.3f m." % maximum_paw_height)
 	tracker.cancel()
@@ -185,7 +213,11 @@ func run() -> void:
 	await frames(20)
 	check(actor.transform.is_equal_approx(paused_at) and skeleton.get_bone_pose(animator._bones.head).is_equal_approx(paused_pose) and animator._search_time == paused_time, "Pause must freeze both the circle and the layered sniff clip.")
 	paused = false
-	await frames(260)
+	var settling: Array[Dictionary] = []
+	for tick in range(260):
+		await frames(1)
+		record_search_settle(actor, tracker, settling)
+	check_search_settle(settling, "Clockwise")
 	check(not tracker.sniffing and not actor.tracking_active and actor.controls_enabled and actor.global_position.distance_to(start) < 0.10, "After ten seconds the circle must end at its start and restore control.")
 	tracker.cancel()
 	await check_opposite_and_blocked_search(game)

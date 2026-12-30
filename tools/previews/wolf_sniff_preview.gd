@@ -1,5 +1,5 @@
 extends SceneTree
-## Flat-ground capture of the actual hint: -- LABEL [ccw|blocked].
+## Flat-ground capture of the actual hint: -- LABEL [cw|ccw|blocked] [settle].
 ## Writes frames, a contact sheet and paw/head telemetry below .godot/verification.
 var _game: Node3D
 func _initialize() -> void: run.call_deferred()
@@ -73,8 +73,10 @@ func run() -> void:
 	var actor = _game.player
 	var animator = actor.fox_animator
 	var skeleton: Skeleton3D = animator._skeleton
+	var settling := OS.get_cmdline_user_args().has("settle")
+	if settling: await frames(420)
 	for index in range(150):
-		await frames(4)
+		await frames(1 if settling else 4)
 		await RenderingServer.frame_post_draw
 		var picture := root.get_texture().get_image()
 		picture.convert(Image.FORMAT_RGB8)
