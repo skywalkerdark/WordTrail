@@ -3,9 +3,10 @@ extends Node
 signal changed
 signal save_failed(error: int)
 enum Quality { LOW, BALANCED, HIGH }
-const DEFAULTS := {"sound_volume": 0.7, "music_volume": 0.2, "camera_sensitivity": 1.0, "turn_speed": 1.0, "graphics_quality": Quality.BALANCED, "child_mode": true, "study_mode": 1}
+const DEFAULTS := {"sound_volume": 0.7, "voice_volume": 0.7, "music_volume": 0.2, "camera_sensitivity": 1.0, "turn_speed": 1.0, "graphics_quality": Quality.BALANCED, "child_mode": true, "study_mode": 1}
 var storage_path := "user://settings.cfg"
 var sound_volume := 0.7
+var voice_volume := 0.7
 var music_volume := 0.2
 var camera_sensitivity := 1.0
 var turn_speed := 1.0
@@ -35,6 +36,8 @@ func load_settings() -> void:
 	var config := ConfigFile.new()
 	config.load(storage_path)
 	sound_volume = _number(config.get_value("audio", "sound", DEFAULTS.sound_volume), DEFAULTS.sound_volume, 0.0, 1.0)
+	# Existing settings inherit the old speech level once, then save independently.
+	voice_volume = _number(config.get_value("audio", "voice", sound_volume), DEFAULTS.voice_volume, 0.0, 1.0)
 	music_volume = _number(config.get_value("audio", "music", DEFAULTS.music_volume), DEFAULTS.music_volume, 0.0, 1.0)
 	camera_sensitivity = _number(config.get_value("controls", "camera", DEFAULTS.camera_sensitivity), DEFAULTS.camera_sensitivity, 0.4, 2.0)
 	turn_speed = _number(config.get_value("controls", "turn_speed", DEFAULTS.turn_speed), DEFAULTS.turn_speed, 0.5, 2.0)
@@ -48,6 +51,7 @@ func load_settings() -> void:
 func set_option(option: String, value: Variant) -> void:
 	match option:
 		"sound_volume": sound_volume = _number(value, DEFAULTS.sound_volume, 0.0, 1.0)
+		"voice_volume": voice_volume = _number(value, DEFAULTS.voice_volume, 0.0, 1.0)
 		"music_volume": music_volume = _number(value, DEFAULTS.music_volume, 0.0, 1.0)
 		"camera_sensitivity": camera_sensitivity = _number(value, DEFAULTS.camera_sensitivity, 0.4, 2.0)
 		"turn_speed": turn_speed = _number(value, DEFAULTS.turn_speed, 0.5, 2.0)
@@ -64,6 +68,7 @@ func save_settings() -> Error:
 	_save_timer.stop()
 	var config := ConfigFile.new()
 	config.set_value("audio", "sound", sound_volume)
+	config.set_value("audio", "voice", voice_volume)
 	config.set_value("audio", "music", music_volume)
 	config.set_value("controls", "camera", camera_sensitivity)
 	config.set_value("controls", "turn_speed", turn_speed)

@@ -46,6 +46,10 @@ func wait_result(game: Node) -> void:
 	check(not game.celebration.active and game.hud._result.visible, "Celebration must end once and reveal the result.")
 
 
+func companion_id() -> String:
+	return "fox"
+
+
 func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	DirAccess.make_dir_recursive_absolute("res://.godot/previews")
@@ -57,6 +61,7 @@ func _run() -> void:
 	course.storage_path = "res://.godot/verification/celebration-course.save"
 	course.persist_enabled = false
 	course.reset_all()
+	check(course.select_companion(companion_id()), "The celebration character must be selectable.")
 	var progress = root.get_node("GameProgress")
 	progress.storage_path = "res://.godot/verification/celebration-world.save"
 	progress.persist_enabled = false

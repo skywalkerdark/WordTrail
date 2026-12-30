@@ -69,7 +69,7 @@ func _player(bus_name: String) -> AudioStreamPlayer:
 
 
 func _apply_levels() -> void:
-	for item in [["WordTrailMusic", GameSettings.music_volume], ["WordTrailEffects", GameSettings.sound_volume], ["WordTrailSpeech", GameSettings.sound_volume]]:
+	for item in [["WordTrailMusic", GameSettings.music_volume], ["WordTrailEffects", GameSettings.sound_volume], ["WordTrailSpeech", GameSettings.voice_volume]]:
 		var index := AudioServer.get_bus_index(item[0])
 		AudioServer.set_bus_mute(index, item[1] <= 0.0)
 		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(item[1], 0.0001)))
@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 	if is_paused != _was_paused:
 		_was_paused = is_paused
 		_sync_pause()
-	var speaking := _speech.playing and not _speech.stream_paused
+	var speaking := _speech.playing and not _speech.stream_paused and GameSettings.voice_volume > 0.0
 	var music_target := -14.0 if speaking else -7.0 if is_paused else -2.0 if _in_game else 0.0
 	_music.volume_db = move_toward(_music.volume_db, music_target, delta * (80.0 if speaking else 16.0))
 	var ambient_target := -16.0 if speaking else -7.0 if _in_game else -11.0
@@ -104,8 +104,9 @@ func stop_movement() -> void:
 		voice.stop()
 
 
-func _allowed(gameplay: bool) -> bool:
-	return not _backgrounded and GameSettings.sound_volume > 0.0 and (not gameplay or (_in_game and not get_tree().paused))
+func _allowed(gameplay: bool, for_speech: bool = false) -> bool:
+	var volume: float = GameSettings.voice_volume if for_speech else GameSettings.sound_volume
+	return not _backgrounded and volume > 0.0 and (not gameplay or (_in_game and not get_tree().paused))
 
 
 func _start(kind: StringName, voice: AudioStreamPlayer, stream: AudioStream, gain_db: float, pitch: float) -> void:
@@ -201,13 +202,13 @@ func _exit_tree() -> void:
 
 
 func play_word(id: String, gameplay: bool = true) -> void:
-	if not _allowed(gameplay) or not SPEECH_BANK.CLIPS.has(id):
+	if not _allowed(gameplay, true) or not SPEECH_BANK.CLIPS.has(id):
 		return
 	_play_pronunciation(SPEECH_BANK.CLIPS[id])
 
 
 func play_sentence(id: String, gameplay: bool = true) -> void:
-	if not _allowed(gameplay) or not SPEECH_BANK.CLIPS.has(id): return
+	if not _allowed(gameplay, true) or not SPEECH_BANK.CLIPS.has(id): return
 	# Cache only recordings actually used; do not load 100 extra streams when
 	# the loader closes or an ordinary word lesson starts.
 	if not _sentence_clips.has(id):
