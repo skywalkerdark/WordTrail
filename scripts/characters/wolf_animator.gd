@@ -1,9 +1,12 @@
 extends "res://scripts/characters/fox_animator.gd"
-## Native fantasy-wolf clips; Idle01 supplies the search pose above walking legs.
+## Native fantasy-wolf clips; moving search keeps the gait and borrows only
+## Idle01 neck/head pitch. A blocked search plays the complete original Idle01.
 ## Sampling in the controller's physics tick keeps pause, distance and IK in sync.
 var _clips: Dictionary = {}
 var _clip_tracks: Dictionary = {}
-var _upper_body: Array[int] = []
+var _bone_parents: Array[int] = []
+var _sniff_reference: Array[Transform3D] = []
+var _search_walk_weight := 0.0
 var _idle_pose: Array[Transform3D] = []
 var _walk_pose: Array[Transform3D] = []
 var _run_pose: Array[Transform3D] = []
@@ -27,9 +30,7 @@ func _ready() -> void:
 	for i in range(_skeleton.get_bone_count()):
 		_base_poses.append(_skeleton.get_bone_rest(i))
 		_bones[_skeleton.get_bone_name(i)] = i
-		var name_value := _skeleton.get_bone_name(i)
-		if name_value.begins_with("spine_") or name_value.begins_with("neck_") or name_value.begins_with("head_") or name_value.begins_with("ear_") or name_value.begins_with("tail_") or name_value.begins_with("eye") or name_value.begins_with("jaw_") or name_value.begins_with("nose_") or name_value.begins_with("tongue_"):
-			_upper_body.append(i)
+		_bone_parents.append(_skeleton.get_bone_parent(i))
 	var aliases := {"root": "_rootJoint", "spine": "spine_01_03", "chest": "spine_03_05", "neck": "neck_01_018", "head": "head_019", "nose": "nose_030", "tail": "tail_01_032"}
 	for alias in aliases: _bones[alias] = _bones[aliases[alias]]
 	for name_value in ["idle", "walk", "run", "Idle01"]:
@@ -48,6 +49,7 @@ func _ready() -> void:
 	_run_pose = _base_poses.duplicate()
 	_search_pose = _base_poses.duplicate()
 	_sample("idle", 0.0, _idle_pose)
+	_sniff_reference = _global_poses(_idle_pose)
 	_apply_pose(_idle_pose)
 	_last_pose = _idle_pose.duplicate()
 	# Preserve the complete original paw chains, including fingers and long hocks.
@@ -109,23 +111,28 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 	if celebrating and grounded: state = &"celebrate"
 	if grounded:
 		var direction := -1.0 if not sniffing and _actor.global_basis.z.dot(displacement) > delta * 0.05 else 1.0
-		gait_phase = fposmod(gait_phase + direction * (distance + absf(yaw_delta) * 0.24) / lerpf(walk_stride, run_stride, _run_weight), 1.0)
+		# On a curve, distance already includes the travelled arc. Counting the
+		# turn again makes the feet hurry and slide underneath a slow search.
+		var turn_distance := absf(yaw_delta) * 0.24 if not moving and not sniffing else 0.0
+		gait_phase = fposmod(gait_phase + direction * (distance + turn_distance) / lerpf(walk_stride, run_stride, _run_weight), 1.0)
 	_sample("idle", fposmod(_idle_clock, _clips.idle.length), _idle_pose)
 	_sample("walk", gait_phase * _clips.walk.length, _walk_pose)
 	_sample("run", gait_phase * _clips.run.length, _run_pose)
-	# Play the complete source Idle01 over the ten-second search. Keep walking
-	# legs underneath it, rather than dragging the source's stationary paws.
+	# Retime Idle01 to the ten-second search. At rest use its complete pose;
+	# during locomotion keep the authored walk and layer only head/neck pitch.
 	var bored := 1.0 if idle_time > idle_delay else 0.0
 	var search_blend := maxf(_sniff_weight, bored)
+	_search_walk_weight = move_toward(_search_walk_weight, 1.0 if sniffing and moving else 0.0, delta * 7.0)
 	_search_time = _sniff_clock * _clips.Idle01.length if _sniff_weight > 0.0 else fposmod(maxf(idle_time - idle_delay, 0.0), _clips.Idle01.length)
 	_sample("Idle01", _search_time, _search_pose)
 	var smoothing := 1.0 - exp(-22.0 * delta)
 	for i in range(_base_poses.size()):
 		var motion := _walk_pose[i].interpolate_with(_run_pose[i], _run_weight)
 		var pose := _idle_pose[i].interpolate_with(motion, movement_weight)
-		# At rest use the complete authored sniff, including its paw adjustments.
-		# While walking, leave pelvis and legs to the locomotion clip.
-		var sniff_blend := search_blend if _upper_body.has(i) else search_blend * (1.0 - movement_weight)
+		# The stationary pose also moves the torso and shoulder parents. Mixing
+		# it above walking legs lifts the front paws by half a metre. Only use
+		# the full authored pose when there is no actual search locomotion.
+		var sniff_blend := search_blend * (1.0 - _search_walk_weight)
 		pose = pose.interpolate_with(_search_pose[i], sniff_blend)
 		# Smooth start/stop and cancellation without an AnimationPlayer also
 		# writing the same skeleton later in the frame.
@@ -133,9 +140,38 @@ func update_animation(delta: float, displacement: Vector3, yaw_delta: float,
 		_skeleton.set_bone_pose(i, pose)
 		_last_pose[i] = pose
 	_apply_ground_and_jump(delta, jump_preparation, grounded)
+	_apply_moving_sniff()
 	if celebrating and grounded: _animate_celebration()
 	_update_paws(grounded, moving)
 	_last_position = _actor.global_position
+
+func _global_poses(pose: Array[Transform3D]) -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	result.resize(pose.size())
+	for i in range(pose.size()):
+		var parent := _bone_parents[i]
+		result[i] = result[parent] * pose[i] if parent >= 0 else pose[i]
+	return result
+
+func _apply_moving_sniff() -> void:
+	if _search_walk_weight < 0.001: return
+	var source := _global_poses(_search_pose)
+	# Save both targets before moving the neck, so its pitch is not applied to
+	# the head a second time. Extract model-X twist, discarding source yaw/roll:
+	# its side-to-side sweep otherwise points outside a clockwise search circle.
+	var targets: Array[Quaternion] = []
+	for name_value in ["neck", "head"]:
+		var bone: int = _bones[name_value]
+		var base := _sniff_reference[bone].basis.orthonormalized().get_rotation_quaternion()
+		var from_source := source[bone].basis.orthonormalized().get_rotation_quaternion()
+		var difference := from_source * base.inverse()
+		var pitch := wrapf(2.0 * atan2(difference.x, difference.w), -PI, PI)
+		pitch = clampf(pitch, -0.08, 1.1 if name_value == "neck" else 1.25)
+		var current := _skeleton.get_bone_global_pose(bone).basis.orthonormalized().get_rotation_quaternion()
+		var down := _surface_rotation * Quaternion(Vector3.RIGHT, pitch) * _surface_rotation.inverse()
+		targets.append(current.slerp(down * current, _search_walk_weight))
+	_set_global_rotation(_bones.neck, targets[0])
+	_set_global_rotation(_bones.head, targets[1])
 
 func _apply_ground_and_jump(delta: float, preparation: float, grounded: bool) -> void:
 	var normal := Vector3.UP
