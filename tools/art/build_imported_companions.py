@@ -84,6 +84,11 @@ def make_shadow_proxy(skin,rig,weights,names,height):
 
 
 def build(key):
+    if key == 'wolf':
+        # Never overwrite the approved native wolf with the archived static rig.
+        import runpy
+        runpy.run_path(str(ROOT/'tools/art/build_fantasy_wolf.py'))['build']()
+        return
     cfg = PROFILES[key]
     out = ROOT/'assets/models/companions'/key
     source = out/cfg.get('prepared_source', 'source/'+key+'_original.glb')

@@ -2,7 +2,7 @@ extends RefCounted
 ## Prices are integer cents, like the earned course wallet. Fox is the free starter.
 const STARTER := "fox"
 # Keep the full registry for old inventories and retained model assets.
-const AVAILABLE_IDS := ["fox", "rabbit", "fawn", "stag", "arctic_fox", "pink_rabbit", "moon_rabbit", "moon_fawn", "golden_stag"]
+const AVAILABLE_IDS := ["fox", "rabbit", "fawn", "stag", "arctic_fox", "pink_rabbit", "moon_rabbit", "moon_fawn", "golden_stag", "wolf"]
 const ENTRIES := [
 	{"id": "fox", "name": "Лисичка", "price": 0, "scale": 3.0},
 	{"id": "arctic_fox", "name": "Песець", "price": 0, "scale": 3.0, "fox_rig": true},
@@ -19,7 +19,7 @@ const ENTRIES := [
 	{"id": "mouflon", "name": "Муфлон", "price": 5000, "scale": 1.0, "imported": true},
 	{"id": "squirrel", "name": "Білочка", "price": 3500, "scale": 0.9},
 	{"id": "capybara", "name": "Капібара", "price": 4500, "scale": 1.1},
-	{"id": "wolf", "name": "Вовченя", "price": 5500, "scale": 1.0, "imported": true},
+	{"id": "wolf", "name": "Вовченя", "price": 5500, "scale": 1.0, "imported": true, "native_wolf_rig": true},
 	{"id": "bear_cub", "name": "Ведмежатко", "price": 6500, "scale": 1.0},
 	{"id": "monkey", "name": "Мавпеня", "price": 7500, "scale": 0.95},
 	{"id": "panda", "name": "Панденя", "price": 8500, "scale": 1.0},

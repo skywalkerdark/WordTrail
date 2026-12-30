@@ -1,7 +1,27 @@
 # Модели животных WordTrail
 
+В 2.22.0 `wolf` снова доступен в магазине и для игры. Вместо прежней статической
+модели он использует предоставленный `fantasy_wolf_animation.glb`.
+Источник для пересборки: `companions/wolf/source/fantasy_wolf_animation.glb`;
+команда: `python tools/art/build_fantasy_wolf.py`. Скрипт меняет только внешний
+масштаб единиц: геометрия, UV, веса, 48 суставов, текстура и все восемь анимаций
+сохранены. Старый `wolf_original.glb` и `.blend` остаются архивными исходниками.
+`build_imported_companions.py` также вызывает новый сборщик для `wolf`.
+
+Лицензия нового волка: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Автор по данным пользователя: [blam](https://sketchfab.com/Blam577895).
+Внутри предоставленного GLB указан [hino](https://sketchfab.com/Slava251114),
+источник — [fantasy wolf animation](https://sketchfab.com/3d-models/fantasy-wolf-animation-11c6c9eb79d940ce90aa32cc420ca22c).
+Обе атрибуции сохранены в документации, `model-info.json` и окне авторов магазина:
+подтвердить связь авторов по доступной странице не удалось.
+Анимации из `gray_wolf_northwestern_wolf_rigged_animated.glb` не используются.
+Игра сочетает верхнюю часть `Idle01` с родным шаговым циклом; корневое перемещение
+и поворот выполняет существующий контроллер, включая круг поиска.
+
+
 Полный реестр моделей и цены: `data/characters/companion_catalog.gd`.
-С 2.14.0 в магазине доступны `fox`, `arctic_fox`, `rabbit`, `pink_rabbit`, `fawn`, `stag`, `golden_stag`
+В магазине доступны `fox`, `rabbit`, `fawn`, `stag`, `arctic_fox`, `pink_rabbit`,
+`moon_rabbit`, `moon_fawn`, `golden_stag`, `wolf`
 (список `AVAILABLE_IDS`). Все остальные модели сохранены как ресурсы,
 их карточки, покупка и выбор отключены.
 Лисичка остаётся бесплатным стартовым персонажем; её исходная модель и анимации
@@ -22,7 +42,7 @@
 | Муфлон | mouflon | `companions/mouflon/mouflon.glb` | wild-sheep-animal-3d-model-free.zip |
 | Білочка | squirrel | `companions/squirrel/squirrel.glb` | Локальная модель Blender |
 | Капібара | capybara | `companions/capybara/capybara.glb` | Локальная модель Blender |
-| Вовченя | wolf | `companions/wolf/wolf.glb` | Новая пятнистая фэнтезийная модель из midium-poly-wolf-animal-3d-model-free.zip |
+| Вовченя | wolf | `companions/wolf/wolf.glb` | Предоставленный fantasy_wolf_animation.glb, родные клипы; CC BY 4.0 |
 | Ведмежатко | bear_cub | `companions/bear_cub/bear_cub.glb` | Локальная модель Blender |
 | Мавпеня | monkey | `companions/monkey/monkey.glb` | Локальная модель Blender |
 | Панденя | panda | `companions/panda/panda.glb` | Локальная модель Blender |
@@ -30,7 +50,7 @@
 
 ## Структура новых импортов
 
-Для `fawn`, `doe`, `stag`, `rat`, `mouflon`, `wolf`:
+Для `fawn`, `doe`, `stag`, `rat`, `mouflon` (и архивного волка):
 
 - `<id>.glb` — игровой скелет, скин, встроенные текстуры и нейтральный `Idle`.
 - `<id>_albedo.jpg`, дополнительные карты PNG и `.import` — извлечённые Godot текстуры.
@@ -49,7 +69,7 @@
 исходная привязка хранится в `rat/source/rat_seated_reference.blend`;
 `tools/art/repose_rat.py` создаёт `rat_quadruped_base.glb` перед основной сборкой.
 Перенос сохраняет текстуру и UV; сведения о преобразовании — `repose-info.json`.
-У волка выпрямлена ось шеи/корпуса и добавлен замкнутый `WolfShadowProxy`
+У архивного волка была выпрямлена ось шеи/корпуса и добавлен замкнутый `WolfShadowProxy`
 (~10 тысяч треугольников). Импортёр `animal_post_import.gd` оставляет оболочке
 только отбрасывание тени, а видимой шерсти отключает его. В импортированном
 скелете волка Godot добавляет служебную `neutral_bone` к 22 анатомическим костям.

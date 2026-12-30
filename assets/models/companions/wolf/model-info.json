@@ -1,169 +1,95 @@
 {
   "id": "wolf",
-  "generation": "rigged_user_import",
-  "source": "source/wolf_original.glb",
-  "source_sha256": "d0f70021bc182707f67f66a99f06bda4c9d6e0701832b68288b146e60a463de8",
-  "upload": "midium-poly-wolf-animal-3d-model-free.zip",
-  "upload_glb_sha256": "e4dc8497dcd2a4003d79fedc686167696dc0205cec7d2cd5b0a49618d79d67f6",
+  "generation": "native_animated_fantasy_wolf",
+  "source": "source/fantasy_wolf_animation.glb",
+  "source_sha256": "a2672c6bd3da521b68aa23aff556b4c05694c10ad24cafefe80d6515e78ea922",
+  "generator": "tools/art/build_fantasy_wolf.py",
   "credit": {
-    "source": "User-provided model; the user confirmed the same author and license as the supplied Stag model.",
-    "author": "iRahulRajput",
-    "author_url": "https://sketchfab.com/rt699448",
+    "author": "blam",
+    "author_url": "https://sketchfab.com/Blam577895",
+    "attribution_basis": "Author and CC BY 4.0 supplied by the user.",
     "license": "CC-BY-4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
-    "changes": "Normalized scale/orientation, reduced textures, aligned geometry, fitted skeleton and procedural animations."
+    "embedded_metadata": {
+      "author": "hino (https://sketchfab.com/Slava251114)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/fantasy-wolf-animation-11c6c9eb79d940ce90aa32cc420ca22c",
+      "title": "fantasy wolf animation"
+    },
+    "changes": "Unit wrapper rescaled; original mesh, skeleton, texture and all eight clips preserved. Runtime blends Idle01 sniff upper body with walking legs."
   },
-  "generator": "tools/art/build_imported_companions.py",
-  "triangles_original": 335259,
-  "triangles": 35000,
+  "triangles": 3176,
+  "bone_count": 48,
   "bones": [
-    "root",
-    "spine",
-    "chest",
-    "neck",
-    "head",
-    "ear_base.L",
-    "ear_tip.L",
-    "ear_base.R",
-    "ear_tip.R",
-    "front_upper.L",
-    "front_shin.L",
-    "front_foot.L",
-    "front_upper.R",
-    "front_shin.R",
-    "front_foot.R",
-    "tail",
-    "hind_thigh.L",
-    "hind_shin.L",
-    "hind_foot.L",
-    "hind_thigh.R",
-    "hind_shin.R",
-    "hind_foot.R"
-  ],
-  "max_weights_per_vertex": 4,
-  "weight_sum_error": 3.3306690738754696e-16,
-  "dimensions_blender_metres": [
-    0.9864576458930969,
-    2.101252555847168,
-    1.4037322998046875
+    "_rootJoint",
+    "Root_01",
+    "pelvis_02",
+    "spine_01_03",
+    "spine_02_04",
+    "spine_03_05",
+    "clavicle_L_06",
+    "upperarm_L_07",
+    "lowerarm_L_08",
+    "hand_L_09",
+    "fingers_01_L_010",
+    "fingers_02_L_011",
+    "clavicle_R_012",
+    "upperarm_R_013",
+    "lowerarm_R_014",
+    "hand_R_015",
+    "fingers_01_R_016",
+    "fingers_02_R_017",
+    "neck_01_018",
+    "head_019",
+    "ear_01_L_020",
+    "ear_02_L_021",
+    "ear_01_R_022",
+    "ear_02_R_023",
+    "eye_L_024",
+    "eye_R_025",
+    "eyelid_lower_L_026",
+    "eyelid_lower_R_027",
+    "eyelid_upper_L_028",
+    "eyelid_upper_R_029",
+    "jaw_00",
+    "nose_030",
+    "tongue_031",
+    "tail_01_032",
+    "tail_02_033",
+    "tail_03_034",
+    "tail_04_035",
+    "tail_05_036",
+    "thigh_L_037",
+    "cafl_L_038",
+    "foot_L_039",
+    "ball_L_040",
+    "Toe_L_041",
+    "thigh_R_042",
+    "cafl_R_043",
+    "foot_R_044",
+    "ball_R_045",
+    "Toe_R_046"
   ],
   "nose_reference_godot": [
     0.0,
-    0.8959999999999999,
-    0.952
+    1.440383,
+    1.478901
   ],
-  "feet_blender_normalized": [
-    [
-      0.14946176938579417,
-      -0.31151449950681076,
-      0.05
-    ],
-    [
-      -0.2538086045312824,
-      -0.2923720190506541,
-      0.05
-    ],
-    [
-      0.25879972779238725,
-      0.31839771109522996,
-      0.05
-    ],
-    [
-      -0.2110243881478948,
-      0.4438721829456777,
-      0.05
-    ]
+  "animations": [
+    "idle",
+    "walk",
+    "run",
+    "Idle01",
+    "hit",
+    "attack",
+    "Attack01",
+    "Death"
   ],
-  "alignment": {
-    "body": [
-      -30,
-      0.09,
-      0.16
-    ],
-    "head": [
-      0,
-      -0.25,
-      -0.469
-    ],
-    "neck_blend_y": [
-      -0.1,
-      -0.4
-    ]
-  },
-  "centerline": [
-    [
-      -0.7,
-      0.007
-    ],
-    [
-      -0.5,
-      0.004
-    ],
-    [
-      -0.35,
-      -0.048
-    ],
-    [
-      -0.2,
-      -0.093
-    ],
-    [
-      0,
-      -0.1
-    ],
-    [
-      0.2,
-      -0.042
-    ],
-    [
-      0.4,
-      -0.002
-    ],
-    [
-      0.7,
-      0
-    ]
+  "dimensions_metres": [
+    0.748623,
+    1.420145,
+    2.544323
   ],
-  "tail_segments": 1,
-  "textures": [
-    {
-      "name": "albedo",
-      "original_size": [
-        8192,
-        8192
-      ],
-      "size": [
-        2048,
-        2048
-      ]
-    },
-    {
-      "name": "roughness",
-      "original_size": [
-        4096,
-        4096
-      ],
-      "size": [
-        1024,
-        1024
-      ]
-    },
-    {
-      "name": "normal",
-      "original_size": [
-        4096,
-        4096
-      ],
-      "size": [
-        1024,
-        1024
-      ]
-    }
-  ],
-  "animation": "Neutral Idle; anatomical runtime IK for gameplay.",
-  "shadow_proxy": {
-    "triangles": 10064,
-    "watertight": true,
-    "rendering": "Shadow-only closed skinned envelope; visible fur casts no shadow."
-  }
+  "animation_data_preserved": true,
+  "binary_payload_sha256": "b8b335ad2b946ea70654e9ade7c9c0ecc85067442a31edf6f71f7641c55fed4e"
 }

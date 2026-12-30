@@ -90,11 +90,11 @@ func _ready() -> void:
 	credits.alignment = BoxContainer.ALIGNMENT_CENTER
 	credits.add_theme_constant_override("separation", 12)
 	column.add_child(credits)
-	credits.add_child(UI.label("Реалістичні моделі: iRahulRajput ·", 15, Color("c3d5b6")))
+	credits.add_child(UI.label("Автори моделей ·", 15, Color("c3d5b6")))
 	var author := LinkButton.new()
 	author.text = "CC BY 4.0 · Автор і ліцензія"
 	author.add_theme_font_size_override("font_size", 15)
-	author.tooltip_text = "Модель нормалізовано, текстури зменшено, додано скелет та ігрові анімації."
+	author.tooltip_text = "Джерела моделей, автори, ліцензії та зміни WordTrail."
 	credits.add_child(author)
 	author.pressed.connect(_show_model_credits)
 	_build_confirmation()
@@ -345,9 +345,12 @@ func go_back() -> void:
 func _show_model_credits() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Автори моделей"
-	dialog.dialog_text = "Реалістичні моделі тварин — iRahulRajput\nОленятко, олень, кролик і кольорові варіанти.\n\nCC BY 4.0 — creativecommons.org/licenses/by/4.0/\nАвтор: sketchfab.com/rt699448\n\nЗміни WordTrail: масштаб і напрямок, текстури,\nскелети, прив’язка шкіри, анімації, забарвлення та сяйво."
-	dialog.add_button("Сторінка автора", false, "source")
-	dialog.custom_action.connect(func(_action): OS.shell_open("https://sketchfab.com/rt699448"))
+	dialog.dialog_text = "Тварини: iRahulRajput · sketchfab.com/rt699448\nВовк «fantasy wolf animation»: blam\nsketchfab.com/Blam577895 (за даними постачальника)\nМетадані GLB: hino · sketchfab.com/Slava251114\n\nCC BY 4.0 · creativecommons.org/licenses/by/4.0/\nВовк: масштаб, поєднання рідних анімацій.\nІнші моделі: текстури, скелет, анімації та забарвлення."
+	dialog.add_button("iRahulRajput", false, "source")
+	dialog.add_button("blam", false, "wolf")
+	dialog.add_button("Джерело вовка", false, "wolf_model")
+	var sources := {"source": "https://sketchfab.com/rt699448", "wolf": "https://sketchfab.com/Blam577895", "wolf_model": "https://sketchfab.com/3d-models/fantasy-wolf-animation-11c6c9eb79d940ce90aa32cc420ca22c"}
+	dialog.custom_action.connect(func(action): OS.shell_open(sources[action]))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)

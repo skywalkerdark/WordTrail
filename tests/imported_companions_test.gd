@@ -60,7 +60,7 @@ func run() -> void:
 		var animator = actor.fox_animator
 		var skeleton: Skeleton3D = animator._skeleton
 		var mesh: MeshInstance3D = animator._model.find_children("*", "MeshInstance3D", true, false)[0]
-		check(skeleton.get_bone_count() == {"rat": 29, "wolf": 23}.get(id, 22) and mesh.skin != null, "Imported skin must use the complete anatomical rig: " + id)
+		check(skeleton.get_bone_count() == {"rat": 29, "wolf": 48}.get(id, 22) and mesh.skin != null, "Imported skin must use the complete anatomical rig: " + id)
 		var arrays := mesh.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]

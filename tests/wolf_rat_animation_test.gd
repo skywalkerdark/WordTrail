@@ -2,37 +2,17 @@ extends "res://tests/imported_companions_test.gd"
 ## Regression checks on rendered skin, not just bone rotations.
 
 func wolf_shape_and_shadow(model: Node3D, skeleton: Skeleton3D) -> void:
-	var proxy := model.find_child("WolfShadowProxy", true, false) as MeshInstance3D
-	check(proxy != null and proxy.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "Wolf needs an invisible shadow-only closed envelope.")
-	if proxy == null: return
-	var fur: MeshInstance3D
-	for mesh in model.find_children("*", "MeshInstance3D", true, false):
-		if mesh != proxy: fur = mesh
-	check(fur.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Open fur surfaces must not puncture the body shadow.")
-	check(proxy.skin != null and proxy.get_node(proxy.skeleton) == skeleton, "The shadow must animate on the same skeleton as the visible wolf.")
-	var faces := proxy.mesh.get_faces()
-	check(faces.size() / 3 <= 12000, "The closed shadow needs a bounded mobile triangle budget.")
-	var edges := {}
-	for i in range(0, faces.size(), 3):
-		for j in range(3):
-			var a := Vector3i((faces[i + j] * 100000.0).round())
-			var b := Vector3i((faces[i + (j + 1) % 3] * 100000.0).round())
-			var key := str(a) + ":" + str(b) if a < b else str(b) + ":" + str(a)
-			edges[key] = edges.get(key, 0) + 1
-	var closed := true
-	for count in edges.values(): closed = closed and count == 2
-	check(closed, "The actual exported shadow geometry must have no boundary holes.")
-	var vertices: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var max_offset := 0.0
-	for section in [-0.65, -0.5, -0.35, -0.2, 0.0, 0.2, 0.4]:
-		var slice: Array[float] = []
-		for p in vertices:
-			if absf(p.z + section * 1.4) < 0.045 * 1.4 and p.y > 0.4 * 1.4 and p.y < 0.8 * 1.4: slice.append(p.x)
-		slice.sort()
-		check(slice.size() > 30, "Wolf's real torso/head surface must be present at every measured section.")
-		if slice.size() > 30:
-			max_offset = maxf(max_offset, absf((slice[int(slice.size() * 0.05)] + slice[int(slice.size() * 0.95)]) * 0.5))
-	check(max_offset < 0.03, "The wolf's actual head, neck and torso must share a straight centreline: %.4f m" % max_offset)
+	# The new low-poly wolf uses a single opaque body instead of open fur cards.
+	# It can cast its own solid silhouette without the archived shadow envelope.
+	var meshes := model.find_children("*", "MeshInstance3D", true, false)
+	check(meshes.size() == 1, "The native wolf needs one lightweight skinned mesh.")
+	for mesh in meshes:
+		var material := mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		check(mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON and material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "The wolf must cast an opaque body shadow.")
+		check(mesh.skin != null and mesh.get_node(mesh.skeleton) == skeleton and mesh.mesh.get_faces().size() / 3 == 3176, "Keep the native skinned body and mobile geometry budget.")
+	var head := skeleton.get_bone_global_rest(skeleton.find_bone("head_019")).origin
+	var neck := skeleton.get_bone_global_rest(skeleton.find_bone("neck_01_018")).origin
+	check(absf(head.x) < 0.001 and absf(neck.x) < 0.001 and head.z > neck.z, "The rest head and neck must face straight along the model's +Z axis.")
 
 func tail_angle(mesh: MeshInstance3D, skeleton: Skeleton3D, points: Array[int]) -> float:
 	var a := skin_point(mesh, skeleton, points[0])
