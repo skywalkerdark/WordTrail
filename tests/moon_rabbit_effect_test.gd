@@ -6,6 +6,8 @@ var failures := 0
 
 func subject_id() -> String: return "moon_rabbit"
 func aura_name() -> String: return "MoonRabbitAura"
+func ear_motion_axis() -> Vector3: return Vector3.RIGHT
+func attachment_bones() -> Array[String]: return ["tail", "ear_tip.L", "ear_tip.R"]
 func check_effect_colors(aura: Node3D) -> void:
 	var near_color: Vector3 = aura._trail_ribbons[0].material_override.get_shader_parameter("near_color")
 	check(near_color.z > near_color.x and near_color.z > near_color.y, "Rabbit ribbons must retain their blue colour.")
@@ -34,9 +36,11 @@ func run() -> void:
 	model.free()
 	for voice in root.get_node("GameAudio").get_children():
 		if voice is AudioStreamPlayer:
+			voice.stream_paused = false
 			voice.stop()
 			voice.stream = null
-	await process_frame
+	OS.delay_msec(80)
+	for i in range(8): await process_frame
 	print("SPECTRAL EFFECT TESTS (%s): %d checks, %d failures" % [subject_id(), checks, failures])
 	quit(1 if failures else 0)
 
@@ -92,7 +96,7 @@ func check_travel(aura: Node3D, lane: int) -> void:
 func check_attachments(aura: Node3D) -> void:
 	var skeleton: Skeleton3D = aura._trail_anchors[0].get_parent()
 	for lane in range(3):
-		var bone_name: String = ["tail", "ear_tip.L", "ear_tip.R"][lane]
+		var bone_name: String = attachment_bones()[lane]
 		check(aura._trail_anchors[lane].bone_name == bone_name,
 			"Ribbons must attach independently to the tail and both ear bones.")
 		check(aura._trail_origins[lane].get_parent() == aura._trail_anchors[lane],
@@ -102,8 +106,8 @@ func check_attachments(aura: Node3D) -> void:
 	var tail_before: Vector3 = aura._trail_origins[0].global_position
 	var ear_before: Vector3 = aura._trail_origins[1].global_position
 	var other_ear_before: Vector3 = aura._trail_origins[2].global_position
-	var bone := skeleton.find_bone("ear_tip.L")
-	skeleton.set_bone_pose_rotation(bone, Quaternion(Vector3.RIGHT, 0.5))
+	var bone := skeleton.find_bone(attachment_bones()[1])
+	skeleton.set_bone_pose_rotation(bone, Quaternion(ear_motion_axis(), 0.5))
 	await process_frame
 	await process_frame
 	check(aura._trail_origins[1].global_position.distance_to(ear_before) > 0.02,

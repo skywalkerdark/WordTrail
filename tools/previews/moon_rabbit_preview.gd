@@ -51,19 +51,21 @@ func run() -> void:
 	settings.storage_path = "res://.godot/verification/moon-rabbit-preview.cfg"
 	settings.set_option("music_volume", 0.0)
 	settings.set_option("sound_volume", 0.0)
+	settings.set_option("voice_volume", 0.0)
 	var course = root.get_node("CourseProgress")
 	course.persist_enabled = false
 	course.reset_all()
 	root.get_node("GameProgress").persist_enabled = false
 	var companions: Array[String] = []
-	for id in ["moon_rabbit", "moon_fawn", "golden_stag"]:
+	for id in ["moon_rabbit", "moon_fawn", "golden_stag", "moon_wolf"]:
 		if OS.get_cmdline_user_args().has(id): companions.append(id)
 	if companions.is_empty(): companions.append("moon_rabbit")
 	for id in companions:
 		_companion_id = id
-		_focus_height = 1.0 if id == "golden_stag" else 0.75 if id == "moon_fawn" else 0.55
-		_camera_scale = 1.55 if id == "golden_stag" else 1.25 if id == "moon_fawn" else 1.0
+		_focus_height = 0.85 if id == "moon_wolf" else 1.0 if id == "golden_stag" else 0.75 if id == "moon_fawn" else 0.55
+		_camera_scale = 1.30 if id == "moon_wolf" else 1.55 if id == "golden_stag" else 1.25 if id == "moon_fawn" else 1.0
 		course.purchase_companion(id)
+		course.select_companion(id)
 		var selected_stages: Array[String] = []
 		for stage in ["dark", "woodland", "meadow"]:
 			if OS.get_cmdline_user_args().has("--" + stage): selected_stages.append(stage)
@@ -115,8 +117,10 @@ func run() -> void:
 			for i in range(8): await process_frame
 	for voice in root.get_node("GameAudio").get_children():
 		if voice is AudioStreamPlayer:
+			voice.stream_paused = false
 			voice.stop()
 			voice.stream = null
+	OS.delay_msec(80)
 	for i in range(8): await process_frame
 	print("COMPANION EFFECT PREVIEW: dark, woodland and meadow captures in .godot/verification")
 	quit()

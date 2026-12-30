@@ -1,5 +1,15 @@
 # Модели животных WordTrail
 
+В 2.23.0 добавлен `moon_wolf` — отдельный спектральный вариант текущего `wolf`.
+Сборщик `python tools/art/build_moon_wolf.py` сохраняет геометрию, UV, веса,
+48 суставов и восемь родных клипов. Общая текстура — `companions/wolf/wolf_0.png`;
+отдельный материал добавляет прозрачность, серебристо-голубое сияние и светлые глаза.
+Пять искорок и три втягивающихся шлейфа привязаны к спине, хвосту и ушам без
+дополнительных источников света. В магазине используется готовый PNG-портрет.
+Это производная того же CC BY 4.0 волка: сведения о blam, встроенной атрибуции
+hino, лицензии и изменениях сохранены в `companions/moon_wolf/model-info.json`
+и общих авторских сведениях ниже. Оригинальный `wolf.glb` не изменён.
+
 В 2.22.0 `wolf` снова доступен в магазине и для игры. Вместо прежней статической
 модели он использует предоставленный `fantasy_wolf_animation.glb`.
 Источник для пересборки: `companions/wolf/source/fantasy_wolf_animation.glb`;
@@ -15,13 +25,13 @@
 Обе атрибуции сохранены в документации, `model-info.json` и окне авторов магазина:
 подтвердить связь авторов по доступной странице не удалось.
 Анимации из `gray_wolf_northwestern_wolf_rigged_animated.glb` не используются.
-Игра сочетает верхнюю часть `Idle01` с родным шаговым циклом; корневое перемещение
+Игра сочетает наклон шеи и головы из `Idle01` с родным шаговым циклом; корневое перемещение
 и поворот выполняет существующий контроллер, включая круг поиска.
 
 
 Полный реестр моделей и цены: `data/characters/companion_catalog.gd`.
 В магазине доступны `fox`, `rabbit`, `fawn`, `stag`, `arctic_fox`, `pink_rabbit`,
-`moon_rabbit`, `moon_fawn`, `golden_stag`, `wolf`
+`moon_rabbit`, `moon_fawn`, `golden_stag`, `wolf`, `moon_wolf`
 (список `AVAILABLE_IDS`). Все остальные модели сохранены как ресурсы,
 их карточки, покупка и выбор отключены.
 Лисичка остаётся бесплатным стартовым персонажем; её исходная модель и анимации
@@ -43,6 +53,7 @@
 | Білочка | squirrel | `companions/squirrel/squirrel.glb` | Локальная модель Blender |
 | Капібара | capybara | `companions/capybara/capybara.glb` | Локальная модель Blender |
 | Вовченя | wolf | `companions/wolf/wolf.glb` | Предоставленный fantasy_wolf_animation.glb, родные клипы; CC BY 4.0 |
+| Місячний вовк | moon_wolf | `companions/moon_wolf/moon_wolf.glb` + `moon_wolf_coat.gdshader` | Отдельная призрачная производная текущего волка, общая текстура и родные анимации; CC BY 4.0 |
 | Ведмежатко | bear_cub | `companions/bear_cub/bear_cub.glb` | Локальная модель Blender |
 | Мавпеня | monkey | `companions/monkey/monkey.glb` | Локальная модель Blender |
 | Панденя | panda | `companions/panda/panda.glb` | Локальная модель Blender |

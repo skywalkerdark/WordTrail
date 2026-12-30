@@ -1,6 +1,11 @@
 extends "res://tests/imported_companions_test.gd"
 ## Exercise the native skin and the real controller/tracker together.
 
+func subject_id() -> String: return "wolf"
+
+func check_source_asset(source: Dictionary, active: Dictionary) -> void:
+	check(source.animations == active.animations and source.meshes == active.meshes and source.skins == active.skins, "Preserve every original animation, mesh accessor and skin binding.")
+
 func glb_document(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	file.seek(12)
@@ -120,12 +125,12 @@ func run() -> void:
 	root.get_node("GameProgress").persist_enabled = false
 	root.get_node("GameProgress")._resume = {}
 	course.reset_all()
-	check(course.shop_test_access_enabled and CATALOG.is_available("wolf") and course.owns_companion("wolf"), "The native wolf must be test-opened in the shop.")
+	check(course.shop_test_access_enabled and CATALOG.is_available(subject_id()) and course.owns_companion(subject_id()), "The native wolf must be test-opened in the shop.")
 	var balance: int = course.profile.wallet
-	check(course.select_companion("wolf") and course.profile.wallet == balance, "Selecting the test wolf must be free.")
+	check(course.select_companion(subject_id()) and course.profile.wallet == balance, "Selecting the test wolf must be free.")
 	var source := glb_document("res://assets/models/companions/wolf/source/fantasy_wolf_animation.glb")
-	var active := glb_document(CATALOG.model_path("wolf"))
-	check(source.animations == active.animations and source.meshes == active.meshes and source.skins == active.skins, "Preserve every original animation, mesh accessor and skin binding.")
+	var active := glb_document(CATALOG.model_path(subject_id()))
+	check_source_asset(source, active)
 	var game = load("res://scenes/main.tscn").instantiate()
 	var world = game.get_node("World")
 	world.generation_seed = 42
@@ -139,7 +144,7 @@ func run() -> void:
 	var actor = game.player
 	var animator = actor.fox_animator
 	var skeleton: Skeleton3D = animator._skeleton
-	check(actor.character_id == "wolf" and skeleton.get_bone_count() == 48 and animator._legs.size() == 4, "The selected wolf must load its complete original rig in a real level.")
+	check(actor.character_id == subject_id() and skeleton.get_bone_count() == 48 and animator._legs.size() == 4, "The selected wolf must load its complete original rig in a real level.")
 	check(animator._clips.has("Idle01") and animator._clips.has("walk") and animator._clips.has("run") and not actor.animation_player.active, "The gameplay sampler must own the native clips without a competing mixer.")
 	var mesh: MeshInstance3D = animator._model.find_children("*", "MeshInstance3D", true, false)[0]
 	var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]

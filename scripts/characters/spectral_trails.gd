@@ -28,16 +28,19 @@ var _trail_meshes: Array[ArrayMesh] = []
 func _setup_trails(skeleton: Skeleton3D, prefix: String,
 		near_color: Vector3 = Vector3(0.42, 0.72, 1.0),
 		far_color: Vector3 = Vector3(0.58, 0.48, 0.92),
-		trail_shader: Shader = TRAIL_SHADER) -> void:
+		trail_shader: Shader = TRAIL_SHADER,
+		bone_names: Array[String] = [], tip_offsets: Array[Vector3] = []) -> void:
 	for lane in range(TRAIL_LANES):
 		var anchor := BoneAttachment3D.new()
 		anchor.name = prefix + ["TailAnchor", "LeftEarAnchor", "RightEarAnchor"][lane]
-		anchor.bone_name = TRAIL_BONES[lane]
+		anchor.bone_name = TRAIL_BONES[lane] if bone_names.is_empty() else bone_names[lane]
 		skeleton.add_child(anchor)
 		var origin := Marker3D.new()
 		origin.name = "TrailOrigin"
 		anchor.add_child(origin)
-		if lane > 0:
+		if not tip_offsets.is_empty():
+			origin.position = tip_offsets[lane]
+		elif lane > 0:
 			# These rigs split each ear into two equal segments along local Y.
 			# Attach near the tip, rather than the ear-tip bone's pivot midway up.
 			var bone := skeleton.find_bone(anchor.bone_name)

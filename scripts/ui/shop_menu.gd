@@ -345,7 +345,7 @@ func go_back() -> void:
 func _show_model_credits() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Автори моделей"
-	dialog.dialog_text = "Тварини: iRahulRajput · sketchfab.com/rt699448\nВовк «fantasy wolf animation»: blam\nsketchfab.com/Blam577895 (за даними постачальника)\nМетадані GLB: hino · sketchfab.com/Slava251114\n\nCC BY 4.0 · creativecommons.org/licenses/by/4.0/\nВовк: масштаб, поєднання рідних анімацій.\nІнші моделі: текстури, скелет, анімації та забарвлення."
+	dialog.dialog_text = "Тварини: iRahulRajput · sketchfab.com/rt699448\nВовк «fantasy wolf animation»: blam\nsketchfab.com/Blam577895 (за даними постачальника)\nМетадані GLB: hino · sketchfab.com/Slava251114\n\nCC BY 4.0 · creativecommons.org/licenses/by/4.0/\nВовки: масштаб, рідні анімації; місячний — прозорість і сяйво.\nІнші моделі: текстури, скелет, анімації та забарвлення."
 	dialog.add_button("iRahulRajput", false, "source")
 	dialog.add_button("blam", false, "wolf")
 	dialog.add_button("Джерело вовка", false, "wolf_model")
