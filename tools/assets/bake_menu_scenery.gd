@@ -32,6 +32,8 @@ func bake() -> void:
 		var world := WORLD.new()
 		world.apply_location(location.id)
 		world.generation_seed = SEED
+		# Reserve room for the menu camera and the crowns around its lens.
+		if location.id == LOCATIONS.DEFAULT: world.start_clearing_radius = 9.0
 		root.add_child(world)
 		world.generate()
 		var terrain: MeshInstance3D = world.get_node("MeadowTerrain")
@@ -48,12 +50,25 @@ func bake() -> void:
 		camera.fov = 53.0
 		camera.current = true
 		var discarded := 0
+		var multimeshes := {}
 		for node in world.get_children():
+			if node is MultiMeshInstance3D:
+				# A headless rendering server cannot read instance buffers back.
+				# Retain the generator's CPU transforms/colors instead of serializing
+				# a GPU-only buffer that silently becomes empty during the bake.
+				var batch: Dictionary = world._batches[String(node.name)]
+				multimeshes[String(node.name)] = {"transforms": batch.transforms.duplicate(), "colors": batch.colors.duplicate()}
+				var bounds := AABB()
+				for i in range(batch.transforms.size()):
+					var box: AABB = batch.transforms[i] * batch.mesh.get_aabb()
+					bounds = box if i == 0 else bounds.merge(box)
+				node.custom_aabb = bounds
 			if not node is GeometryInstance3D or node == terrain: continue
-			var bounds: AABB = node.transform * node.get_aabb()
+			var bounds: AABB = node.transform * (node.custom_aabb if node is MultiMeshInstance3D else node.get_aabb())
 			var distance := camera.position.distance_to(bounds.get_center())
 			var radius := bounds.size.length() * 0.5
 			if not in_view(bounds, camera) or (node.visibility_range_end > 0 and distance - radius > node.visibility_range_end) or (node.visibility_range_begin > 0 and distance + radius < node.visibility_range_begin):
+				multimeshes.erase(String(node.name))
 				node.free()
 				discarded += 1
 		camera.free()
@@ -65,7 +80,8 @@ func bake() -> void:
 		scenery.set_meta("world", {"version": SCENERY.VERSION, "location_id": location.id,
 			"parameters": parameters, "seed": world.active_seed, "rng_state": world._rng.state,
 			"heights": world._heights, "columns": world._columns, "rows": world._rows, "step": world._step,
-			"obstacles": world._obstacles, "counts": world.placed_counts, "variants": world.variant_counts})
+			"obstacles": world._obstacles, "counts": world.placed_counts, "variants": world.variant_counts,
+			"multimeshes": multimeshes})
 		# Keep ground physics and logical obstacles for the animated actor's circle.
 		var body: StaticBody3D = world.get_node("TerrainCollision")
 		for index in range(body.get_child_count() - 1, 0, -1): body.get_child(index).free()

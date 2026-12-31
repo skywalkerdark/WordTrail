@@ -1,6 +1,7 @@
 extends SceneTree
 ## Cached menus keep scenery and actor physics, without generating a playable map.
 const WORLD = preload("res://scripts/world/world_generator.gd")
+const SCENERY = preload("res://scripts/world/menu_scenery.gd")
 const LOCATIONS = preload("res://data/locations/location_catalog.gd")
 var checks := 0
 var failures := 0
@@ -28,6 +29,34 @@ func run() -> void:
 			check(world._obstacles.size() == world.placed_counts.trees + world.placed_counts.bushes + world.placed_counts.rocks, "Logical obstacles still protect the sniffing circle.")
 			for key in ["trees", "bushes", "rocks", "grass", "flowers"]:
 				check(world.placed_counts[key] == world.get({"trees": "tree_count", "bushes": "bush_count", "rocks": "rock_count", "grass": "grass_count", "flowers": "flower_count"}[key]), "Scenery is authored at the existing object density: " + key)
+			# Counts alone do not prove the GPU has actual trees/plants. Check that
+			# each rendered batch has saved, non-degenerate placements and colors.
+			var packed: PackedScene = load(SCENERY.path_for(location.id, simple))
+			var authored := packed.instantiate()
+			var data: Dictionary = authored.get_meta("world")
+			var restored := 0
+			for node in world.get_children():
+				if not node is MultiMeshInstance3D: continue
+				check(data.multimeshes.has(String(node.name)), "Every MultiMesh must retain CPU instance data: " + String(node.name))
+				var instances: Dictionary = data.multimeshes[String(node.name)]
+				check(instances.transforms.size() == node.multimesh.instance_count and instances.transforms.size() == instances.colors.size(), "Transforms and colors must survive scene serialization.")
+				var dispersed := false
+				for transform: Transform3D in instances.transforms:
+					if Vector2(transform.origin.x, transform.origin.z).length() > 5.0: dispersed = true
+				check(dispersed and node.custom_aabb.size.length() > 5.0, "Batch placements and bounds must not collapse at the origin.")
+				restored += instances.transforms.size()
+			check(restored == world.generation_stats.restored_instances and restored > 0, "The loader must upload saved instance placements for every biome.")
+			if location.id == LOCATIONS.DEFAULT:
+				check(world.has_node("TreeTrunks") and world.get_node("TreeTrunks").multimesh.instance_count == world.tree_count, "The meadow must actually render every tree trunk.")
+				var grass := 0
+				for node in world.get_children():
+					if node is MultiMeshInstance3D and (String(node.name) == "Grass" or String(node.name).begins_with("grassVariant")): grass += node.multimesh.instance_count
+				check(grass == world.grass_count, "All meadow grass batches must be restored, not just their declared counts.")
+				var camera_space_clear := true
+				for transform: Transform3D in data.multimeshes.TreeTrunks.transforms:
+					if Vector2(transform.origin.x, transform.origin.z).length() < 9.0: camera_space_clear = false
+				check(camera_space_clear, "Meadow trees must leave space around the fixed menu camera, including their crowns.")
+			authored.free()
 			var at := world.get_spawn_position()
 			check(at.is_equal_approx(Vector3(0, 0.25, 0)), "The actor keeps its clear starting glade.")
 			check(world.get_sniff_circle(at, -0.2).size() == 49, "The menu actor can still sniff while circling.")
