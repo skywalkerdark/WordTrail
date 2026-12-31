@@ -5,6 +5,17 @@ const FIREFLY_COUNT := 96
 var _clock := 0.0
 var _materials: Array[ShaderMaterial] = []
 
+func _ready() -> void:
+	# Packed menu scenes already contain their billboard batches. Each instance
+	# owns its animation parameters, rather than mutating a cached shared material.
+	if not _materials.is_empty(): return
+	for child in get_children():
+		if child is MeshInstance3D and child.material_override is ShaderMaterial:
+			var material: ShaderMaterial = child.material_override.duplicate()
+			child.material_override = material
+			_materials.append(material)
+
+
 func create(world: Node3D) -> void:
 	name = "NightAmbience"
 	var rng := RandomNumberGenerator.new()

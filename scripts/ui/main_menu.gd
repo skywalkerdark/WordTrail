@@ -427,7 +427,7 @@ func _sync_location() -> void:
 	var actor_physics: bool = backdrop.player.is_physics_processing()
 	backdrop.set_physics_process(false)
 	backdrop.player.set_physics_process(false)
-	await backdrop.world.generate_async()
+	await backdrop.world.load_menu_preview_async()
 	backdrop.set_physics_process(backdrop_physics)
 	backdrop.player.set_physics_process(actor_physics)
 	backdrop.player.set_tracking(false)

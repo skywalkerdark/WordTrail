@@ -25,6 +25,8 @@ const TRACKING_ROTATION_SPEED = 2.5
 
 ## Only the active game scene uses the shop; original character scenes remain usable.
 @export var use_shop_character := false
+## Main scenes preload only the selected model, rather than an unused default fawn.
+@export var lazy_shop_model := false
 @export var character_override := ""
 var character_id := "fox"
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
@@ -40,8 +42,8 @@ func _enter_tree() -> void:
 	if item.is_empty():
 		character_id = COMPANIONS.STARTER
 		item = COMPANIONS.entry(character_id)
-	# The packed scene contains the fawn, independently of the free starter.
-	if character_id == "fawn": return
+	# Standalone fawn scenes retain their embedded original model.
+	if character_id == "fawn" and not lazy_shop_model: return
 	var old_model := get_node(model_path)
 	remove_child(old_model)
 	old_model.free()
@@ -58,7 +60,7 @@ func _enter_tree() -> void:
 		model.name = "Model"
 		if character_id == "rabbit" or item.get("rabbit_rig", false):
 			animator.set_script(preload("res://scripts/characters/rabbit_animator.gd"))
-		elif item.get("fawn_rig", false):
+		elif character_id == "fawn" or item.get("fawn_rig", false):
 			animator.set_script(preload("res://scripts/characters/fawn_animator.gd"))
 		elif item.get("native_wolf_rig", false):
 			animator.set_script(preload("res://scripts/characters/wolf_animator.gd"))

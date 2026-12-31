@@ -78,7 +78,11 @@ func _ready() -> void:
 		for key in GameProgress.WORLD_PROPERTIES:
 			world.set(key, saved.world.parameters[key])
 		world.generation_seed = saved.world.seed
-	if SceneLoader.active:
+	if menu_preview:
+		player.set_physics_process(false)
+		await world.load_menu_preview_async()
+		player.set_physics_process(true)
+	elif SceneLoader.active:
 		player.set_physics_process(false)
 		await world.generate_async()
 		player.set_physics_process(true)

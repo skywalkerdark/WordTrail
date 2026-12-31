@@ -65,6 +65,11 @@ func apply_location(id: String) -> void:
 	for key in parameters: set(key, parameters[key])
 
 
+func load_menu_preview_async() -> void:
+	var scenery = preload("res://scripts/world/menu_scenery.gd")
+	if not await scenery.load_into(self): await generate_async()
+
+
 func generate_async() -> void:
 	# Explicit opt-in keeps synchronous tools and deterministic fixtures usable.
 	if generating:

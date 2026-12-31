@@ -1,0 +1,56 @@
+extends SceneTree
+## Cached menus keep scenery and actor physics, without generating a playable map.
+const WORLD = preload("res://scripts/world/world_generator.gd")
+const LOCATIONS = preload("res://data/locations/location_catalog.gd")
+var checks := 0
+var failures := 0
+
+func _initialize() -> void: run.call_deferred()
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)
+
+func run() -> void:
+	for location in LOCATIONS.ENTRIES:
+		for simple in [false, true]:
+			var world := WORLD.new()
+			world.apply_location(location.id)
+			world.simple_tree_shadows = simple
+			root.add_child(world)
+			await world.load_menu_preview_async()
+			check(world.generation_stats.get("cached_preview", false), "All menu locations and shadow settings use prepared scenery.")
+			check(world._reachable_points.is_empty() and not world.generating, "Menus do not build collectible pathfinding grids.")
+			check(world.get_node("MeadowTerrain").mesh.get_surface_count() == 1, "The prepared terrain must remain visible.")
+			check(world.get_node("TerrainCollision").get_child_count() == 1, "The menu only registers ground physics.")
+			check(world._heights.size() == (world._rows + 1) * (world._columns + 1), "The menu keeps terrain heights for the actor and shadow.")
+			check(world._obstacles.size() == world.placed_counts.trees + world.placed_counts.bushes + world.placed_counts.rocks, "Logical obstacles still protect the sniffing circle.")
+			for key in ["trees", "bushes", "rocks", "grass", "flowers"]:
+				check(world.placed_counts[key] == world.get({"trees": "tree_count", "bushes": "bush_count", "rocks": "rock_count", "grass": "grass_count", "flowers": "flower_count"}[key]), "Scenery is authored at the existing object density: " + key)
+			var at := world.get_spawn_position()
+			check(at.is_equal_approx(Vector3(0, 0.25, 0)), "The actor keeps its clear starting glade.")
+			check(world.get_sniff_circle(at, -0.2).size() == 49, "The menu actor can still sniff while circling.")
+			if location.id == "night_forest":
+				var ambience = world.get_node("NightAmbience")
+				check(ambience._materials.size() == 2, "Cached night scenery restores both animated glow materials.")
+				ambience._process(0.5)
+				check(is_equal_approx(float(ambience._materials[0].get_shader_parameter("phase")), ambience._clock), "Night fireflies animate after loading a packed backdrop.")
+			world.free()
+			await process_frame
+	# A real game must still build a fresh location, complete with collision and routing.
+	var game_world := WORLD.new()
+	game_world.tree_count = 0
+	game_world.bush_count = 0
+	game_world.rock_count = 0
+	game_world.grass_count = 0
+	game_world.flower_count = 0
+	game_world.world_size = Vector2(30, 30)
+	root.add_child(game_world)
+	game_world.generate()
+	check(not game_world._reachable_points.is_empty(), "Playable worlds still generate their walkable grid.")
+	check(not game_world.generation_stats.get("cached_preview", false), "Prepared scenery is exclusive to the menu.")
+	game_world.free()
+	await process_frame
+	print("MENU SCENERY TESTS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

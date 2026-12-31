@@ -7,6 +7,7 @@ const DOTS = preload("res://scripts/ui/loading_dots.gd")
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 var _warm_resources: Array[Resource] = []
 var active := false
+var _started_usec := 0
 var overlay: ColorRect
 var _title: Label
 var _detail: Label
@@ -44,6 +45,7 @@ func _ready() -> void:
 func begin(caption: String) -> bool:
 	if active: return false
 	active = true
+	_started_usec = Time.get_ticks_usec()
 	_warm_resources.clear()
 	_title.text = caption
 	_detail.text = "Це може тривати кілька секунд"
@@ -64,6 +66,7 @@ func finish() -> void:
 	overlay.hide()
 	overlay.release_focus()
 	_warm_resources.clear()
+	if OS.is_debug_build(): print("Scene ready: ", snappedf((Time.get_ticks_usec() - _started_usec) / 1000.0, 0.1), " ms")
 	finished.emit()
 
 func set_detail(caption: String) -> void:
