@@ -64,10 +64,12 @@ func bake() -> void:
 					bounds = box if i == 0 else bounds.merge(box)
 				node.custom_aabb = bounds
 			if not node is GeometryInstance3D or node == terrain: continue
-			var bounds: AABB = node.transform * (node.custom_aabb if node is MultiMeshInstance3D else node.get_aabb())
+			var bounds: AABB = node.transform * (node.custom_aabb if (node is MultiMeshInstance3D or node.has_meta("meadow_instances") or node.has_meta("meadow_lod")) else node.get_aabb())
 			var distance := camera.position.distance_to(bounds.get_center())
 			var radius := bounds.size.length() * 0.5
-			if not in_view(bounds, camera) or (node.visibility_range_end > 0 and distance - radius > node.visibility_range_end) or (node.visibility_range_begin > 0 and distance + radius < node.visibility_range_begin):
+			var meadow_pair: bool = node.has_meta("meadow_instances") or node.has_meta("meadow_lod")
+			var outside_range: bool = (node.visibility_range_end > 0 and distance - radius > node.visibility_range_end) or (node.visibility_range_begin > 0 and distance + radius < node.visibility_range_begin)
+			if not in_view(bounds, camera) or (outside_range and not meadow_pair):
 				multimeshes.erase(String(node.name))
 				node.free()
 				discarded += 1

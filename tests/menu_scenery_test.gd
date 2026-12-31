@@ -19,6 +19,7 @@ func run() -> void:
 			var world := WORLD.new()
 			world.apply_location(location.id)
 			world.simple_tree_shadows = simple
+			world.meadow_detail_distance = 44.0 if simple else 20.0
 			root.add_child(world)
 			await world.load_menu_preview_async()
 			check(world.generation_stats.get("cached_preview", false), "All menu locations and shadow settings use prepared scenery.")
@@ -51,6 +52,10 @@ func run() -> void:
 				for node in world.get_children():
 					if not node.has_meta("meadow_batches"): continue
 					check(node.mesh.get_surface_count() == 1, "Prepared meadow tiles must have visible geometry.")
+					check(node.visibility_range_end >= world.meadow_detail_distance, "Loading menu scenery must apply the requested LOD quality.")
+					var far := world.get_node_or_null(String(node.name) + "_LOD")
+					check(far != null and far.has_meta("meadow_lod"), "Baking must retain both meadow LOD partners for every graphics quality.")
+					if far != null: check(node.custom_aabb == far.custom_aabb and node.visibility_range_end == far.visibility_range_begin, "Cached LOD ranges must remain complementary.")
 					for key in node.get_meta("meadow_batches"):
 						visible_batches[key] = visible_batches.get(key, 0) + node.get_meta("meadow_batches")[key]
 				check(visible_batches.get("TreeTrunks", 0) > 0, "The meadow must contain visible trees.")

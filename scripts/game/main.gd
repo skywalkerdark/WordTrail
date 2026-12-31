@@ -187,6 +187,7 @@ func _configure_graphics() -> void:
 	var legacy_driver := _legacy_graphics_driver()
 	var quality: int = settings.graphics_quality
 	world.woodland_detail_distance = [12.0, 20.0, 42.0][quality]
+	world.meadow_detail_distance = [20.0, 28.0, 44.0][quality]
 	get_viewport().scaling_3d_scale = 0.75 if quality == 0 else 1.0
 	if legacy_driver and LOCATIONS.is_forest(world.location_id):
 		# Device-tested woodland profile. Keep UI at native resolution; only the

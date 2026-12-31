@@ -33,6 +33,10 @@ const RIVER = preload("res://scripts/world/tropical_river.gd")
 ## Near and far meshes use the same instances and switch complementary ranges.
 @export_range(8.0, 60.0) var woodland_detail_distance := 20.0
 
+@export_group("Meadow rendering")
+## Tile bounds keep the closest simplified object at least 10 metres away.
+@export_range(16.0, 60.0) var meadow_detail_distance := 28.0
+
 @export_group("Compatibility shadows")
 @export var simple_tree_shadows := false
 @export_range(0.0, 0.6) var tree_shadow_strength := 0.3

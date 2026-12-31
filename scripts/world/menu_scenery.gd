@@ -73,6 +73,8 @@ static func load_into(world: Node3D) -> bool:
 		world.add_child(child)
 		if asynchronous: await budget.step()
 	scenery.free()
+	if world.location_id == world.LOCATIONS.DEFAULT:
+		preload("res://scripts/world/meadow_rendering.gd").configure_ranges(world)
 	world._terrain_body = world.get_node("TerrainCollision")
 	world._build_scent_obstacle_bins()
 	world.generation_stats = {"cached_preview": true, "yields": budget.yields, "max_slice_usec": budget.max_slice_usec,

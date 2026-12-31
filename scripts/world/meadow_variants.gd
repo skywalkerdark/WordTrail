@@ -3,13 +3,14 @@ extends RefCounted
 ## Index zero is the original model in world_generator; indices 1–3 add variety.
 static var _cache: Dictionary = {}
 var _surface: SurfaceTool
+var _detail := 0
 
 
-static func mesh(kind: String, index: int) -> Mesh:
-	var key := "%s_%d" % [kind, index]
+static func mesh(kind: String, index: int, detail: int = 0) -> Mesh:
+	var key := "%s_%d_%d" % [kind, index, detail]
 	if not _cache.has(key):
 		var author = load("res://scripts/world/meadow_variants.gd").new()
-		_cache[key] = author._build(kind, index)
+		_cache[key] = author._build(kind, index, detail)
 	return _cache[key]
 
 
@@ -31,8 +32,8 @@ func _ball(at: Vector3, scale_value: Vector3, tint: Color) -> void:
 	var sphere := SphereMesh.new()
 	sphere.radius = 1
 	sphere.height = 2
-	sphere.radial_segments = 10
-	sphere.rings = 5
+	sphere.radial_segments = 6 if _detail else 10
+	sphere.rings = 2 if _detail else 5
 	_add(sphere, at, scale_value, tint)
 
 
@@ -41,7 +42,8 @@ func _cone(at: Vector3, radius: float, height: float, tint: Color, top: float = 
 	cone.top_radius = top
 	cone.bottom_radius = radius
 	cone.height = height
-	cone.radial_segments = 10
+	cone.radial_segments = 6 if _detail else 10
+	if _detail: cone.rings = 1
 	_add(cone, at, Vector3.ONE, tint)
 
 
@@ -52,13 +54,15 @@ func _blade(at: Vector3, yaw: float, height: float, width: float, bend: float, t
 	var middle_left := at + basis * Vector3(-width * 0.5, height * 0.6, bend * 0.3)
 	var middle_right := at + basis * Vector3(width * 0.5, height * 0.6, bend * 0.3)
 	var tip := at + basis * Vector3(0, height, bend)
-	for point in [left, middle_left, right, right, middle_left, middle_right, middle_left, tip, middle_right]:
+	var points := [left, tip, right] if _detail else [left, middle_left, right, right, middle_left, middle_right, middle_left, tip, middle_right]
+	for point in points:
 		_surface.set_color(tint)
 		_surface.set_normal(basis * Vector3.BACK)
 		_surface.add_vertex(point)
 
 
-func _build(kind: String, index: int) -> Mesh:
+func _build(kind: String, index: int, detail: int = 0) -> Mesh:
+	_detail = detail
 	_surface = SurfaceTool.new()
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	match kind:
@@ -108,8 +112,8 @@ func _rock(index: int) -> void:
 	var stone := SphereMesh.new()
 	stone.radius = 1
 	stone.height = 2
-	stone.radial_segments = 8 + index
-	stone.rings = 5
+	stone.radial_segments = 6 if _detail else 8 + index
+	stone.rings = 2 if _detail else 5
 	var arrays := stone.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	for i in range(vertices.size()):
