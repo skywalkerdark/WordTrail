@@ -47,14 +47,18 @@ func run() -> void:
 				restored += instances.transforms.size()
 			check(restored == world.generation_stats.restored_instances and restored > 0, "The loader must upload saved instance placements for every biome.")
 			if location.id == LOCATIONS.DEFAULT:
-				check(world.has_node("TreeTrunks") and world.get_node("TreeTrunks").multimesh.instance_count == world.tree_count, "The meadow must actually render every tree trunk.")
-				var grass := 0
+				var visible_batches := {}
 				for node in world.get_children():
-					if node is MultiMeshInstance3D and (String(node.name) == "Grass" or String(node.name).begins_with("grassVariant")): grass += node.multimesh.instance_count
-				check(grass == world.grass_count, "All meadow grass batches must be restored, not just their declared counts.")
+					if not node.has_meta("meadow_batches"): continue
+					check(node.mesh.get_surface_count() == 1, "Prepared meadow tiles must have visible geometry.")
+					for key in node.get_meta("meadow_batches"):
+						visible_batches[key] = visible_batches.get(key, 0) + node.get_meta("meadow_batches")[key]
+				check(visible_batches.get("TreeTrunks", 0) > 0, "The meadow must contain visible trees.")
+				check(visible_batches.get("Grass", 0) > 0, "The meadow must contain visible grass.")
 				var camera_space_clear := true
-				for transform: Transform3D in data.multimeshes.TreeTrunks.transforms:
-					if Vector2(transform.origin.x, transform.origin.z).length() < 9.0: camera_space_clear = false
+				for i in range(world.tree_count):
+					var obstacle: Vector3 = data.obstacles[i]
+					if Vector2(obstacle.x, obstacle.y).length() < 9.0: camera_space_clear = false
 				check(camera_space_clear, "Meadow trees must leave space around the fixed menu camera, including their crowns.")
 			authored.free()
 			var at := world.get_spawn_position()

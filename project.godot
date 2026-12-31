@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="WordTrail"
-config/version="3.0.2"
+config/version="3.1.0"
 run/main_scene="res://scenes/bootstrap.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/branding/icon.svg"
@@ -25,6 +25,7 @@ GameAudio="*res://scripts/audio/game_audio.gd"
 GameProgress="*res://scripts/progress/game_progress.gd"
 CourseProgress="*res://scripts/progress/course_progress.gd"
 SceneLoader="*res://scripts/ui/scene_loader.gd"
+PerformanceOverlay="*res://scripts/ui/performance_overlay.gd"
 
 [audio]
 

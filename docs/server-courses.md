@@ -1,6 +1,6 @@
-# Серверные курсы — WordTrail Next 3.0.2
+# Серверные курсы — WordTrail Next 3.1.0
 
-Разработка ведётся в ветке `feature/v3-server-courses`. Android-код версии — 119.
+Разработка ведётся в ветке `feature/v3-server-courses`. Android-код версии — 120.
 Обычный пресет WordTrail сохраняет локальный банк и идентификатор
 `com.pussycode.wordtrail`. Тестовый пресет **WordTrail Next** включает
 `server_courses`, интернет и отдельный идентификатор `com.pussycode.wordtrail.next`.

@@ -9,6 +9,7 @@ var _quality: OptionButton
 var _back_button: Button
 var _status: Label
 var _child_mode_button: Button
+var _fps_button: Button
 
 
 func _ready() -> void:
@@ -84,6 +85,13 @@ func _ready() -> void:
 	_status = UI.label("Якість графіки застосовується з нової гри.", 17, Color("bfd5c0"))
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_status)
+	_fps_button = UI.button("Показувати FPS", false, "settings")
+	_fps_button.toggle_mode = true
+	_fps_button.custom_minimum_size.y = 48
+	_fps_button.add_theme_font_size_override("font_size", 21)
+	column.add_child(_fps_button)
+	_center_action(_fps_button)
+	_fps_button.pressed.connect(func(): GameSettings.set_option("show_fps", _fps_button.button_pressed))
 	var reset := UI.button("Повернути стандартні", false, "restart")
 	reset.custom_minimum_size.y = 52
 	column.add_child(reset)
@@ -149,6 +157,8 @@ func _sync() -> void:
 		var value: float = GameSettings.get(option)
 		_sliders[option].set_value_no_signal(value)
 		_values[option].text = "%d%%" % roundi(value * 100.0)
+	_fps_button.set_pressed_no_signal(GameSettings.show_fps)
+	UI.set_action(_fps_button, "Показувати FPS: увімкнено" if GameSettings.show_fps else "Показувати FPS: вимкнено", "settings")
 	_quality.select(GameSettings.graphics_quality)
 	_child_mode_button.set_pressed_no_signal(GameSettings.child_mode)
 	UI.set_action(_child_mode_button, "Дитячий режим: увімкнено" if GameSettings.child_mode else "Дитячий режим: вимкнено", "child")

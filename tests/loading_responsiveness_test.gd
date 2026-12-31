@@ -6,6 +6,7 @@ var failures := 0
 var _building: Node3D
 var _heartbeats := 0
 var _phases := {}
+var _visible_build_frames := 0
 
 func _initialize() -> void: run.call_deferred()
 
@@ -27,6 +28,7 @@ func snapshot(world: Node3D) -> int:
 func heartbeat() -> void:
 	if _building == null or not _building.generating: return
 	_heartbeats += 1
+	if _building.visible: _visible_build_frames += 1
 	var activity = root.get_node("SceneLoader")._activity
 	_phases[snappedf(activity._elapsed, 0.001)] = true
 
@@ -41,12 +43,16 @@ func run() -> void:
 		root.add_child(world)
 		_building = world
 		_heartbeats = 0
+		_visible_build_frames = 0
+		var initial_visibility: bool = id != "night_forest"
+		world.visible = initial_visibility
 		_phases.clear()
 		loader.begin("Loading test")
 		# A paused old game must not stop the independent loading feedback.
 		paused = id == "night_forest"
 		await world.generate_async()
 		paused = false
+		check(_visible_build_frames == 0 and world.visible == initial_visibility, "Do not render partial worlds during loading; restore the original visibility afterward: " + id)
 		var synchronous := WORLD.new()
 		synchronous.apply_location(id)
 		synchronous.generation_seed = 50195

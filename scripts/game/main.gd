@@ -55,6 +55,9 @@ func companion_override_for_level() -> String:
 
 
 func _ready() -> void:
+	# Loading overlays cover the scene; do not render partial scenery or the actor.
+	var initial_visibility := visible
+	visible = false
 	lesson.set_physics_process(false)
 	player.controls_enabled = false
 	$PauseMenu.enabled = false
@@ -97,6 +100,7 @@ func _ready() -> void:
 		$WordHUD.hide()
 		$PauseMenu.enabled = false
 		$PauseMenu.hide()
+		visible = initial_visibility
 		_initializing = false
 		return
 	$PauseMenu.enabled = true
@@ -125,6 +129,7 @@ func _ready() -> void:
 	if saved.is_empty() or not _restore_progress(saved):
 		lesson.start_session()
 	_begin_autosave()
+	visible = initial_visibility
 	_initializing = false
 
 

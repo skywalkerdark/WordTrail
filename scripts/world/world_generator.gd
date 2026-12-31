@@ -76,7 +76,11 @@ func generate_async() -> void:
 		while generating: await get_tree().process_frame
 		return
 	_loading_budget = FRAME_BUDGET.new(get_tree())
+	# Partially built scenery must not consume GPU time beneath the loader.
+	var was_visible := visible
+	visible = false
 	await generate()
+	visible = was_visible
 	generation_stats = {"yields": _loading_budget.yields, "max_slice_usec": _loading_budget.max_slice_usec}
 	_loading_budget = null
 
@@ -575,9 +579,7 @@ func _flush_batches() -> void:
 	if location_id == "pine_woodland":
 		await WOODLAND.flush_batches(self)
 		return
-	for key in _batches:
-		await _generation_step()
-		await _flush_batch(key, _batches[key])
+	await preload("res://scripts/world/meadow_rendering.gd").flush(self)
 
 
 func _flush_batch(key: String, batch: Dictionary) -> void:
