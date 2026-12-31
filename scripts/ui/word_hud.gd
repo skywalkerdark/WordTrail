@@ -1,4 +1,5 @@
 extends CanvasLayer
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 const UI = preload("res://scripts/ui/menu_theme.gd")
 
 signal modules_requested
@@ -150,12 +151,12 @@ func _build() -> void:
 	_repeat_button.custom_minimum_size = Vector2(140, 40)
 	_repeat_button.add_theme_font_size_override("font_size", 18)
 	UI.apply_button(_repeat_button, false, 12, Vector2(12, 6))
-	_repeat_button.tooltip_text = "Повторити вимову румунською"
+	_repeat_button.tooltip_text = "Повторити вимову" if CONTENT_BANK.service().enabled else "Повторити вимову румунською"
 	_repeat_button.pressed.connect(func(): repeat_pronunciation_requested.emit())
 	heading.add_child(_repeat_button)
 	_repeat_button.focus_mode = Control.FOCUS_NONE
 	_repeat_button.hide()
-	_task_label = _label("Переклади на румунську мову та склади слово", 17, Color("c0d2b8"))
+	_task_label = _label("Переклади та склади слово" if CONTENT_BANK.service().enabled else "Переклади на румунську мову та склади слово", 17, Color("c0d2b8"))
 	_task_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word_column.add_child(_task_label)
 	_task_label.hide()
@@ -396,7 +397,7 @@ func update_lesson(lesson: Node) -> void:
 
 
 func _update_bonus(lesson: Node) -> void:
-	_repeat_button.tooltip_text = "Повторити все речення румунською"
+	_repeat_button.tooltip_text = "Повторити все речення" if CONTENT_BANK.service().enabled else "Повторити все речення румунською"
 	_prompt_title.add_theme_font_size_override("font_size",20)
 	_prompt_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_heading_balance.hide()
@@ -410,7 +411,7 @@ func _update_bonus(lesson: Node) -> void:
 		var label: Label = pair[0]
 		label.text = pair[1]
 		label.custom_minimum_size.x = minf(210,label.get_theme_font("font").get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x)
-	_sentence_picture.texture = load("res://assets/illustrations/words/%s.svg" % lesson.speech_id)
+	_sentence_picture.texture = CONTENT_BANK.service().texture(lesson.speech_id) if not CONTENT_BANK.service().active.is_empty() else load("res://assets/illustrations/words/%s.svg" % lesson.speech_id)
 	var compact := _root.size.x < 1160
 	_stats_panel.visible = not compact
 	_progress.text = "Речення: %d / %d · Помилки: %d" % [lesson.word_number,lesson.word_count(),lesson.total_errors] if compact else "Речення: %d / %d · Знайди ціле слово" % [lesson.word_number,lesson.word_count()]
@@ -459,7 +460,7 @@ func _show_course_result(lesson: Node) -> void:
 	_result_summary.text = ("★  +%s за слово\nУсього: %s ★\nПомилок: %d" if _child_mode else "★  +%s за слово\nОчки модуля: %s ★\nПомилок: %d") % [earned, CourseProgress.money(lesson.total_score), lesson.word_errors]
 	if lesson.course.practice:
 		_result_summary.text = "Тренування завершено!\nПомилок: %d · Рахунок залишається без змін" % lesson.word_errors
-	UI.set_action(_next_button, "До рівнів" if lesson.course.practice else "Фінальний тест" if CourseProgress.completed_count(lesson.course.module) == 10 else "Наступний рівень", "modules" if lesson.course.practice else "quiz" if CourseProgress.completed_count(lesson.course.module) == 10 else "next")
+	UI.set_action(_next_button, "До рівнів" if lesson.course.practice else "Фінальний тест" if CourseProgress.completed_count(lesson.course.module) == CONTENT_BANK.word_count(lesson.course.module) else "Наступний рівень", "modules" if lesson.course.practice else "quiz" if CourseProgress.completed_count(lesson.course.module) == CONTENT_BANK.word_count(lesson.course.module) else "next")
 	_modules_button.visible = not lesson.course.practice
 	if lesson.is_bonus():
 		var done: bool = lesson.state == lesson.State.SESSION_COMPLETE

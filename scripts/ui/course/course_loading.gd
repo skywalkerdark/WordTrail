@@ -1,10 +1,13 @@
 extends ColorRect
 ## Actual tile preparation progress; the caller yields between small build batches.
+signal cancel_requested
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const DOTS = preload("res://scripts/ui/loading_dots.gd")
 var _activity: Control
 var progress: ProgressBar
 var detail: Label
+var title: Label
+var cancel_button: Button
 
 
 func _ready() -> void:
@@ -24,7 +27,7 @@ func _ready() -> void:
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 18)
 	panel.add_child(column)
-	var title := UI.label("Готуємо слова…", 32, UI.GOLD)
+	title = UI.label("Готуємо слова…", 32, UI.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	_activity = DOTS.new()
@@ -42,6 +45,10 @@ func _ready() -> void:
 	detail = UI.label("", 20, UI.CREAM)
 	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(detail)
+	cancel_button = UI.button("Скасувати", false, "close")
+	cancel_button.pressed.connect(func(): cancel_requested.emit())
+	column.add_child(cancel_button)
+	cancel_button.hide()
 	set_progress(0, 100)
 	hide()
 
@@ -56,3 +63,13 @@ func set_progress(completed: int, total: int) -> void:
 func _gui_input(event: InputEvent) -> void:
 	# Preserve Esc/Back cancellation while keeping keyboard focus off partial tiles.
 	if not event.is_action_pressed("ui_cancel"): accept_event()
+
+
+func set_network(active: bool) -> void:
+	title.text = "Завантажуємо курс…" if active else "Готуємо слова…"
+	cancel_button.visible = active
+
+func set_transfer(completed: int, total: int, message: String) -> void:
+	progress.max_value = maxi(1, total)
+	progress.value = completed
+	detail.text = message

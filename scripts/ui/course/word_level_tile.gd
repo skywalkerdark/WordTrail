@@ -1,4 +1,5 @@
 extends Button
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 ## A word picture, Ukrainian caption and completion badge share one touch target.
 const UI = preload("res://scripts/ui/menu_theme.gd")
 var word_id := ""
@@ -30,7 +31,7 @@ func configure(entry: Dictionary, number: int, available: bool, completed: bool,
 	column.add_theme_constant_override("separation", 4)
 	margin.add_child(column)
 	_picture = TextureRect.new()
-	_picture.texture = load("res://assets/illustrations/words/%s.svg" % word_id)
+	_picture.texture = CONTENT_BANK.service().texture(word_id) if not CONTENT_BANK.service().active.is_empty() else load("res://assets/illustrations/words/%s.svg" % word_id)
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.modulate = Color.WHITE if available else Color(0.7, 0.77, 0.72, 0.65)

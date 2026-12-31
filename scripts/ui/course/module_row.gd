@@ -6,7 +6,7 @@ signal quiz_requested(module: int)
 signal restart_requested(module: int)
 signal tile_focused(module: int, slot: int)
 const UI = preload("res://scripts/ui/menu_theme.gd")
-const BANK = preload("res://data/words/romanian_bank.gd")
+const BANK = preload("res://data/words/course_bank.gd")
 const TILE = preload("res://scripts/ui/course/word_level_tile.gd")
 var module_index := 0
 var level_buttons: Array[Button] = []
@@ -54,7 +54,7 @@ func configure(index: int, create_levels: bool = true) -> void:
 	state_icon.modulate = Color("bdf3cf") if record.finished else UI.GOLD if available else Color("9bb2a6")
 	heading.add_child(state_icon)
 	var status := "Завершено" if record.finished else "Відкрито" if available else "Зачинено"
-	var badge := UI.label("%s · %d/10" % [status, record.scores.size()], 18, state_icon.modulate)
+	var badge := UI.label("%s · %d/%d" % [status, record.scores.size(), BANK.word_count(index)], 18, state_icon.modulate)
 	heading.add_child(badge)
 	horizontal = ScrollContainer.new()
 	horizontal.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
@@ -67,7 +67,7 @@ func configure(index: int, create_levels: bool = true) -> void:
 	_tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	horizontal.add_child(_tiles)
 	if create_levels:
-		for slot in range(10): append_level(slot)
+		for slot in range(BANK.word_count(index)): append_level(slot)
 		finish_levels()
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12)
@@ -81,7 +81,7 @@ func configure(index: int, create_levels: bool = true) -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	footer.add_child(info)
-	if available and record.scores.size() == 10:
+	if available and record.scores.size() == BANK.word_count(index):
 		quiz_button = _action("Результат модуля" if record.finished else "Фінальний тест", "review" if record.finished else "quiz")
 		footer.add_child(quiz_button)
 		quiz_button.pressed.connect(func(): quiz_requested.emit(index))
@@ -107,12 +107,13 @@ func append_level(slot: int) -> void:
 
 
 func finish_levels() -> void:
+	if not BANK.MODULES[module_index].get("bonus_enabled", true): return
 	if bonus_button == null:
 		var available: bool = CourseProgress.can_start_bonus(module_index)
 		var completed: bool = CourseProgress.bonus_completed(module_index)
 		var tile := TILE.new()
 		_tiles.add_child(tile)
-		tile.configure(BANK.entry(CourseProgress.profile.modules[module_index].order[0]),10,available,completed,0)
+		tile.configure(BANK.entry(CourseProgress.profile.modules[module_index].order[0]),BANK.word_count(module_index),available,completed,0)
 		tile._picture.texture = load("res://assets/illustrations/bonus_sentence.svg")
 		var reward: String = CourseProgress.bonus_companion(module_index)
 		if not reward.is_empty():
@@ -135,7 +136,7 @@ func finish_levels() -> void:
 		tile.tooltip_text = "Доповни речення словами з помилок тесту. За 10/10 — одне випадкове слово модуля." if available else "Заверши фінальний тест модуля, щоб відкрити бонус."
 		if not reward.is_empty(): tile.tooltip_text += "\nГраєш за: %s. Після всіх речень цей друг — твій!" % CourseProgress.COMPANIONS.entry(reward).name
 		tile.pressed.connect(func(): bonus_requested.emit(module_index))
-		tile.focus_entered.connect(func(): tile_focused.emit(module_index,10))
+		tile.focus_entered.connect(func(): tile_focused.emit(module_index,BANK.word_count(module_index)))
 		var badge := TextureRect.new()
 		badge.texture = UI.icon("check" if completed else "unlock" if available else "lock")
 		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

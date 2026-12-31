@@ -1,4 +1,5 @@
 extends Node
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 ## Imported streams and separate fixed pools keep movement from stealing rewards.
 signal sound_requested(kind: StringName, stream: AudioStream)
 const SPEECH_BANK = preload("res://scripts/audio/speech_bank.gd")
@@ -202,12 +203,18 @@ func _exit_tree() -> void:
 
 
 func play_word(id: String, gameplay: bool = true) -> void:
+	if not CONTENT_BANK.service().active.is_empty():
+		if _allowed(gameplay, true): _play_downloaded_voice(id, false)
+		return
 	if not _allowed(gameplay, true) or not SPEECH_BANK.CLIPS.has(id):
 		return
 	_play_pronunciation(SPEECH_BANK.CLIPS[id])
 
 
 func play_sentence(id: String, gameplay: bool = true) -> void:
+	if not CONTENT_BANK.service().active.is_empty():
+		if _allowed(gameplay, true): _play_downloaded_voice(id, true)
+		return
 	if not _allowed(gameplay, true) or not SPEECH_BANK.CLIPS.has(id): return
 	# Cache only recordings actually used; do not load 100 extra streams when
 	# the loader closes or an ordinary word lesson starts.
@@ -225,5 +232,20 @@ func _play_pronunciation(stream: AudioStream) -> void:
 
 
 func stop_word() -> void:
+	if CONTENT_BANK.service().enabled: DisplayServer.tts_stop()
 	if is_instance_valid(_speech):
 		_speech.stop()
+
+
+func _play_downloaded_voice(id: String, sentence: bool) -> void:
+	var stream: AudioStream = CONTENT_BANK.service().speech(id, sentence)
+	if stream != null:
+		_play_pronunciation(stream)
+		return
+	var word: Dictionary = CONTENT_BANK.service().entry(id)
+	if word.is_empty(): return
+	var text: String = str(word.get("bonus", {}).get("template", "")).replace("{word}", word.answer.to_lower()) if sentence else word.answer
+	var language: String = CONTENT_BANK.service().active.course.target_language
+	var voices: PackedStringArray = DisplayServer.tts_get_voices_for_language(language)
+	if not voices.is_empty():
+		DisplayServer.tts_speak(text, voices[0], roundi(GameSettings.voice_volume * 100), 1.0, 0.75)

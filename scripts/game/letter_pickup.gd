@@ -1,4 +1,5 @@
 extends Area3D
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 
 signal touched(pickup: Area3D)
 
@@ -208,10 +209,19 @@ func deactivate() -> void:
 
 
 static func is_vowel(value: String) -> bool:
+	if not CONTENT_BANK.service().active.is_empty():
+		for item in CONTENT_BANK.service().active.alphabet.document.glyphs:
+			if item.symbol == value: return item.kind == "vowel"
+		return false
 	return value.length() == 1 and VOWELS.contains(value.to_upper())
 
 
 func _mesh_for(value: String) -> Mesh:
+	if not CONTENT_BANK.service().active.is_empty():
+		var downloaded: MeshLibrary = CONTENT_BANK.service().mesh_library(CONTENT_BANK.service().active.alphabet.document.mesh_asset_id)
+		if downloaded == null: return null
+		var item := downloaded.find_item_by_name(value)
+		return downloaded.get_item_mesh(item) if item >= 0 else null
 	var library: MeshLibrary = MESH_LIBRARY
 	var id := library.find_item_by_name(value)
 	if id < 0:

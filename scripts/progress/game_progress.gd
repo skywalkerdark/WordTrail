@@ -1,4 +1,5 @@
 extends Node
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 ## One current session, with native 64-bit seeds, coalesced writes and a backup.
 signal changed
 signal save_failed(error: int)
@@ -21,6 +22,8 @@ var _job: RefCounted
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
+	if CONTENT_BANK.service().enabled:
+		storage_path = "user://server-sessions/" + CONTENT_BANK.service().active_id + ".save"
 	if persist_enabled:
 		reload_saved()
 
@@ -121,12 +124,23 @@ func _read(path: String) -> Dictionary:
 	var value = file.get_var(false)
 	if value is Dictionary and value.get("discarded") == true:
 		return value
+	if value is Dictionary and value.get("lesson", {}).get("course", {}).has("module_id"):
+		var context_value: Dictionary = value.lesson.course
+		if context_value.get("course_id") != CONTENT_BANK.service().active_id: return {}
+		for i in range(COURSE_RULES.COURSE_BANK.MODULES.size()):
+			if COURSE_RULES.COURSE_BANK.module_id(i) == context_value.module_id:
+				context_value.module = i
+				context_value.slot = COURSE_RULES.COURSE_BANK.MODULES[i].words.find(context_value.entry_id)
+				break
 	if not (value is Dictionary) or not validate(value):
 		return {}
 	if value.lesson.has("course"):
 		# Old shuffled courses may move a tile; preserve the exact word/run and world.
 		var context_value: Dictionary = value.lesson.course
 		context_value.slot = COURSE_RULES.COURSE_BANK.MODULES[context_value.module].words.find(context_value.entry_id)
+		if COURSE_RULES.COURSE_BANK.remote():
+			context_value.course_id = CONTENT_BANK.service().active_id
+			context_value.module_id = COURSE_RULES.COURSE_BANK.module_id(context_value.module)
 	return value
 
 
@@ -218,3 +232,11 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	flush()
+
+
+func select_server_course(id: String) -> void:
+	flush()
+	storage_path = "user://server-sessions/" + id + ".save"
+	_latest = {}
+	_resume = {}
+	if persist_enabled: reload_saved()

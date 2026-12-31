@@ -76,6 +76,7 @@ def configure():
 
 
 def run_godot(arguments, log_name, timeout, root=ROOT):
+    os.environ.setdefault("WORDTRAIL_TEST_PYTHON", sys.executable)
     godot = os.environ.get("GODOT_EXECUTABLE", "godot")
     command = [godot, "--headless", "--audio-driver", "Dummy", "--path", str(root)] + arguments
     result = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -102,7 +103,7 @@ def test_game():
     failures = []
     for test in tests:
         try:
-            run_godot(["--fixed-fps", "60", "--script", "res://tests/" + test.name],
+            run_godot(([] if test.stem == "server_courses_test" else ["--fixed-fps", "60"]) + ["--script", "res://tests/" + test.name],
                       test.stem, 120)
         except (RuntimeError, subprocess.TimeoutExpired) as error:
             print(str(error), flush=True)
@@ -114,11 +115,14 @@ def test_game():
 
 def replace_build_number(text, number):
     number = version_code(number)
+    # Release CI changes only the production preset; test apps keep their source code.
+    section = re.search(r"(?ms)^\[preset\.0\.options\]\r?\n(.*?)(?=^\[|\Z)", text)
+    target = section.group(1) if section else text
     result, count = re.subn(r"(?m)^version/code=[0-9]+[ \t]*(?=\r?$)",
-                            "version/code=" + str(number), text)
+                            "version/code=" + str(number), target)
     if count != 1:
-        raise ValueError("Expected exactly one Android version/code")
-    return result
+        raise ValueError("Expected exactly one production Android version/code")
+    return text[:section.start(1)] + result + text[section.end(1):] if section else result
 
 
 def export_apk(number):

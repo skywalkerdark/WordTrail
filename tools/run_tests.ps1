@@ -1,6 +1,7 @@
 param(
     [string]$GodotExecutable = "",
-    [string[]]$Only = @()
+    [string[]]$Only = @(),
+    [ValidateRange(1, 600)][int]$TestTimeoutSeconds = 120
 )
 
 $projectDir = Split-Path -Parent $PSScriptRoot
@@ -31,7 +32,10 @@ Write-Host "Godot: $GodotExecutable"
 foreach ($test in $tests) {
     $stdout = Join-Path $logDir ($test.BaseName + '.stdout.log')
     $stderr = Join-Path $logDir ($test.BaseName + '.stderr.log')
-    $arguments = @('--headless', '--audio-driver', 'Dummy', '--fixed-fps', '60', '--path', ('"' + $projectDir + '"'), '--script', ('res://tests/' + $test.Name))
+    $arguments = @('--headless', '--audio-driver', 'Dummy')
+    # Real network deadlines must use wall-clock frame timing, not accelerated simulation.
+    if ($test.BaseName -ne 'server_courses_test') { $arguments += @('--fixed-fps', '60') }
+    $arguments += @('--path', ('"' + $projectDir + '"'), '--script', ('res://tests/' + $test.Name))
     $process = New-Object System.Diagnostics.Process
     $process.StartInfo.FileName = $GodotExecutable
     $process.StartInfo.Arguments = $arguments -join ' '
@@ -44,11 +48,10 @@ foreach ($test in $tests) {
     $null = $process.Start()
     $outTask = $process.StandardOutput.ReadToEndAsync()
     $errTask = $process.StandardError.ReadToEndAsync()
-    if (-not $process.WaitForExit(60000)) {
-        $process.Kill()
-        $failed += $test.Name
-        Write-Host "FAIL $($test.Name): exceeded 60 seconds" -ForegroundColor Red
-        continue
+    $timedOut = -not $process.WaitForExit($TestTimeoutSeconds * 1000)
+    if ($timedOut) {
+        # The console executable launches a child Godot process on Windows.
+        & taskkill.exe /PID $process.Id /T /F | Out-Null
     }
     $process.WaitForExit()
     $exitCode = $process.ExitCode
@@ -57,11 +60,11 @@ foreach ($test in $tests) {
     [System.IO.File]::WriteAllText($stdout, $outText)
     [System.IO.File]::WriteAllText($stderr, $errText)
     $output = $outText + $errText
-    $bad = $exitCode -ne 0 -or $output -match '(?m)^(SCRIPT ERROR:|ERROR:)'
+    $bad = $timedOut -or $exitCode -ne 0 -or $output -match '(?m)^(SCRIPT ERROR:|ERROR:)'
     $summary = ($output -split "`n" | Where-Object { $_ -match 'TESTS?:|checks' } | Select-Object -Last 1)
     if ($bad) {
         $failed += $test.Name
-        Write-Host "FAIL $($test.Name): see $logDir" -ForegroundColor Red
+        Write-Host "FAIL $($test.Name): timeout=$timedOut; see $logDir" -ForegroundColor Red
     } else {
         Write-Host "PASS $($test.Name): $summary" -ForegroundColor Green
     }

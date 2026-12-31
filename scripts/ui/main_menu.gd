@@ -1,4 +1,5 @@
 extends Node3D
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 const UI = preload("res://scripts/ui/menu_theme.gd")
 const SETTINGS = preload("res://scripts/ui/settings_menu.gd")
 const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
@@ -53,7 +54,7 @@ func _ready() -> void:
 	_build_backdrop()
 	_build_menu()
 	_backdrop_location = $Backdrop.world.location_id
-	_location_caption.text = "Румунська мова · " + $Backdrop.LOCATIONS.entry(_backdrop_location).name
+	_location_caption.text = (str(CONTENT_BANK.service().active.course.title) if not CONTENT_BANK.service().active.is_empty() else "Румунська мова") + " · " + $Backdrop.LOCATIONS.entry(_backdrop_location).name
 	CourseProgress.changed.connect(_sync_location)
 	GameProgress.changed.connect(_sync_continue)
 	_sync_continue()
@@ -83,7 +84,11 @@ func _build_backdrop() -> void:
 	_camera.look_at(fox.position + Vector3(1.8, 0.95, 0.0))
 	_camera.current = true
 	_camera.fov = 53.0
-	for item in [["А", Vector3(-1.8, 1.3, -1.5)], ["Є", Vector3(2.2, 1.8, -1.0)], ["Ї", Vector3(3.8, 1.2, 1.4)]]:
+	var glyphs := ["А", "Є", "Ї"]
+	if CONTENT_BANK.remote():
+		var alphabet: String = CONTENT_BANK.ALPHABET
+		glyphs = [alphabet[0], alphabet[alphabet.length() / 3], alphabet[alphabet.length() * 2 / 3]]
+	for item in [[glyphs[0], Vector3(-1.8, 1.3, -1.5)], [glyphs[1], Vector3(2.2, 1.8, -1.0)], [glyphs[2], Vector3(3.8, 1.2, 1.4)]]:
 		var letter = PICKUP.new()
 		letter.glyph = item[0]
 		letter.position = item[1]
@@ -433,7 +438,7 @@ func _sync_location() -> void:
 	_sniff_left = 0.0
 	_sniff_circle.clear()
 	_next_sniff = 5.5
-	_location_caption.text = "Румунська мова · " + backdrop.LOCATIONS.entry(id).name
+	_location_caption.text = (str(CONTENT_BANK.service().active.course.title) if not CONTENT_BANK.service().active.is_empty() else "Румунська мова") + " · " + backdrop.LOCATIONS.entry(id).name
 	await backdrop.wait_for_loading()
 	if owns_loader: await SceneLoader.finish()
 	_changing_location = false

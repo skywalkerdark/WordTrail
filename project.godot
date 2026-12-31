@@ -11,18 +11,24 @@ config_version=5
 [application]
 
 config/name="WordTrail"
-config/version="2.23.4"
+config/version="3.0.0"
 run/main_scene="res://scenes/bootstrap.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/branding/icon.svg"
 
 [autoload]
 
+CourseContent="*res://scripts/content/course_content.gd"
+
 GameSettings="*res://scripts/settings/game_settings.gd"
 GameAudio="*res://scripts/audio/game_audio.gd"
 GameProgress="*res://scripts/progress/game_progress.gd"
 CourseProgress="*res://scripts/progress/course_progress.gd"
 SceneLoader="*res://scripts/ui/scene_loader.gd"
+
+[audio]
+
+general/text_to_speech=true
 
 [display]
 

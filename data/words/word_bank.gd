@@ -1,7 +1,7 @@
 extends RefCounted
 
 enum Mode { UKRAINIAN, ROMANIAN }
-const ROMANIAN = preload("res://data/words/romanian_bank.gd")
+const ROMANIAN = preload("res://data/words/course_bank.gd")
 
 const ALPHABET := "АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
 const WORDS: Array[String] = [

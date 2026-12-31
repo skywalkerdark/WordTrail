@@ -1,7 +1,7 @@
 extends "res://scripts/game/word_game.gd"
 ## Course play changes Romanian rules only; the original lesson remains available.
 const SENTENCES = preload("res://data/words/romanian_sentences.gd")
-const COURSE_BANK = preload("res://data/words/romanian_bank.gd")
+const COURSE_BANK = preload("res://data/words/course_bank.gd")
 @onready var _course_progress = get_node("/root/CourseProgress")
 var course: Dictionary = {}
 var _clock_started := false
@@ -17,7 +17,7 @@ func is_bonus() -> bool:
 
 
 func sentence() -> Dictionary:
-	return SENTENCES.entry(_entry_id) if is_bonus() else {}
+	return COURSE_BANK.sentence(_entry_id) if is_bonus() else {}
 
 
 func expected_letter() -> String:
@@ -44,7 +44,7 @@ func start_session() -> void:
 	var entry: Dictionary = COURSE_BANK.entry(course.entry_id)
 	_entry_id = entry.id
 	current_word = entry.answer
-	prompt_word = SENTENCES.entry(entry.id).uk if is_bonus() else entry.prompt
+	prompt_word = COURSE_BANK.sentence(entry.id).uk if is_bonus() else entry.prompt
 	speech_id = entry.id
 	letter_index = 0
 	letter_search_elapsed = 0.0
@@ -150,7 +150,7 @@ func submit_letter(glyph: String) -> bool:
 		_course_progress.finish_level(course, word_score)
 		total_score = _course_progress.module_total(course.module)
 		if not completed_words.has(current_word): completed_words.append(current_word)
-		state = State.SESSION_COMPLETE if _course_progress.completed_count(course.module) == 10 else State.WORD_COMPLETE
+		state = State.SESSION_COMPLETE if _course_progress.completed_count(course.module) == COURSE_BANK.word_count(course.module) else State.WORD_COMPLETE
 		search_active = false
 	# Existing animation/audio hooks remain; points are awarded only for a word.
 	letter_scored.emit(word_score if complete else 0, seconds_left)
@@ -160,7 +160,7 @@ func submit_letter(glyph: String) -> bool:
 
 
 func word_count() -> int:
-	return course.bonus_queue.size() if is_bonus() else 10 if is_course() else super.word_count()
+	return course.bonus_queue.size() if is_bonus() else COURSE_BANK.word_count(course.module) if is_course() else super.word_count()
 
 
 func next_word() -> void:
@@ -194,8 +194,9 @@ static func validate_course(data: Dictionary) -> bool:
 	if not validate_search_elapsed(data): return false
 	var context_value = data.get("course")
 	if not (context_value is Dictionary): return false
-	for key in ["module", "slot"]:
-		if not (context_value.get(key) is int) or context_value[key] < 0 or context_value[key] > 9: return false
+	if not context_value.get("module") is int or context_value.module < 0 or context_value.module >= COURSE_BANK.MODULES.size(): return false
+	if not context_value.get("slot") is int or context_value.slot < 0 or context_value.slot >= COURSE_BANK.word_count(context_value.module): return false
+	if context_value.has("course_id") and context_value.course_id != COURSE_BANK.service().active_id: return false
 	for key in ["entry_id", "run", "attempt"]:
 		if not (context_value.get(key) is String) or context_value[key].is_empty(): return false
 	if not (context_value.get("practice") is bool) or not COURSE_BANK.MODULES[context_value.module].words.has(context_value.entry_id): return false
@@ -204,7 +205,7 @@ static func validate_course(data: Dictionary) -> bool:
 	if bonus:
 		var queue = context_value.get("bonus_queue")
 		var cursor = context_value.get("bonus_index")
-		if not (queue is Array) or queue.is_empty() or queue.size() > 10 or not (cursor is int) or cursor < 0 or cursor >= queue.size(): return false
+		if not (queue is Array) or queue.is_empty() or queue.size() > COURSE_BANK.word_count(context_value.module) or not (cursor is int) or cursor < 0 or cursor >= queue.size(): return false
 		var seen := {}
 		for id in queue:
 			if not (id is String) or not COURSE_BANK.MODULES[context_value.module].words.has(id) or seen.has(id): return false
@@ -242,7 +243,7 @@ func import_progress(data: Dictionary) -> bool:
 	_entry_id = data.entry_id
 	var entry: Dictionary = COURSE_BANK.entry(_entry_id)
 	current_word = entry.answer
-	prompt_word = SENTENCES.entry(entry.id).uk if is_bonus() else entry.prompt
+	prompt_word = COURSE_BANK.sentence(entry.id).uk if is_bonus() else entry.prompt
 	speech_id = entry.id
 	search_limit = COURSE_BANK.time_limit(course.module)
 	word_number = course.bonus_index + 1 if is_bonus() else course.slot + 1
@@ -258,7 +259,7 @@ func import_progress(data: Dictionary) -> bool:
 	elif not course.practice and record.scores.has(_entry_id):
 		letter_index = current_word.length()
 		word_score = record.scores[_entry_id]
-		state = State.SESSION_COMPLETE if record.scores.size() == 10 else State.WORD_COMPLETE
+		state = State.SESSION_COMPLETE if record.scores.size() == COURSE_BANK.word_count(course.module) else State.WORD_COMPLETE
 		search_active = false
 	total_score = _course_progress.module_total(course.module)
 	completed_words.clear()

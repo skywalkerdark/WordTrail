@@ -18,9 +18,15 @@ number() {
     printf '%s\n' "$((10#$1))"
 }
 preset_number() {
-    local value
-    value="$(sed -n 's/^version\/code=\([0-9][0-9]*\)[[:space:]]*$/\1/p')"
-    number "$value"
+    local value highest=0 seen=0
+    # Production and test presets may coexist. Never reuse any known code.
+    while IFS= read -r value; do
+        value="$(number "$value")" || return 1
+        if (( value > highest )); then highest="$value"; fi
+        seen=1
+    done < <(sed -n 's/^version\/code=\([0-9][0-9]*\)[[:space:]]*$/\1/p')
+    if (( ! seen )); then echo "Missing Android version/code." >&2; return 1; fi
+    number "$highest"
 }
 
 source_number="$(git show "$source_commit:export_presets.cfg" | preset_number)"

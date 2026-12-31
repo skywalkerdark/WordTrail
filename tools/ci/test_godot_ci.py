@@ -15,6 +15,12 @@ class ReleaseChecks(unittest.TestCase):
     def test_real_project_versions(self):
         self.assertRegex(ci.metadata()["app_version"], r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
+    def test_release_number_preserves_separate_test_preset(self):
+        original = ('[preset.0.options]\nversion/code=117\nversion/name="3.0.0"\n'
+                    '[preset.1]\nname="WordTrail Next"\n[preset.1.options]\nversion/code=117\n')
+        updated = ci.replace_build_number(original, 118)
+        self.assertEqual(updated, original.replace('version/code=117', 'version/code=118', 1))
+
     def test_version_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

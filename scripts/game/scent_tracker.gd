@@ -1,4 +1,5 @@
 extends Node
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 const COMPANIONS = preload("res://data/characters/companion_catalog.gd")
 ## One cancellable hint per current wave. All clocks inherit the game's pause.
 ## Initial thinking time for each new letter; errors do not restart the wait.
@@ -20,6 +21,12 @@ var _retired_tasks: Array[Dictionary] = []
 @onready var _game = get_parent()
 @onready var _player = _game.get_node("Fox")
 @onready var trail = $ScentTrail
+
+func _ready() -> void:
+	if not CONTENT_BANK.service().active.is_empty():
+		search_delay = float(CONTENT_BANK.service().active.course.rules.hint_delay_seconds)
+		sniff_duration = float(CONTENT_BANK.service().active.course.rules.sniff_seconds)
+
 
 func wait_seconds() -> float:
 	var remaining: float = search_delay - _game.lesson.letter_search_elapsed

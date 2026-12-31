@@ -8,6 +8,7 @@ signal bonus_requested(module: int)
 signal quiz_requested(module: int)
 signal restart_requested(module: int)
 const UI = preload("res://scripts/ui/menu_theme.gd")
+const BANK = preload("res://data/words/course_bank.gd")
 const ROW = preload("res://scripts/ui/course/module_row.gd")
 const BUILD_BUDGET_USEC := 4000
 const MAX_TILES_PER_FRAME := 4
@@ -57,7 +58,7 @@ func _ready() -> void:
 
 func populate(focus_index: int = 0) -> void:
 	_begin_population(focus_index)
-	for index in range(10): _append_row(index)
+	for index in range(BANK.MODULES.size()): _append_row(index)
 	_finish_population()
 
 
@@ -75,13 +76,13 @@ func _build_batch() -> void:
 		row.append_level(_next_slot)
 		_next_slot += 1
 		count += 1
-		population_progress.emit(_next_row * 10 + _next_slot, 100)
+		population_progress.emit(_completed_tiles() + _next_slot, _total_tiles())
 		if not _building or revision != _population_revision: return
-		if _next_slot == 10:
+		if _next_slot == BANK.word_count(_next_row):
 			row.finish_levels()
 			_next_row += 1
 			_next_slot = 0
-		if _next_row == 10:
+		if _next_row == BANK.MODULES.size():
 			_finish_population()
 			return
 		if count >= MAX_TILES_PER_FRAME or Time.get_ticks_usec() - started >= BUILD_BUDGET_USEC: return
@@ -110,7 +111,7 @@ func _begin_population(focus_index: int) -> void:
 		_list.remove_child(child)
 		child.queue_free()
 	rows.clear()
-	selected_module = clampi(focus_index, 0, 9)
+	selected_module = clampi(focus_index, 0, BANK.MODULES.size() - 1)
 
 
 func _append_row(index: int, create_levels: bool = true) -> PanelContainer:
@@ -139,7 +140,7 @@ func _finish_population() -> void:
 
 func _initial_focus(revision: int) -> void:
 	# Called after two layout frames; no global-signal coroutine survives teardown.
-	if not is_inside_tree() or revision != _population_revision or _building or rows.size() != 10: return
+	if not is_inside_tree() or revision != _population_revision or _building or rows.size() != BANK.MODULES.size(): return
 	focus_module(selected_module, false)
 	if CourseProgress.profile.modules[selected_module].get("bonus",{}).get("active",false):
 		rows[selected_module].horizontal.ensure_control_visible(rows[selected_module].bonus_button)
@@ -193,7 +194,7 @@ func _focus_tile(module: int, slot: int) -> void:
 		module_selected.emit(module)
 		return
 	focus_module(module)
-	rows[module].horizontal.ensure_control_visible(rows[module].bonus_button if slot == 10 else rows[module].level_buttons[slot])
+	rows[module].horizontal.ensure_control_visible(rows[module].bonus_button if slot == BANK.word_count(module) else rows[module].level_buttons[slot])
 
 
 func _cancel_snap() -> void:
@@ -326,3 +327,14 @@ func _notification(what: int) -> void:
 		_bar_pointer = -2
 		_axis = 0
 		_cancel_snap()
+
+
+func _total_tiles() -> int:
+	var total := 0
+	for module in BANK.MODULES: total += module.words.size()
+	return total
+
+func _completed_tiles() -> int:
+	var total := 0
+	for i in range(_next_row): total += BANK.word_count(i)
+	return total

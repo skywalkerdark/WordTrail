@@ -1,0 +1,235 @@
+extends Node
+## A course is installed in one action. Immutable objects are shared across revisions.
+signal transfer_progress(completed: int, total: int, detail: String)
+signal catalog_changed
+const BANK = preload("res://data/words/course_bank.gd")
+const PACKAGE = preload("res://scripts/content/course_package.gd")
+var enabled := OS.has_feature("server_courses") or OS.get_cmdline_user_args().has("--server-courses")
+var base_url := "http://127.0.0.1:18080"
+var cache_dir := "user://server_content"
+var catalog: Array = []
+var active: Dictionary = {}
+var active_id := "uk-ro"
+var entries: Array = []
+var modules: Array = []
+var busy := false
+var canceled := false
+var last_error := ""
+var last_transfer_count := 0
+var _request: HTTPRequest
+var _textures := {}
+var _streams := {}
+var _libraries := {}
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	BANK.bind(self)
+	if not enabled: return
+	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("objects"))
+	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("installed"))
+	var pointer := read_json(cache_dir.path_join("active.json"))
+	if PACKAGE.valid_id(pointer.get("id")): activate(pointer.id)
+	var saved := read_json(cache_dir.path_join("catalog.json"))
+	catalog = saved.get("items", [])
+
+func read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() > 4 * 1024 * 1024: return {}
+	var value = JSON.parse_string(file.get_as_text())
+	return value if value is Dictionary else {}
+
+func _write_json(path: String, value: Dictionary) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(value))
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	return error == OK and DirAccess.rename_absolute(path + ".tmp", path) == OK
+
+func installed(id: String) -> Dictionary:
+	return read_json(cache_dir.path_join("installed").path_join(id + ".json")) if PACKAGE.valid_id(id) else {}
+
+func activate(id: String) -> bool:
+	var manifest := installed(id)
+	if not PACKAGE.validate(manifest, base_url).is_empty(): return false
+	for descriptor in manifest.assets.values():
+		if not FileAccess.file_exists(object_path(descriptor)): return false
+	active = manifest
+	active_id = id
+	entries.clear()
+	modules.clear()
+	_textures.clear()
+	_streams.clear()
+	_libraries.clear()
+	for item in active.course.modules:
+		var module: Dictionary = item.duplicate(true)
+		module.words = []
+		for word in item.words:
+			entries.append(word)
+			module.words.append(word.id)
+		modules.append(module)
+	BANK.bind(self)
+	_write_json(cache_dir.path_join("active.json"), {"id": id})
+	return true
+
+func object_path(descriptor: Dictionary) -> String:
+	return cache_dir.path_join("objects").path_join(descriptor.sha256 + "." + str(descriptor.url).get_extension())
+
+func _http(url: String, target: String = "") -> Dictionary:
+	if canceled: return {"ok": false}
+	var request := HTTPRequest.new()
+	_request = request
+	request.use_threads = true
+	request.timeout = 20.0
+	request.max_redirects = 0
+	request.body_size_limit = PACKAGE.MAX_FILE_BYTES if not target.is_empty() else 4 * 1024 * 1024
+	request.download_file = target
+	add_child(request)
+	var error := request.request(url)
+	if error != OK:
+		request.queue_free()
+		_request = null
+		return {"ok": false}
+	var result: Array = await request.request_completed
+	_request = null
+	request.queue_free()
+	var ok: bool = not canceled and result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200
+	return {"ok": ok, "body": result[3]}
+
+func cancel() -> void:
+	canceled = true
+	if is_instance_valid(_request):
+		_request.cancel_request()
+		_request.request_completed.emit(HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray())
+
+func refresh_catalog() -> bool:
+	if busy: return false
+	busy = true
+	canceled = false
+	var result := await _http(base_url + "/wordtrail/v1/courses")
+	busy = false
+	if not result.ok: return false
+	var data = JSON.parse_string(result.body.get_string_from_utf8())
+	if not data is Dictionary or data.get("schema_version") != 1 or not data.get("items") is Array: return false
+	var clean: Array = []
+	for item in data.items:
+		if item is Dictionary and PACKAGE.valid_id(item.get("id")) and item.get("title") is String: clean.append(item)
+	catalog = clean
+	_write_json(cache_dir.path_join("catalog.json"), {"items": catalog})
+	catalog_changed.emit()
+	return true
+
+func _verified(path: String, descriptor: Dictionary) -> bool:
+	if not FileAccess.file_exists(path): return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != int(descriptor.size_bytes): return false
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	var start := Time.get_ticks_usec()
+	while file.get_position() < file.get_length():
+		hash.update(file.get_buffer(262144))
+		if Time.get_ticks_usec() - start > 4000:
+			await get_tree().process_frame
+			start = Time.get_ticks_usec()
+	file.close()
+	return hash.finish().hex_encode() == descriptor.sha256
+
+func _ensure_file(descriptor: Dictionary) -> bool:
+	var path := object_path(descriptor)
+	if await _verified(path, descriptor): return true
+	var result := await _http(descriptor.url, path + ".part")
+	if not result.ok or not await _verified(path + ".part", descriptor):
+		DirAccess.remove_absolute(path + ".part")
+		return false
+	if DirAccess.rename_absolute(path + ".part", path) != OK: return false
+	last_transfer_count += 1
+	return true
+
+func install_course(id: String) -> bool:
+	if busy or not PACKAGE.valid_id(id): return false
+	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("objects"))
+	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("installed"))
+	busy = true
+	canceled = false
+	last_error = ""
+	last_transfer_count = 0
+	transfer_progress.emit(0, 1, "Перевіряємо курс…")
+	var response := await _http(base_url + "/wordtrail/v1/courses/" + id + "/manifest")
+	var manifest: Dictionary = {}
+	if response.ok:
+		var value = JSON.parse_string(response.body.get_string_from_utf8())
+		if value is Dictionary: manifest = value
+	else:
+		manifest = installed(id)
+	last_error = PACKAGE.validate(manifest, base_url)
+	if last_error.is_empty() and manifest.course.id != id: last_error = "Сервер повернув інший курс"
+	if not last_error.is_empty():
+		busy = false
+		return false
+	var files: Array = manifest.modules.duplicate()
+	files.append_array(manifest.assets.values())
+	var seen := {}
+	var completed := 0
+	for descriptor in files:
+		if canceled: break
+		var path := object_path(descriptor)
+		if not seen.has(path):
+			seen[path] = true
+			if not await _ensure_file(descriptor):
+				last_error = "Не вдалося завантажити або перевірити файл. Попередній курс збережено."
+				break
+		completed += 1
+		transfer_progress.emit(completed, files.size(), "Завантажуємо весь курс · %d / %d" % [completed, files.size()])
+		await get_tree().process_frame
+	if canceled: last_error = "Завантаження скасовано"
+	if last_error.is_empty():
+		for i in range(manifest.modules.size()):
+			var archive := ZIPReader.new()
+			if archive.open(object_path(manifest.modules[i])) != OK:
+				last_error = "Пошкоджений пакет модуля"
+				break
+			var data = JSON.parse_string(archive.read_file("module.json").get_string_from_utf8())
+			archive.close()
+			if not data is Dictionary or data.get("module") != manifest.course.modules[i]:
+				last_error = "Пакет не відповідає курсу"
+				break
+	if last_error.is_empty() and not _write_json(cache_dir.path_join("installed").path_join(id + ".json"), manifest): last_error = "Не вдалося зберегти курс"
+	busy = false
+	return last_error.is_empty()
+
+func asset_path(id: Variant) -> String:
+	return object_path(active.assets[id]) if id is String and active.get("assets", {}).has(id) else ""
+
+func entry(id: String) -> Dictionary:
+	for word in entries:
+		if word.id == id: return word
+	return {}
+
+func texture(id: String) -> Texture2D:
+	var path := asset_path(entry(id).get("illustration_asset_id"))
+	if path.is_empty(): return null
+	if not _textures.has(path):
+		var image := Image.load_from_file(path)
+		if image == null: return null
+		_textures[path] = ImageTexture.create_from_image(image)
+	return _textures[path]
+
+func speech(id: String, sentence: bool = false) -> AudioStream:
+	var word := entry(id)
+	var path := asset_path(word.get("bonus", {}).get("pronunciation_asset_id") if sentence else word.get("pronunciation_asset_id"))
+	if path.is_empty(): return null
+	if not _streams.has(path):
+		match path.get_extension():
+			"ogg": _streams[path] = AudioStreamOggVorbis.load_from_file(path)
+			"wav": _streams[path] = AudioStreamWAV.load_from_file(path)
+			"mp3": _streams[path] = AudioStreamMP3.load_from_file(path)
+	return _streams.get(path)
+
+func mesh_library(resource_id: Variant) -> MeshLibrary:
+	var path := asset_path(resource_id)
+	if path.is_empty(): return null
+	if not _libraries.has(path): _libraries[path] = ResourceLoader.load(path, "MeshLibrary")
+	return _libraries[path] as MeshLibrary

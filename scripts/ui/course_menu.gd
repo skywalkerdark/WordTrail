@@ -1,11 +1,14 @@
 extends Control
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 ## The course browser also owns the resumable ten-question module test.
 signal closed
 signal level_requested
 const UI = preload("res://scripts/ui/menu_theme.gd")
-const BANK = preload("res://data/words/romanian_bank.gd")
+const BANK = preload("res://data/words/course_bank.gd")
 const SHELF = preload("res://scripts/ui/course/course_shelf.gd")
 const LOADER = preload("res://scripts/ui/course/course_loading.gd")
+var _server_loading := false
+var _server_token := 0
 var _loading: ColorRect
 var _course_loading := false
 var _loading_layout_frames := -1
@@ -148,6 +151,9 @@ func _button(parent: Node, caption: String, action: Callable, primary: bool = fa
 
 
 func _show_language() -> void:
+	if CONTENT_BANK.service().enabled:
+		_show_server_courses()
+		return
 	_screen = "language"
 	_clear("Що будемо вивчати?", "10 модулів · 100 слів · Від перших слів до складного правопису")
 	var language := _button(_content, "Румунська мова", _load_course.bind(maxi(0, _module)), true, "romania")
@@ -173,9 +179,9 @@ func _show_modules() -> void:
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 12)
 	_content.add_child(grid)
-	for i in range(10):
+	for i in range(BANK.MODULES.size()):
 		var record: Dictionary = CourseProgress.profile.modules[i]
-		var status := "%d / 10 слів" % record.scores.size()
+		var status := "%d / %d слів" % [record.scores.size(), BANK.word_count(i)]
 		if record.finished: status = "Завершено · рекорд %s ★" % CourseProgress.money(record.best_paid)
 		elif not CourseProgress.unlocked(i): status = "Пройди попередній модуль"
 		var cell := VBoxContainer.new()
@@ -199,8 +205,8 @@ func _show_modules() -> void:
 
 
 func _prepare_course(index: int) -> void:
-	_module = clampi(index, 0, 9)
-	_clear("Румунська мова · Слова", "Рахунок: %s ★ · Гортай модулі ↕ та слова ↔" % CourseProgress.money(CourseProgress.profile.wallet))
+	_module = clampi(index, 0, BANK.MODULES.size() - 1)
+	_clear((str(CONTENT_BANK.service().active.course.title) if BANK.remote() else "Румунська мова") + " · Слова", "Рахунок: %s ★ · Гортай модулі ↕ та слова ↔" % CourseProgress.money(CourseProgress.profile.wallet))
 	_scroll.hide()
 	_shelf.selected_module = _module
 	_shelf.show()
@@ -221,7 +227,7 @@ func _load_course(index: int = 0) -> void:
 	_loading_layout_frames = -1
 	_back.disabled = true
 	_shelf.set_process_input(false)
-	_loading.set_progress(0, 100)
+	_loading.set_progress(0, _shelf._total_tiles())
 	_loading.show()
 	_loading.grab_focus()
 	set_process(true)
@@ -256,6 +262,10 @@ func _process(_delta: float) -> void:
 
 
 func _cancel_loading() -> void:
+	if _server_loading:
+		_server_token += 1
+		CONTENT_BANK.service().cancel()
+		_server_loading = false
 	_course_loading = false
 	_loading_layout_frames = -1
 	set_process(false)
@@ -344,7 +354,7 @@ func _show_quiz() -> void:
 		return
 	var number: int = quiz.answers.size()
 	var entry: Dictionary = BANK.entry(quiz.order[number])
-	_clear("Фінальний тест · %d / 10" % (number + 1), "Обери правильний переклад. Озвучування доступне після відповіді.")
+	_clear("Фінальний тест · %d / %d" % [number + 1, BANK.word_count(_module)], "Обери правильний переклад. Озвучування доступне після відповіді.")
 	var prompt := UI.label(entry.prompt, 42, UI.GOLD)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(prompt)
@@ -364,7 +374,7 @@ func _answer(id: String) -> void:
 	if not _feedback.is_empty(): return
 	var quiz: Dictionary = CourseProgress.profile.modules[_module].quiz
 	var number: int = quiz.answers.size()
-	if number >= 10: return
+	if number >= BANK.word_count(_module): return
 	var correct_id: String = quiz.order[number]
 	if not CourseProgress.answer_quiz(_module, id): return
 	_feedback = {"correct": correct_id, "chosen": id}
@@ -394,15 +404,15 @@ func _highlight_answer(button: Button, correct: bool) -> void:
 func _show_quiz_result() -> void:
 	_screen = "result"
 	var quiz: Dictionary = CourseProgress.profile.modules[_module].quiz
-	_clear("Модуль завершено!", "Правильних відповідей: %d / 10" % quiz.correct)
-	var summary := UI.label("Слова: %s ★ × %.1f = %s ★\nНа рахунок додано: +%s ★\nРахунок: %s ★" % [CourseProgress.money(CourseProgress.module_total(_module)), BANK.test_multiplier(quiz.correct), CourseProgress.money(quiz.award), CourseProgress.money(quiz.paid), CourseProgress.money(CourseProgress.profile.wallet)], 30, UI.GOLD)
+	_clear("Модуль завершено!", "Правильних відповідей: %d / %d" % [quiz.correct, BANK.word_count(_module)])
+	var summary := UI.label("Слова: %s ★ × %.1f = %s ★\nНа рахунок додано: +%s ★\nРахунок: %s ★" % [CourseProgress.money(CourseProgress.module_total(_module)), BANK.test_multiplier(quiz.correct, BANK.word_count(_module)), CourseProgress.money(quiz.award), CourseProgress.money(quiz.paid), CourseProgress.money(CourseProgress.profile.wallet)], 30, UI.GOLD)
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(summary)
 	var explanation := UI.label("Повторне проходження приносить лише різницю з найкращою попередньою виплатою.", 19)
 	explanation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
-	_button(_content,"Бонус · Речення",_choose_bonus,true,"next")
+	if BANK.MODULES[_module].get("bonus_enabled", true): _button(_content,"Бонус · Речення",_choose_bonus,true,"next")
 	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
 	_button(_content, "До рівнів і тренування", _load_course.bind(_module), true, "modules")
 
@@ -503,6 +513,10 @@ func _dismiss_confirmation() -> void:
 
 
 func go_back() -> void:
+	if _server_loading:
+		_cancel_loading()
+		_show_server_courses(false)
+		return
 	GameAudio.stop_word()
 	if _course_loading:
 		_show_language()
@@ -526,3 +540,66 @@ func _exit_tree() -> void:
 
 func wait_for_loading() -> void:
 	while _course_loading: await get_tree().process_frame
+
+
+func _show_server_courses(refresh: bool = true) -> void:
+	_screen = "language"
+	_clear("Що будемо вивчати?", "Курс завантажується цілком — усі доступні модулі одразу.")
+	_server_token += 1
+	var token := _server_token
+	if refresh and not CONTENT_BANK.service().busy:
+		_server_loading = true
+		_status.text = "Оновлюємо список курсів…"
+		await CONTENT_BANK.service().refresh_catalog()
+		if token != _server_token or not is_inside_tree() or not visible: return
+		_server_loading = false
+	var items: Array = CONTENT_BANK.service().catalog.duplicate(true)
+	var known := {}
+	for item in items: known[item.id] = true
+	for file in DirAccess.get_files_at(CONTENT_BANK.service().cache_dir.path_join("installed")):
+		if not file.ends_with(".json"): continue
+		var id := file.trim_suffix(".json")
+		var saved: Dictionary = CONTENT_BANK.service().installed(id)
+		if not known.has(id) and not saved.is_empty(): items.append({"id": id, "title": saved.course.title, "target_language": saved.course.target_language})
+	_status.text = "Обери курс. Після завантаження можна грати без інтернету."
+	if items.is_empty(): _status.text = "Курси поки недоступні. Перевір підключення та публікацію курсу в студії."
+	for item in items:
+		var id: String = item.id
+		var ready: bool = not CONTENT_BANK.service().installed(id).is_empty()
+		var caption: String = item.title + (" · Завантажено" if ready else " · Завантажити курс")
+		var language := _button(_content, caption, (_open_cached_course if ready else _download_server_course).bind(id), true, "romania" if item.get("target_language") == "ro" else "play")
+		language.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for state_name in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]: language.add_theme_color_override("icon_" + state_name + "_color", Color.WHITE)
+		if ready: _button(_content, "Оновити курс · " + item.title, _download_server_course.bind(id), false, "restart")
+	_button(_content, "Оновити список", _show_server_courses, false, "restart")
+
+func _download_server_course(id: String) -> void:
+	if CONTENT_BANK.service().busy: return
+	_clear("Завантаження курсу", "Усі доступні модулі завантажуються разом")
+	_server_token += 1
+	var token := _server_token
+	_server_loading = true
+	if not CONTENT_BANK.service().transfer_progress.is_connected(_server_progress): CONTENT_BANK.service().transfer_progress.connect(_server_progress)
+	if not _loading.cancel_requested.is_connected(go_back): _loading.cancel_requested.connect(go_back)
+	_loading.set_network(true)
+	_loading.set_transfer(0, 1, "Перевіряємо курс…")
+	_loading.show()
+	await get_tree().process_frame
+	var success: bool = await CONTENT_BANK.service().install_course(id)
+	if token != _server_token or not is_inside_tree() or not visible: return
+	_server_loading = false
+	_loading.set_network(false)
+	_loading.hide()
+	if success and CourseProgress.select_server_course(id):
+		_load_course(0)
+	else:
+		_show_server_courses(false)
+		_status.text = CONTENT_BANK.service().last_error if not CONTENT_BANK.service().last_error.is_empty() else "Не вдалося відкрити курс. Спробуй ще раз."
+
+func _server_progress(completed: int, total: int, message: String) -> void:
+	if _server_loading and is_instance_valid(_loading): _loading.set_transfer(completed, total, message)
+
+
+func _open_cached_course(id: String) -> void:
+	if CourseProgress.select_server_course(id): _load_course(0)
+	else: _download_server_course(id)

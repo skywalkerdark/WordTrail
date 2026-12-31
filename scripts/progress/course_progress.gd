@@ -1,8 +1,9 @@
 extends Node
+const CONTENT_BANK = preload("res://data/words/course_bank.gd")
 ## Course records and wallet share one atomic save; all amounts are integer cents.
 signal changed
 signal save_failed(error: int)
-const BANK = preload("res://data/words/romanian_bank.gd")
+const BANK = preload("res://data/words/course_bank.gd")
 const FILE_JOB = preload("res://scripts/progress/progress_file_job.gd")
 const VERSION := 1
 const SHOP_INVENTORY_REVISION := 1
@@ -27,6 +28,7 @@ var _profile_migrated := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if CONTENT_BANK.service().enabled: storage_path = "user://server-course.save"
 	profile = _empty_profile()
 	if persist_enabled:
 		reload_saved()
@@ -115,7 +117,7 @@ func _token() -> String:
 
 
 func unlocked(index: int) -> bool:
-	return index >= 0 and index < 10 and (index == 0 or profile.modules[index - 1].ever_completed)
+	return index >= 0 and index < BANK.MODULES.size() and (BANK.MODULES[index].get("unlock", "previous") == "open" or index == 0 or profile.modules[index - 1].ever_completed)
 
 
 func module_total(index: int) -> int:
@@ -130,7 +132,7 @@ func completed_count(index: int) -> int:
 
 
 func can_start(index: int, slot: int) -> bool:
-	if not unlocked(index) or slot < 0 or slot >= 10:
+	if not unlocked(index) or slot < 0 or slot >= BANK.word_count(index):
 		return false
 	return true
 
@@ -159,18 +161,22 @@ func context(index: int) -> Dictionary:
 	if record.get("bonus",{}).get("active",false):
 		var bonus: Dictionary = record.bonus
 		var id: String = bonus.queue[bonus.cursor]
-		return {"module":index,"slot":record.order.find(id),"entry_id":id,
+		var result := {"module":index,"slot":record.order.find(id),"entry_id":id,
 			"run":bonus.run,"attempt":record.attempt,"practice":true,"bonus":true,
 			"bonus_index":bonus.cursor,"bonus_queue":bonus.queue.duplicate()}
+		if BANK.remote(): result.merge({"course_id": CONTENT_BANK.service().active_id, "module_id": BANK.module_id(index)})
+		return result
 	if record.active_slot < 0:
 		return {}
-	return {"module": index, "slot": record.active_slot, "entry_id": record.order[record.active_slot],
+	var result := {"module": index, "slot": record.active_slot, "entry_id": record.order[record.active_slot],
 		"run": record.run, "attempt": record.attempt, "practice": record.practice}
+	if BANK.remote(): result.merge({"course_id": CONTENT_BANK.service().active_id, "module_id": BANK.module_id(index)})
+	return result
 
 
 func matches(context_value: Dictionary) -> bool:
 	var index = context_value.get("module", -1)
-	return index is int and index >= 0 and index < 10 and context(index) == context_value
+	return index is int and index >= 0 and index < BANK.MODULES.size() and context(index) == context_value
 
 
 func finish_level(context_value: Dictionary, cents: int) -> bool:
@@ -193,6 +199,9 @@ func finish_level(context_value: Dictionary, cents: int) -> bool:
 
 
 static func bonus_companion(index: int) -> String:
+	if BANK.remote():
+		var id: String = BANK.MODULES[index].get("bonus_reward_id", "") if BANK.MODULES[index].get("bonus_reward_id") != null else ""
+		return id if COMPANIONS.is_available(id) else ""
 	return BONUS_COMPANIONS[index] if index >= 0 and index < BONUS_COMPANIONS.size() else ""
 
 
@@ -208,7 +217,7 @@ func _grant_bonus_companion(index: int) -> bool:
 
 
 func can_start_bonus(index: int) -> bool:
-	return unlocked(index) and profile.modules[index].quiz.get("settled",false)
+	return unlocked(index) and BANK.MODULES[index].get("bonus_enabled", true) and profile.modules[index].quiz.get("settled",false)
 
 
 func bonus_targets(index: int) -> Array:
@@ -255,11 +264,11 @@ static func _validate_bonus(record: Dictionary) -> bool:
 	var bonus = record.bonus
 	if not (bonus is Dictionary) or not record.quiz.get("settled",false): return false
 	var queue = bonus.get("queue")
-	if not (queue is Array) or queue.is_empty() or queue.size() > 10: return false
+	if not (queue is Array) or queue.is_empty() or queue.size() > record.order.size(): return false
 	var missed: Array = []
 	var quiz: Dictionary = record.quiz
-	if not (quiz.get("order") is Array) or not (quiz.get("answers") is Array) or quiz.order.size() != 10 or quiz.answers.size() != 10: return false
-	for i in range(10):
+	if not (quiz.get("order") is Array) or not (quiz.get("answers") is Array) or quiz.order.size() != record.order.size() or quiz.answers.size() != record.order.size(): return false
+	for i in range(record.order.size()):
 		if quiz.order[i] != quiz.answers[i]: missed.append(quiz.order[i])
 	if not missed.is_empty():
 		if queue != missed: return false
@@ -273,9 +282,9 @@ static func _validate_bonus(record: Dictionary) -> bool:
 func next_slot(index: int, after_slot: int = -1) -> int:
 	var record: Dictionary = profile.modules[index]
 	# Continue to the right, skipping completed words; wrap to earlier omissions.
-	var start := clampi(after_slot + 1, 0, 10) % 10
-	for offset in range(10):
-		var slot := (start + offset) % 10
+	var start: int = clampi(after_slot + 1, 0, record.order.size()) % record.order.size()
+	for offset in range(record.order.size()):
+		var slot: int = (start + offset) % record.order.size()
 		if not record.scores.has(record.order[slot]):
 			return slot
 	return -1
@@ -310,7 +319,7 @@ func _clear_snapshot(index: int) -> void:
 
 
 func begin_quiz(index: int) -> bool:
-	if not unlocked(index) or completed_count(index) != 10:
+	if not unlocked(index) or completed_count(index) != BANK.word_count(index):
 		return false
 	var record: Dictionary = profile.modules[index]
 	if not record.quiz.is_empty():
@@ -322,7 +331,14 @@ func begin_quiz(index: int) -> bool:
 		var distractors: Array = record.order.duplicate()
 		distractors.erase(id)
 		distractors.shuffle()
-		var answers: Array = distractors.slice(0, 3)
+		var answers: Array = []
+		var translations := {BANK.entry(id).answer: true}
+		for candidate in distractors:
+			var text: String = BANK.entry(candidate).answer
+			if translations.has(text): continue
+			answers.append(candidate)
+			translations[text] = true
+			if answers.size() == 3: break
 		answers.append(id)
 		answers.shuffle()
 		choices.append(answers)
@@ -334,7 +350,7 @@ func begin_quiz(index: int) -> bool:
 func answer_quiz(index: int, answer: String) -> bool:
 	var record: Dictionary = profile.modules[index]
 	var quiz: Dictionary = record.quiz
-	if quiz.is_empty() or quiz.settled or quiz.answers.size() >= 10:
+	if quiz.is_empty() or quiz.settled or quiz.answers.size() >= record.order.size():
 		return false
 	var question: int = quiz.answers.size()
 	if not quiz.choices[question].has(answer):
@@ -342,9 +358,9 @@ func answer_quiz(index: int, answer: String) -> bool:
 	quiz.answers.append(answer)
 	if quiz.order[question] == answer:
 		quiz.correct += 1
-	if quiz.answers.size() == 10:
+	if quiz.answers.size() == record.order.size():
 		# Settlement and the paid high-water mark are persisted in ONE transaction.
-		quiz.award = roundi(module_total(index) * BANK.test_multiplier(quiz.correct))
+		quiz.award = roundi(module_total(index) * BANK.test_multiplier(quiz.correct, record.order.size()))
 		quiz.paid = maxi(0, quiz.award - int(record.best_paid))
 		profile.wallet += quiz.paid
 		record.best_paid = maxi(record.best_paid, quiz.award)
@@ -357,6 +373,7 @@ func answer_quiz(index: int, answer: String) -> bool:
 
 
 func _commit() -> void:
+	if CONTENT_BANK.service().enabled: _store_course_records()
 	_write_failed = false
 	if persist_enabled:
 		_pending = profile.duplicate(true)
@@ -412,6 +429,7 @@ func reload_saved() -> bool:
 	for index in range(BANK.MODULES.size()):
 		if bonus_completed(index) and _grant_bonus_companion(index): _profile_migrated = true
 	selection = {}
+	if CONTENT_BANK.service().enabled: GameProgress.select_server_course(CONTENT_BANK.service().active_id)
 	if _profile_migrated: _commit()
 	else: changed.emit()
 	return not saved.is_empty()
@@ -424,6 +442,11 @@ func _read(path: String) -> Dictionary:
 	if file == null or file.get_length() > 1048576:
 		return {}
 	var value = file.get_var(false)
+	if value is Dictionary and CONTENT_BANK.service().enabled:
+		var id: String = value.get("active_course_id", "uk-ro")
+		if not CONTENT_BANK.service().activate(id) and value.has("active_course_id"):
+			return {}
+		_reconcile_records(value)
 	if not (value is Dictionary) or not validate(value): return {}
 	# Scores and quizzes use word IDs. Only the displayed slot of an active word moves.
 	for index in range(BANK.MODULES.size()):
@@ -466,7 +489,7 @@ func _read(path: String) -> Dictionary:
 
 
 static func validate(data: Dictionary) -> bool:
-	if data.get("version") != VERSION or not (data.get("wallet") is int) or data.wallet < 0 or not (data.get("modules") is Array) or data.modules.size() != 10:
+	if data.get("version") != VERSION or not (data.get("wallet") is int) or data.wallet < 0 or not (data.get("modules") is Array) or data.modules.size() != BANK.MODULES.size():
 		return false
 	for key in ["shop_test_companion", "shop_test_location"]:
 		if data.has(key) and not (data[key] is String): return false
@@ -491,9 +514,9 @@ static func validate(data: Dictionary) -> bool:
 			if not (id is String) or LOCATIONS.entry(id).is_empty() or seen_locations.has(id): return false
 			seen_locations[id] = true
 		if not seen_locations.has(LOCATIONS.DEFAULT) or not (data.get("selected_location") is String) or not seen_locations.has(data.selected_location): return false
-	for i in range(10):
+	for i in range(BANK.MODULES.size()):
 		var record = data.modules[i]
-		if not (record is Dictionary) or not (record.get("order") is Array) or record.order.size() != 10 or not (record.get("scores") is Dictionary):
+		if not (record is Dictionary) or not (record.get("order") is Array) or record.order.size() != BANK.word_count(i) or not (record.get("scores") is Dictionary):
 			return false
 		var seen := {}
 		for id in record.order:
@@ -503,12 +526,12 @@ static func validate(data: Dictionary) -> bool:
 		for id in record.scores:
 			if not seen.has(id) or not (record.scores[id] is int) or record.scores[id] < 0 or record.scores[id] > roundi(BANK.max_points(i) * 100):
 				return false
-		if not (record.get("active_slot") is int) or record.active_slot < -1 or record.active_slot > 9 or not (record.get("run") is String) or not (record.get("attempt") is String) or record.attempt.is_empty():
+		if not (record.get("active_slot") is int) or record.active_slot < -1 or record.active_slot >= BANK.word_count(i) or not (record.get("run") is String) or not (record.get("attempt") is String) or record.attempt.is_empty():
 			return false
 		for key in ["practice", "finished", "ever_completed"]:
 			if not (record.get(key) is bool):
 				return false
-		if not (record.get("best_paid") is int) or record.best_paid < 0 or record.best_paid > roundi(BANK.max_points(i) * 2000) or not (record.get("quiz") is Dictionary):
+		if not (record.get("best_paid") is int) or record.best_paid < 0 or record.best_paid > (1000000000 if BANK.remote() else roundi(BANK.max_points(i) * 2000)) or not (record.get("quiz") is Dictionary):
 			return false
 		if not _validate_bonus(record): return false
 		var bonus: Dictionary = record.get("bonus",{})
@@ -520,11 +543,11 @@ static func validate(data: Dictionary) -> bool:
 		if q.is_empty():
 			if record.finished: return false
 			continue
-		if record.scores.size() != 10 or not (q.get("order") is Array) or q.order.size() != 10 or not (q.get("choices") is Array) or q.choices.size() != 10 or not (q.get("answers") is Array) or q.answers.size() > 10:
+		if record.scores.size() != record.order.size() or not (q.get("order") is Array) or q.order.size() != record.order.size() or not (q.get("choices") is Array) or q.choices.size() != record.order.size() or not (q.get("answers") is Array) or q.answers.size() > record.order.size():
 			return false
 		var questions := {}
 		var correct := 0
-		for j in range(10):
+		for j in range(record.order.size()):
 			var id = q.order[j]
 			if not (id is String) or not seen.has(id) or questions.has(id) or not (q.choices[j] is Array) or q.choices[j].size() != 4:
 				return false
@@ -537,14 +560,14 @@ static func validate(data: Dictionary) -> bool:
 			if j < q.answers.size():
 				if not distinct.has(q.answers[j]): return false
 				if q.answers[j] == id: correct += 1
-		if not (q.get("correct") is int) or q.correct != correct or not (q.get("settled") is bool) or q.settled != (q.answers.size() == 10) or record.finished != q.settled:
+		if not (q.get("correct") is int) or q.correct != correct or not (q.get("settled") is bool) or q.settled != (q.answers.size() == record.order.size()) or record.finished != q.settled:
 			return false
 		for key in ["award", "paid"]:
 			if not (q.get(key) is int) or q[key] < 0: return false
 		if q.settled:
 			var sum := 0
 			for value in record.scores.values(): sum += value
-			if q.award != roundi(sum * BANK.test_multiplier(correct)) or q.paid > q.award or record.best_paid < q.award or not record.ever_completed:
+			if q.award != roundi(sum * BANK.test_multiplier(correct, record.order.size())) or q.paid > q.award or record.best_paid < q.award or not record.ever_completed:
 				return false
 	return true
 
@@ -560,3 +583,70 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	flush()
+
+
+func _definition(index: int) -> Dictionary:
+	var ids: Array = BANK.MODULES[index].words.duplicate()
+	ids.sort()
+	var multipliers: Array = []
+	for correct in range(BANK.word_count(index) + 1): multipliers.append(BANK.test_multiplier(correct, BANK.word_count(index)))
+	return {"words": ids, "max": BANK.max_points(index), "reward": bonus_companion(index), "bonus": BANK.MODULES[index].get("bonus_enabled", true), "multipliers": multipliers}
+
+func _store_course_records() -> void:
+	if not profile.has("saved_courses"): profile.saved_courses = {}
+	var records := {}
+	for i in range(profile.modules.size()):
+		var record: Dictionary = profile.modules[i].duplicate(true)
+		record["definition"] = _definition(i)
+		records[BANK.module_id(i)] = record
+	profile.saved_courses[CONTENT_BANK.service().active_id] = records
+	profile.active_course_id = CONTENT_BANK.service().active_id
+	profile.module_ids = []
+	for i in range(BANK.MODULES.size()): profile.module_ids.append(BANK.module_id(i))
+
+func _reconcile_records(value: Dictionary) -> void:
+	var saved: Dictionary = value.get("saved_courses", {}).get(CONTENT_BANK.service().active_id, {})
+	# Existing Romanian saves use the same m01..m10 and word IDs as the imported course.
+	if saved.is_empty():
+		for i in range(value.get("modules", []).size()):
+			var ids: Array = value.get("module_ids", [])
+			var key := str(ids[i]) if i < ids.size() else "m%02d" % (i + 1)
+			saved[key] = value.modules[i]
+	var records: Array = []
+	for i in range(BANK.MODULES.size()):
+		var fresh := _empty_module(i)
+		var old: Dictionary = saved.get(BANK.module_id(i), {})
+		if not old.is_empty():
+			var changed_definition: bool = old.get("definition", _definition(i)) != _definition(i)
+			var current_ids: Array = BANK.MODULES[i].words
+			var same_words: bool = old.get("order", []).size() == current_ids.size()
+			for id in current_ids:
+				if not old.get("order", []).has(id): same_words = false
+			if same_words and not changed_definition:
+				fresh = old.duplicate(true)
+				var active_word: String = fresh.order[fresh.active_slot] if fresh.active_slot >= 0 else ""
+				fresh.order = current_ids.duplicate()
+				fresh.active_slot = fresh.order.find(active_word) if not active_word.is_empty() else -1
+			else:
+				for id in current_ids:
+					if old.get("scores", {}).has(id): fresh.scores[id] = mini(int(old.scores[id]), roundi(BANK.max_points(i) * 100))
+				fresh.best_paid = int(old.get("best_paid", 0))
+				fresh.ever_completed = old.get("ever_completed", false)
+			records.append(fresh)
+		else: records.append(fresh)
+	value.modules = records
+
+func select_server_course(id: String) -> bool:
+	if not CONTENT_BANK.service().enabled: return false
+	_store_course_records()
+	if not CONTENT_BANK.service().activate(id): return false
+	# A new course never inherits another course's slots; only the wallet is shared.
+	var view := profile.duplicate(true)
+	view.modules = []
+	_reconcile_records(view)
+	profile = view
+	selection = {}
+	browser_module = -1
+	GameProgress.select_server_course(id)
+	_commit()
+	return true

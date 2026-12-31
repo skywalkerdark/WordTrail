@@ -79,6 +79,17 @@ class BuildCounter(unittest.TestCase):
         self.assertEqual(self.git(self.origin, "show", "main:export_presets.cfg").stdout,
                          "version/code=30\n")
 
+    def test_multiple_presets_use_the_highest_code(self):
+        (self.seed / "export_presets.cfg").write_text(
+            '[preset.0.options]\nversion/code=30\n[preset.1.options]\nversion/code=44\n')
+        self.git(self.seed, "add", ".")
+        self.git(self.seed, "commit", "-m", "Add separate test preset")
+        self.git(self.seed, "push", "origin", "main")
+        self.git(self.runner, "fetch", "origin", "main")
+        self.source = self.git(self.seed, "rev-parse", "HEAD").stdout.strip()
+        self.assertEqual(self.reserve(), "build_number=45\n")
+        self.assertEqual(self.remote_counter(), "45")
+
     def test_invalid_counter_does_not_publish_or_return_a_number(self):
         self.update_main("broken", 15)
         before = self.git(self.origin, "rev-parse", "main").stdout
