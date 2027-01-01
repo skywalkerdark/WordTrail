@@ -1,6 +1,7 @@
 extends Control
 signal closed
 const COURSE_MENU = preload("res://scripts/ui/course_menu.gd")
+var _account_panel: Control
 var _progress_panel: Control
 const UI = preload("res://scripts/ui/menu_theme.gd")
 var _sliders: Dictionary = {}
@@ -106,6 +107,14 @@ func _ready() -> void:
 	add_child(_progress_panel)
 	progress_button.pressed.connect(func(): layout.hide(); _progress_panel.open(-1, true))
 	_progress_panel.closed.connect(func(): layout.show(); progress_button.grab_focus())
+	var account_button := UI.button("Для батьків: обліковий запис", false, "child")
+	account_button.custom_minimum_size.y = 52
+	column.add_child(account_button)
+	_center_action(account_button)
+	_account_panel = load("res://scripts/ui/account_menu.gd").new()
+	add_child(_account_panel)
+	account_button.pressed.connect(func(): layout.hide(); _account_panel.open())
+	_account_panel.closed.connect(func(): layout.show(); account_button.grab_focus())
 	_back_button = UI.button("Готово", true, "check")
 	_back_button.custom_minimum_size.y = 64
 	layout.add_child(_back_button)
@@ -179,7 +188,9 @@ func close() -> void:
 
 
 func go_back() -> void:
-	if _progress_panel.visible:
+	if _account_panel.visible:
+		_account_panel.go_back()
+	elif _progress_panel.visible:
 		_progress_panel.go_back()
 	elif _quality.get_popup().visible:
 		_quality.get_popup().hide()

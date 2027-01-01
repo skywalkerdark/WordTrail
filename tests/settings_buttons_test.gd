@@ -46,7 +46,7 @@ func run() -> void:
 				if button == menu._quality: continue
 				count += 1
 				check(absf(button.size.x-520.0) < 1.0 and absf(button.get_global_rect().get_center().x-window.x*0.5) < 1.0, "Settings actions must have equal widths and share the screen center.")
-			check(count == 5,"The settings screen must retain all five labelled actions.")
+			check(count == 6,"The settings screen must retain all six labelled actions, including parent accounts.")
 			await capture("%d-%s"%[window.x,"child" if child else "adult"])
 		menu._progress_panel.open(-1,true)
 		await frames()
