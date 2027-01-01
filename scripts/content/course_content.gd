@@ -33,7 +33,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("installed"))
 	_migrate_cached_origin("http://127.0.0.1:18080")
 	var pointer := read_json(cache_dir.path_join("active.json"))
-	if PACKAGE.valid_id(pointer.get("id")): activate(pointer.id)
+	if PACKAGE.valid_id(pointer.get("id")): restore_profile_course(pointer.id)
 	var saved := read_json(cache_dir.path_join("catalog.json"))
 	catalog = saved.get("items", [])
 
@@ -77,8 +77,21 @@ func activate(id: String) -> bool:
 	if not PACKAGE.validate(manifest, base_url).is_empty(): return false
 	for descriptor in manifest.assets.values():
 		if not FileAccess.file_exists(object_path(descriptor)): return false
+	_apply_manifest(manifest)
+	return true
+
+func restore_profile_course(id: String) -> bool:
+	var manifest := installed(id)
+	if manifest.is_empty(): manifest = read_json(cache_dir.path_join("retained").path_join(id + ".json")) if PACKAGE.valid_id(id) else {}
+	if not PACKAGE.validate(manifest, base_url).is_empty() or manifest.course.id != id: return false
+	# The definition remains available for scores and purchases after content removal.
+	# Gameplay still requires activate(), which verifies downloaded assets.
+	_apply_manifest(manifest)
+	return true
+
+func _apply_manifest(manifest: Dictionary) -> void:
 	active = manifest
-	active_id = id
+	active_id = manifest.course.id
 	entries.clear()
 	modules.clear()
 	_textures.clear()
@@ -92,8 +105,47 @@ func activate(id: String) -> bool:
 			module.words.append(word.id)
 		modules.append(module)
 	BANK.bind(self)
-	_write_json(cache_dir.path_join("active.json"), {"id": id})
+	_write_json(cache_dir.path_join("active.json"), {"id": active_id})
+
+func uninstall_course(id: String) -> bool:
+	if busy or not PACKAGE.valid_id(id): return false
+	var manifest := installed(id)
+	if manifest.is_empty(): return false
+	last_error = ""
+	# Keep only the definition needed to reopen the profile, never its binary files.
+	if not _write_json(cache_dir.path_join("retained").path_join(id + ".json"), manifest):
+		last_error = "Не вдалося зберегти дані прогресу курсу."
+		return false
+	if DirAccess.remove_absolute(cache_dir.path_join("installed").path_join(id + ".json")) != OK:
+		last_error = "Не вдалося видалити курс із пристрою."
+		return false
+	busy = true
+	if id == active_id:
+		_textures.clear()
+		_streams.clear()
+		_libraries.clear()
+	var keep := {}
+	for filename in DirAccess.get_files_at(cache_dir.path_join("installed")):
+		if not filename.ends_with(".json"): continue
+		var other := read_json(cache_dir.path_join("installed").path_join(filename))
+		if other.is_empty():
+			busy = false
+			return true # Unknown metadata: preserve shared files rather than guess.
+		var files: Array = other.get("modules", []).duplicate()
+		files.append_array(other.get("assets", {}).values())
+		for descriptor in files: keep[object_path(descriptor).get_file()] = true
+	var pattern := RegEx.create_from_string("^[a-f0-9]{64}\\.[a-z0-9]+(\\.part)?$")
+	var started := Time.get_ticks_usec()
+	for filename in DirAccess.get_files_at(cache_dir.path_join("objects")):
+		if keep.has(filename) or pattern.search(filename) == null: continue
+		var path := cache_dir.path_join("objects").path_join(filename)
+		if DirAccess.remove_absolute(path) != OK: last_error = "Курс видалено, але частину кешу не вдалося очистити."
+		if Time.get_ticks_usec() - started > 4000:
+			await get_tree().process_frame
+			started = Time.get_ticks_usec()
+	busy = false
 	return true
+
 
 func object_path(descriptor: Dictionary) -> String:
 	return cache_dir.path_join("objects").path_join(descriptor.sha256 + "." + str(descriptor.url).get_extension())
@@ -249,7 +301,9 @@ func install_course(id: String) -> bool:
 	return last_error.is_empty()
 
 func asset_path(id: Variant) -> String:
-	return object_path(active.assets[id]) if id is String and active.get("assets", {}).has(id) else ""
+	if not id is String or not active.get("assets", {}).has(id): return ""
+	var path := object_path(active.assets[id])
+	return path if FileAccess.file_exists(path) else ""
 
 func entry(id: String) -> Dictionary:
 	for word in entries:

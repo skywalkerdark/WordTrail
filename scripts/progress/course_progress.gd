@@ -450,7 +450,7 @@ func _read(path: String) -> Dictionary:
 	var value = file.get_var(false)
 	if value is Dictionary and CONTENT_BANK.service().enabled:
 		var id: String = value.get("active_course_id", "uk-ro")
-		if not CONTENT_BANK.service().activate(id) and value.has("active_course_id"):
+		if not CONTENT_BANK.service().restore_profile_course(id) and value.has("active_course_id"):
 			return {}
 		_reconcile_records(value)
 	if not (value is Dictionary) or not validate(value): return {}

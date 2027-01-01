@@ -56,7 +56,7 @@ func run() -> void:
 	browser.open()
 	check(not browser._content.get_children().is_empty(), "Cached courses render before the automatic online check completes.")
 	while browser._catalog_refreshing: await process_frame
-	check(browser._content.get_child(0).status_label != null, "Opening the language screen automatically checks updates and shows current status.")
+	check(browser._content.get_child(0).action_button == null and browser._content.get_child(0).delete_button != null, "Opening the language screen checks updates automatically without displaying a redundant current-status label.")
 	browser._show_server_courses()
 	check(browser._catalog_refreshing and not browser._content.get_children().is_empty(), "Refreshing must not block cached course actions.")
 	browser.go_back()
@@ -77,6 +77,51 @@ func run() -> void:
 	check(await service.install_course("test-course"), "Install an updated publication.")
 	check(service.last_transfer_count == 1, "Only one changed module package is downloaded.")
 	check(course.select_server_course("test-course") and course.completed_count(0) == 4, "A description update keeps progress.")
+	# Removing downloads must never reset the active profile or shared resource files.
+	course.persist_enabled = true
+	course._commit()
+	course.flush()
+	var shared_path: String = service.asset_path("letters")
+	var unique_path: String = service.object_path(service.active.modules[0])
+	var session_path: String = service.cache_dir.path_join("preserved-session.save")
+	var session := FileAccess.open(session_path, FileAccess.WRITE)
+	session.store_var({"seed": 9223372036854, "letters": [Vector3(12, 3, 45)]})
+	session.close()
+	var session_bytes := FileAccess.get_file_as_bytes(session_path)
+	service.busy = true
+	check(not await service.uninstall_course("test-course"), "Cannot remove content during another transfer.")
+	service.busy = false
+	check(not await service.uninstall_course("../outside"), "Removal rejects paths and unknown IDs.")
+	var removal_browser = load("res://scripts/ui/course_menu.gd").new()
+	root.add_child(removal_browser)
+	removal_browser.show()
+	removal_browser._show_server_courses(false)
+	removal_browser._request_remove_course("test-course")
+	var confirmation_actions: Array[Node] = removal_browser._confirmation.find_children("*", "Button", true, false)
+	confirmation_actions[0].pressed.emit()
+	while removal_browser._removing_course or removal_browser._catalog_refreshing or service.busy: await process_frame
+	check(service.installed("test-course").is_empty(), "The confirmed removal action deletes the complete course download.")
+	check(not removal_browser._loading.visible and not removal_browser._back.disabled, "Removal returns from its loader to the usable course list.")
+	removal_browser.queue_free()
+	await process_frame
+	check(FileAccess.file_exists(shared_path) and not FileAccess.file_exists(unique_path), "Keep shared resources for other installed courses while deleting unreferenced packages.")
+	check(not service.activate("test-course"), "Removed content cannot start gameplay until it is downloaded again.")
+	check(course.reload_saved() and course.completed_count(0) == 4 and course.profile.wallet == 2000, "Reloading a profile after removing its active course retains scores, quiz and wallet.")
+	check(FileAccess.get_file_as_bytes(session_path) == session_bytes, "Removal never edits saved world seeds or letter positions.")
+	var progress = root.get_node("GameProgress")
+	var previous_snapshot: Dictionary = progress._latest.duplicate(true)
+	progress._latest = {"saved": true}
+	check(not progress.prepare_resume(), "A removed course cannot resume gameplay before its files have been downloaded again.")
+	progress._latest = previous_snapshot
+	check(course.select_server_course("other-course") and course.profile.wallet == 2000, "The remaining course stays playable.")
+	check(await service.install_course("test-course") and service.last_transfer_count == 2, "Redownload only missing course packages, reusing shared resources.")
+	check(course.select_server_course("test-course") and course.completed_count(0) == 4, "Reinstalled courses resume their original progress.")
+	check(await service.uninstall_course("other-course") and FileAccess.file_exists(shared_path), "Deleting the inactive course does not damage the active course.")
+	check(await service.uninstall_course("test-course") and not FileAccess.file_exists(shared_path), "Deleting the last course frees its previously shared binary files too.")
+	check(course.reload_saved() and course.profile.wallet == 2000 and course.completed_count(0) == 4, "A restart with no downloaded courses still retains the full profile.")
+	check(service.asset_path("letters").is_empty() and service.texture("egg") == null, "Removed resources are never loaded from missing files in menus.")
+	check(await service.install_course("test-course") and course.select_server_course("test-course") and course.completed_count(0) == 4, "The original progress survives deleting every course and downloading again.")
+	course.persist_enabled = false
 	var hostile: Dictionary = service.active.duplicate(true)
 	hostile.assets.letters.url = "http://elsewhere.invalid/file.res"
 	check(not PACKAGE.validate(hostile, service.base_url).is_empty(), "Reject resources outside the configured server.")

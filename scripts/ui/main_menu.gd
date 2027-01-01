@@ -369,6 +369,7 @@ func _sync_continue() -> void:
 	_sync_character()
 	_wallet.text = "Рахунок: %s ★" % CourseProgress.money(CourseProgress.profile.wallet)
 	var available := GameProgress.has_save()
+	if CONTENT_BANK.service().enabled and CONTENT_BANK.service().installed(CONTENT_BANK.service().active_id).is_empty(): available = false
 	if available and GameProgress._latest.lesson.has("course"):
 		var context_value: Dictionary = GameProgress._latest.lesson.course
 		available = CourseProgress.matches(context_value)

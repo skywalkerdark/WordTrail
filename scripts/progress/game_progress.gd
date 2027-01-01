@@ -85,6 +85,7 @@ func has_save() -> bool:
 
 
 func prepare_resume() -> bool:
+	if CONTENT_BANK.service().enabled and CONTENT_BANK.service().installed(CONTENT_BANK.service().active_id).is_empty(): return false
 	if not has_save():
 		return false
 	_resume = _latest.duplicate(true)

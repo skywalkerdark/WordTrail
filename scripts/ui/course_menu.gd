@@ -11,6 +11,7 @@ const CATALOG_ROW = preload("res://scripts/ui/course/course_catalog_row.gd")
 const BONUS_INVITATION = preload("res://scripts/ui/course/bonus_invitation.gd")
 var _server_loading := false
 var _catalog_refreshing := false
+var _removing_course := false
 var _server_token := 0
 var _loading: ColorRect
 var _course_loading := false
@@ -113,6 +114,9 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 	_starting = false
 	_reset_only = reset_only
 	_module = module
+	if CONTENT_BANK.service().enabled and CONTENT_BANK.service().installed(CONTENT_BANK.service().active_id).is_empty():
+		module = -1
+		_module = -1
 	_feedback = {}
 	show()
 	if reset_only: _show_modules()
@@ -235,6 +239,7 @@ func _load_course(index: int = 0) -> void:
 	_loading_layout_frames = -1
 	_back.disabled = true
 	_shelf.set_process_input(false)
+	_loading.set_network(false)
 	_loading.set_progress(0, _shelf._total_tiles())
 	_loading.show()
 	_loading.grab_focus()
@@ -495,7 +500,7 @@ func _show_quiz_review() -> void:
 	_button(_content, "До результату", _show_quiz_result, true, "back")
 
 
-func _confirm(caption: String, action: Callable, restart_action: Callable = Callable()) -> void:
+func _confirm(caption: String, action: Callable, restart_action: Callable = Callable(), accept_caption: String = "Так, продовжити", accept_icon: String = "check") -> void:
 	if is_instance_valid(_confirmation): return
 	_confirm_action = action
 	_shelf.set_process_input(false)
@@ -526,11 +531,11 @@ func _confirm(caption: String, action: Callable, restart_action: Callable = Call
 		column.add_child(button)
 		button.pressed.connect(callback)
 		return button
-	add_action.call("Так, продовжити", func():
+	add_action.call(accept_caption, func():
 		var callback := _confirm_action
 		_dismiss_confirmation()
 		callback.call()
-	, true, "check")
+	, true, accept_icon)
 	if restart_action.is_valid():
 		add_action.call("Почати спочатку", func():
 			_dismiss_confirmation()
@@ -550,6 +555,7 @@ func _dismiss_confirmation() -> void:
 
 
 func go_back() -> void:
+	if _removing_course: return
 	if _server_loading:
 		_cancel_loading()
 		_show_server_courses(false)
@@ -599,6 +605,8 @@ func _show_server_courses(refresh: bool = true) -> void:
 		_render_server_courses()
 
 func _render_server_courses() -> void:
+	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.alignment = BoxContainer.ALIGNMENT_CENTER
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
@@ -626,7 +634,7 @@ func _render_server_courses() -> void:
 		var ready: bool = item.installed_revision > 0
 		var row := CATALOG_ROW.new()
 		var latest: int = service.available_revisions.get(id, 0) if service.catalog_checked else 0
-		row.setup(item, ready, service.catalog_checked and known.has(id), latest, _open_cached_course.bind(id), _download_server_course.bind(id))
+		row.setup(item, ready, service.catalog_checked and known.has(id), latest, _open_cached_course.bind(id), _download_server_course.bind(id), _request_remove_course.bind(id))
 		_content.add_child(row)
 
 
@@ -663,3 +671,36 @@ func _server_progress(completed: int, total: int, message: String) -> void:
 func _open_cached_course(id: String) -> void:
 	if CourseProgress.select_server_course(id): _load_course(0)
 	else: _download_server_course(id)
+
+
+func _request_remove_course(id: String) -> void:
+	var saved: Dictionary = CONTENT_BANK.service().installed(id)
+	if saved.is_empty(): return
+	# Pause the catalog check before opening a confirmation over the stable list.
+	if _catalog_refreshing: _cancel_loading()
+	_confirm("Видалити завантажений курс «%s»? Результати та очки збережуться. Курс можна буде завантажити знову." % saved.course.title, _remove_course.bind(id), Callable(), "Видалити", "delete")
+
+func _remove_course(id: String) -> void:
+	var service = CONTENT_BANK.service()
+	while service.busy: await get_tree().process_frame
+	GameAudio.stop_word()
+	CourseProgress.flush()
+	GameProgress.flush()
+	_clear("Видаляємо курс…", "Результати та очки залишаються на пристрої.")
+	_removing_course = true
+	_back.disabled = true
+	_loading.set_network(false)
+	_loading.title.text = "Видаляємо курс…"
+	_loading.detail.text = "Звільняємо місце на пристрої"
+	_loading.show()
+	await get_tree().process_frame
+	var success: bool = await service.uninstall_course(id)
+	if success and id == service.active_id:
+		CourseProgress.browser_module = -1
+		CourseProgress.open_quiz_on_return = false
+	_removing_course = false
+	_loading.hide()
+	_back.disabled = false
+	CourseProgress.changed.emit()
+	_show_server_courses()
+	if not success: _status.text = service.last_error if not service.last_error.is_empty() else "Не вдалося видалити курс. Спробуй ще раз."
