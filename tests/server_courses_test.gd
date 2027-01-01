@@ -37,6 +37,7 @@ func run() -> void:
 	check(await service.refresh_catalog(), "Read published courses.")
 	check(service.catalog.size() == 2, "Catalog must expose both courses.")
 	check(await service.install_course("test-course"), "One action must download a complete course.")
+	check(await service.refresh_catalog() and service.catalog_checked and service.available_revisions.get("test-course") == 1, "Check installed publication metadata without downloading its resources.")
 	check(service.last_transfer_count == 5, "Two module packages plus three shared resources, without duplicate downloads.")
 	check(course.select_server_course("test-course"), "Activate downloaded data.")
 	check(BANK.MODULES.size() == 2 and BANK.word_count(0) == 4, "Support variable module and word counts.")
@@ -52,6 +53,15 @@ func run() -> void:
 	root.add_child(browser)
 	browser._show_course()
 	check(browser._shelf.rows.size() == 2 and browser._shelf.rows[0].level_buttons.size() == 4, "Build shelves from the downloaded course.")
+	browser.open()
+	check(not browser._content.get_children().is_empty(), "Cached courses render before the automatic online check completes.")
+	while browser._catalog_refreshing: await process_frame
+	check(browser._content.get_child(0).status_label != null, "Opening the language screen automatically checks updates and shows current status.")
+	browser._show_server_courses()
+	check(browser._catalog_refreshing and not browser._content.get_children().is_empty(), "Refreshing must not block cached course actions.")
+	browser.go_back()
+	while service.busy: await process_frame
+	check(not browser.visible and not service.catalog_checked, "Leaving during a check cancels it without reopening the browser or claiming freshness.")
 	browser.queue_free()
 	await process_frame
 	var pickup = load("res://scripts/game/word_pickup.gd").new()
@@ -63,6 +73,7 @@ func run() -> void:
 	check(course.select_server_course("test-course"), "Return to the first course.")
 	check(course.completed_count(0) == 4 and course.profile.modules[0].finished, "Completed words and quiz survive course switching.")
 	await service._http(service.base_url + "/__test/revision/2")
+	check(await service.refresh_catalog() and service.available_revisions.get("test-course") == 2, "Find a newer publication from metadata before downloading the update.")
 	check(await service.install_course("test-course"), "Install an updated publication.")
 	check(service.last_transfer_count == 1, "Only one changed module package is downloaded.")
 	check(course.select_server_course("test-course") and course.completed_count(0) == 4, "A description update keeps progress.")
@@ -81,6 +92,7 @@ func run() -> void:
 	check(service.installed("test-course").revision == 2, "Failed updates leave the installed revision intact.")
 	OS.kill(server_pid)
 	server_pid = -1
+	check(not await service.refresh_catalog() and not service.catalog_checked and service.available_revisions.is_empty(), "An offline check clears all network actions and stale update claims.")
 	check(await service.install_course("test-course"), "The complete installed course remains available offline.")
 	check(service.last_transfer_count == 0, "Offline opening downloads no module or resource.")
 	course.persist_enabled = true

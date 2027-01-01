@@ -1,0 +1,84 @@
+extends SceneTree
+## Cached-first ordering, language flags, truthful actions and phone-sized rows.
+var checks := 0
+var failures := 0
+var service: Node
+var browser: Control
+func _initialize() -> void: run.call_deferred()
+func check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(message)
+func frames(count: int = 8) -> void:
+	for i in range(count): await process_frame
+func rows() -> Array:
+	return browser._content.get_children()
+func run() -> void:
+	root.size = Vector2i(1280, 720)
+	root.content_scale_size = root.size
+	root.get_node("GameSettings").storage_path = "res://.godot/verification/course-catalog-settings.cfg"
+	service = root.get_node("CourseContent")
+	service.enabled = true
+	service.cache_dir = "res://.godot/verification/course-catalog-%d" % Time.get_ticks_usec()
+	service._write_json(service.cache_dir.path_join("installed/uk-ro.json"), {"revision": 2, "course": {"title": "Румунська мова", "target_language": "ro"}})
+	service.catalog = [{"id": "uk-en", "title": "Англійська мова", "target_language": "en-GB"}, {"id": "uk-ro", "title": "Румунська мова", "target_language": "ro"}]
+	browser = load("res://scripts/ui/course_menu.gd").new()
+	root.add_child(browser)
+	browser.show()
+	service.catalog_checked = true
+	service.available_revisions = {"uk-ro": 2}
+	browser._show_server_courses(false)
+	await frames()
+	check(rows().size() == 2 and rows()[0].get_meta("course_id") == "uk-ro", "Installed courses precede uninstalled courses, regardless of their alphabetical order.")
+	check(rows()[0].status_label.text == "Оновлено" and rows()[0].action_button == null, "An equal revision shows a status, not a redundant update button.")
+	check(rows()[1].action_button.text == "Завантажити" and rows()[1].course_button.disabled, "Uninstalled courses have a distinct adjacent download action.")
+	check(rows()[0].course_button.icon.resource_path.ends_with("romania.svg") and rows()[1].course_button.icon.resource_path.ends_with("united_kingdom.svg"), "Romanian and English (including regional language tags) have national flags.")
+	service.catalog_checked = false
+	browser._show_server_courses(false)
+	await frames()
+	check(rows()[1].action_button == null and rows()[1].course_button.disabled, "A failed catalog check hides download actions for uninstalled courses too.")
+	service.catalog_checked = true
+	service._write_json(service.cache_dir.path_join("installed/uk-en.json"), {"revision": 1, "course": {"title": "Англійська мова", "target_language": "en"}})
+	service.available_revisions["uk-en"] = 2
+	browser._show_server_courses(false)
+	await frames()
+	check(rows()[0].get_meta("course_id") == "uk-en" and rows()[0].action_button.text == "Завантажити оновлення", "A newer published revision alone offers an update beside its course.")
+	for child_mode in [true, false]:
+		root.get_node("GameSettings").set_option("child_mode", child_mode)
+		for viewport_size in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(793, 413)]:
+			root.size = viewport_size
+			root.content_scale_size = viewport_size
+			await frames(12)
+			for row in rows():
+				var rect: Rect2 = row.get_global_rect()
+				check(rect.position.x >= 0 and rect.end.x <= viewport_size.x + 1, "Course rows must fit the phone viewport without horizontal clipping.")
+				check(absf(rect.get_center().x - viewport_size.x * 0.5) < 2, "Course/action groups remain centered at all tested sizes.")
+				check(row.course_button.icon != null and row.course_button.get_theme_color("icon_normal_color") == Color.WHITE, "Both preference modes retain the flag's actual colors.")
+				if row.action_button != null:
+					check(row.action_button.get_global_rect().position.x > row.course_button.get_global_rect().end.x, "Update actions share a row without overlapping the course.")
+					var font: Font = row.action_button.get_theme_font("font")
+					var text_width: float = font.get_string_size(row.action_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, row.action_button.get_theme_font_size("font_size")).x
+					check(text_width + 28 + 12 + 24 <= row.action_button.size.x + 1, "The complete update caption fits one line beside its icon.")
+			if OS.get_cmdline_user_args().has("--capture-ui"):
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("res://.godot/verification/course-catalog-%d-%s.png" % [viewport_size.x, str(child_mode)])
+	service.catalog_checked = false
+	browser._show_server_courses(false)
+	await frames()
+	check(rows().all(func(row): return row.action_button == null and row.status_label == null and not row.course_button.disabled), "A failed check hides download/update actions and current-status claims, while cached courses stay playable.")
+	service.catalog_checked = true
+	service.available_revisions = {"uk-ro": 1}
+	browser._show_server_courses(false)
+	await frames()
+	check(rows()[0].action_button == null and rows()[0].status_label == null, "A failed per-course version check offers no update action or current-status claim.")
+	check(rows()[1].status_label != null, "An older publication must never offer a downgrade.")
+	service.catalog = []
+	service.catalog_checked = false
+	browser._show_server_courses(false)
+	await frames()
+	check(rows().size() == 2 and rows().all(func(row): return not row.course_button.disabled and row.action_button == null), "Installed courses remain listed when the online catalog is unavailable or empty.")
+	browser.queue_free()
+	await frames()
+	print("COURSE CATALOG TESTS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

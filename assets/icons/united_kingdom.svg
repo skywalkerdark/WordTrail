@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <defs><clipPath id="flag"><rect y="8" width="48" height="32"/></clipPath></defs>
+  <g clip-path="url(#flag)">
+    <rect y="8" width="48" height="32" fill="#012169"/>
+    <path d="M0 8L48 40M48 8L0 40" stroke="#fff" stroke-width="8"/>
+    <path d="M0 8L48 40M48 8L0 40" stroke="#c8102e" stroke-width="3"/>
+    <path d="M24 8V40M0 24H48" stroke="#fff" stroke-width="12"/>
+    <path d="M24 8V40M0 24H48" stroke="#c8102e" stroke-width="6"/>
+  </g>
+</svg>

@@ -7,8 +7,10 @@ const UI = preload("res://scripts/ui/menu_theme.gd")
 const BANK = preload("res://data/words/course_bank.gd")
 const SHELF = preload("res://scripts/ui/course/course_shelf.gd")
 const LOADER = preload("res://scripts/ui/course/course_loading.gd")
+const CATALOG_ROW = preload("res://scripts/ui/course/course_catalog_row.gd")
 const BONUS_INVITATION = preload("res://scripts/ui/course/bonus_invitation.gd")
 var _server_loading := false
+var _catalog_refreshing := false
 var _server_token := 0
 var _loading: ColorRect
 var _course_loading := false
@@ -268,10 +270,11 @@ func _process(_delta: float) -> void:
 
 
 func _cancel_loading() -> void:
-	if _server_loading:
+	if _server_loading or _catalog_refreshing:
 		_server_token += 1
 		CONTENT_BANK.service().cancel()
 		_server_loading = false
+		_catalog_refreshing = false
 	_course_loading = false
 	_loading_layout_frames = -1
 	set_process(false)
@@ -578,36 +581,59 @@ func wait_for_loading() -> void:
 
 func _show_server_courses(refresh: bool = true) -> void:
 	_screen = "language"
-	_clear("Що будемо вивчати?", "Курс завантажується цілком — усі доступні модулі одразу.")
+	_clear("Що будемо вивчати?", "Обери курс. Після завантаження можна грати без інтернету.")
 	_server_token += 1
 	var token := _server_token
-	if refresh and not CONTENT_BANK.service().busy:
-		_server_loading = true
-		_status.text = "Оновлюємо список курсів…"
-		await CONTENT_BANK.service().refresh_catalog()
-		if token != _server_token or not is_inside_tree() or not visible: return
-		_server_loading = false
-	var items: Array = CONTENT_BANK.service().catalog.duplicate(true)
+	var service = CONTENT_BANK.service()
+	if refresh:
+		service.catalog_checked = false
+		service.available_revisions.clear()
+	# Cached courses stay playable while the lightweight metadata check is running.
+	_render_server_courses()
+	if refresh and not service.busy:
+		_catalog_refreshing = true
+		_status.text = "Перевіряємо курси та оновлення…"
+		await service.refresh_catalog()
+		if token != _server_token or not is_inside_tree() or not visible or _screen != "language": return
+		_catalog_refreshing = false
+		_render_server_courses()
+
+func _render_server_courses() -> void:
+	for child in _content.get_children():
+		_content.remove_child(child)
+		child.queue_free()
+	var service = CONTENT_BANK.service()
+	var items: Array = service.catalog.duplicate(true)
 	var known := {}
 	for item in items: known[item.id] = true
-	for file in DirAccess.get_files_at(CONTENT_BANK.service().cache_dir.path_join("installed")):
+	for file in DirAccess.get_files_at(service.cache_dir.path_join("installed")):
 		if not file.ends_with(".json"): continue
 		var id := file.trim_suffix(".json")
-		var saved: Dictionary = CONTENT_BANK.service().installed(id)
-		if not known.has(id) and not saved.is_empty(): items.append({"id": id, "title": saved.course.title, "target_language": saved.course.target_language})
+		var saved: Dictionary = service.installed(id)
+		if not known.has(id) and not saved.is_empty():
+			items.append({"id": id, "title": saved.course.title, "target_language": saved.course.target_language})
+	for item in items:
+		var saved: Dictionary = service.installed(item.id)
+		item.installed_revision = int(saved.get("revision", 0))
+	items.sort_custom(func(a: Dictionary, b: Dictionary):
+		if (a.installed_revision > 0) != (b.installed_revision > 0): return a.installed_revision > 0
+		return str(a.title).naturalnocasecmp_to(str(b.title)) < 0
+	)
 	_status.text = "Обери курс. Після завантаження можна грати без інтернету."
-	if items.is_empty(): _status.text = "Курси поки недоступні. Перевір підключення та публікацію курсу в студії."
+	if items.is_empty(): _status.text = "Курси поки недоступні. Перевір підключення до інтернету."
 	for item in items:
 		var id: String = item.id
-		var ready: bool = not CONTENT_BANK.service().installed(id).is_empty()
-		var caption: String = item.title + (" · Завантажено" if ready else " · Завантажити курс")
-		var language := _button(_content, caption, (_open_cached_course if ready else _download_server_course).bind(id), true, "romania" if item.get("target_language") == "ro" else "play")
-		language.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		for state_name in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]: language.add_theme_color_override("icon_" + state_name + "_color", Color.WHITE)
-		if ready: _button(_content, "Оновити курс · " + item.title, _download_server_course.bind(id), false, "restart")
-	_button(_content, "Оновити список", _show_server_courses, false, "restart")
+		var ready: bool = item.installed_revision > 0
+		var row := CATALOG_ROW.new()
+		var latest: int = service.available_revisions.get(id, 0) if service.catalog_checked else 0
+		row.setup(item, ready, service.catalog_checked and known.has(id), latest, _open_cached_course.bind(id), _download_server_course.bind(id))
+		_content.add_child(row)
+
 
 func _download_server_course(id: String) -> void:
+	if _catalog_refreshing:
+		_cancel_loading()
+		while CONTENT_BANK.service().busy: await get_tree().process_frame
 	if CONTENT_BANK.service().busy: return
 	_clear("Завантаження курсу", "Усі доступні модулі завантажуються разом")
 	_server_token += 1

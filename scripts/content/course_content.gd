@@ -8,6 +8,8 @@ var enabled := (not OS.get_cmdline_args().has("--script") or OS.get_cmdline_user
 var base_url := "https://api.webcam-security.online"
 var cache_dir := "user://server_content"
 var catalog: Array = []
+var catalog_checked := false
+var available_revisions := {}
 var active: Dictionary = {}
 var active_id := "uk-ro"
 var entries: Array = []
@@ -127,18 +129,46 @@ func refresh_catalog() -> bool:
 	if busy: return false
 	busy = true
 	canceled = false
+	catalog_checked = false
+	available_revisions.clear()
 	var result := await _http(base_url + "/wordtrail/v1/courses")
-	busy = false
-	if not result.ok: return false
+	if not result.ok:
+		busy = false
+		return false
 	var data = JSON.parse_string(result.body.get_string_from_utf8())
-	if not data is Dictionary or data.get("schema_version") != 1 or not data.get("items") is Array: return false
+	if not data is Dictionary or data.get("schema_version") != 1 or not data.get("items") is Array:
+		busy = false
+		return false
 	var clean: Array = []
 	for item in data.items:
-		if item is Dictionary and PACKAGE.valid_id(item.get("id")) and item.get("title") is String: clean.append(item)
+		if item is Dictionary and PACKAGE.valid_id(item.get("id")) and item.get("title") is String:
+			clean.append(item)
+	# The current API lists titles only. Check metadata for installed courses,
+	# never their resource files; a future catalog revision avoids this extra GET.
+	var revisions := {}
+	for item in clean:
+		if installed(item.id).is_empty(): continue
+		var revision = item.get("revision", 0)
+		if not _valid_revision(revision):
+			var response := await _http(base_url + "/wordtrail/v1/courses/" + item.id + "/manifest")
+			if canceled: break
+			if not response.ok: continue
+			var manifest = JSON.parse_string(response.body.get_string_from_utf8())
+			if not PACKAGE.validate(manifest, base_url).is_empty() or manifest.course.id != item.id: continue
+			revision = manifest.get("revision", 0)
+		if _valid_revision(revision): revisions[item.id] = int(revision)
+	busy = false
+	if canceled: return false
 	catalog = clean
+	available_revisions = revisions
+	catalog_checked = true
 	_write_json(cache_dir.path_join("catalog.json"), {"items": catalog})
 	catalog_changed.emit()
 	return true
+
+func _valid_revision(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value > 0 and value == int(value)
+
 
 func _verified(path: String, descriptor: Dictionary) -> bool:
 	if not FileAccess.file_exists(path): return false
