@@ -135,6 +135,53 @@ func run() -> void:
 	await service._http(service.base_url + "/__test/bad")
 	check(not await service.install_course("test-course"), "A corrupted download must fail integrity checks.")
 	check(service.installed("test-course").revision == 2, "Failed updates leave the installed revision intact.")
+	# Mandatory module updates block every launch path, and survive a failed/offline check.
+	check(not service.required_update_pending("test-course") and service.activate("test-course"), "Optional updates never block an installed course.")
+	await service._http(service.base_url + "/__test/mandatory/5")
+	check(await service.refresh_catalog() and service.required_update_pending("test-course"), "A mandatory module publication blocks the older installed course.")
+	check(not service.activate("test-course") and not course.select_server_course("test-course"), "Course activation cannot bypass a mandatory update.")
+	check(not course.start_level(0, 0) and not course.start_bonus(0) and not course.begin_quiz(0), "Word, bonus and test entry points all reject an outdated course.")
+	check(not root.get_node("GameProgress").prepare_resume(), "Saved sessions cannot bypass a required update.")
+	service._policy_path = ""
+	service._required_revisions.clear()
+	check(service.required_update_pending("test-course"), "Required module floors survive an application restart via the local policy file.")
+	await service._http(service.base_url + "/__test/manifest-unavailable/1")
+	check(not await service.check_course_update("test-course") and service.required_update_pending("test-course"), "A failed metadata check keeps the known mandatory floor.")
+	check(await service.refresh_catalog() and not service.available_revisions.has("test-course"), "A failed per-course check does not offer an unverifiable update.")
+	var locked_browser = load("res://scripts/ui/course_menu.gd").new()
+	root.add_child(locked_browser)
+	locked_browser.show()
+	locked_browser._show_server_courses(false)
+	var locked_rows: Array = locked_browser._content.get_children()
+	var locked_row: Control
+	for row in locked_rows:
+		if row.get_meta("course_id") == "test-course": locked_row = row
+	check(locked_row.course_button.disabled and locked_row.action_button == null, "Known mandatory requirements block the course while failed checks hide update buttons.")
+	locked_browser._open_cached_course("test-course")
+	check(not locked_browser._course_loading, "Clicking a cached course cannot start shelf loading around its update guard.")
+	locked_browser.queue_free()
+	await process_frame
+	await service._http(service.base_url + "/__test/manifest-unavailable/0")
+	await service._http(service.base_url + "/__test/revision/6")
+	check(await service.refresh_catalog() and service.required_update_pending("test-course"), "A later optional publication cannot waive an earlier mandatory update.")
+	check(await service.install_course("test-course") and not service.required_update_pending("test-course"), "Installing the latest course satisfies the required module revision.")
+	check(course.select_server_course("test-course") and course.completed_count(0) == 4 and course.profile.wallet == 2000, "A mandatory update preserves completed words, test results and wallet.")
+	var invalid_floor: Dictionary = service.active.duplicate(true)
+	invalid_floor.modules[0].required_revision = 99999
+	check(not PACKAGE.validate(invalid_floor, service.base_url).is_empty(), "Reject required versions newer than their release.")
+	invalid_floor.modules[0].required_revision = -1
+	check(not PACKAGE.validate(invalid_floor, service.base_url).is_empty(), "Reject negative required revisions.")
+	var rollback: Dictionary = service.active.duplicate(true)
+	rollback.revision = 1
+	rollback.modules[0].required_revision = 0
+	service._remember_requirements(rollback)
+	check(service._required_revisions["test-course"].modules.m01 == 5, "Stale metadata cannot erase a remembered required floor.")
+	await service._http(service.base_url + "/__test/mandatory/7")
+	await service._http(service.base_url + "/__test/future-client/1")
+	check(await service.refresh_catalog() and service.required_update_pending("test-course"), "A valid mandatory publication requiring a newer app still blocks the old course.")
+	check(not await service.install_course("test-course") and service.last_error.contains("оновити гру"), "A newer-app requirement is reported instead of installing unsupported content.")
+	await service._http(service.base_url + "/__test/future-client/0")
+	check(await service.install_course("test-course") and course.select_server_course("test-course"), "A supported mandatory update makes the course playable again.")
 	OS.kill(server_pid)
 	server_pid = -1
 	check(not await service.refresh_catalog() and not service.catalog_checked and service.available_revisions.is_empty(), "An offline check clears all network actions and stale update claims.")

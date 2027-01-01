@@ -233,6 +233,9 @@ func _show_course(index: int = 0) -> void:
 
 func _load_course(index: int = 0) -> void:
 	if _course_loading: return
+	if CONTENT_BANK.service().required_update_pending(CONTENT_BANK.service().active_id):
+		_show_server_courses()
+		return
 	_prepare_course(index)
 	_screen = "loading"
 	_course_loading = true
@@ -594,7 +597,7 @@ func _show_server_courses(refresh: bool = true) -> void:
 	if refresh:
 		service.catalog_checked = false
 		service.available_revisions.clear()
-	# Cached courses stay playable while the lightweight metadata check is running.
+	# Render immediately; a selected course waits for the in-flight metadata check.
 	_render_server_courses()
 	if refresh and not service.busy:
 		_catalog_refreshing = true
@@ -623,6 +626,7 @@ func _render_server_courses() -> void:
 	for item in items:
 		var saved: Dictionary = service.installed(item.id)
 		item.installed_revision = int(saved.get("revision", 0))
+		item.required_update = service.required_update_pending(item.id)
 	items.sort_custom(func(a: Dictionary, b: Dictionary):
 		if (a.installed_revision > 0) != (b.installed_revision > 0): return a.installed_revision > 0
 		return str(a.title).naturalnocasecmp_to(str(b.title)) < 0
@@ -632,6 +636,7 @@ func _render_server_courses() -> void:
 	for item in items:
 		var id: String = item.id
 		var ready: bool = item.installed_revision > 0
+		if item.required_update: _status.text = "Потрібне обов’язкове оновлення курсу. Підключись до інтернету, щоб завантажити його."
 		var row := CATALOG_ROW.new()
 		var latest: int = service.available_revisions.get(id, 0) if service.catalog_checked else 0
 		row.setup(item, ready, service.catalog_checked and known.has(id), latest, _open_cached_course.bind(id), _download_server_course.bind(id), _request_remove_course.bind(id))
@@ -669,6 +674,12 @@ func _server_progress(completed: int, total: int, message: String) -> void:
 
 
 func _open_cached_course(id: String) -> void:
+	var token := _server_token
+	while _catalog_refreshing and token == _server_token: await get_tree().process_frame
+	if token != _server_token or not visible or _screen != "language": return
+	if CONTENT_BANK.service().required_update_pending(id):
+		_render_server_courses()
+		return
 	if CourseProgress.select_server_course(id): _load_course(0)
 	else: _download_server_course(id)
 

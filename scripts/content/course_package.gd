@@ -25,11 +25,12 @@ static func version_supported(minimum: String) -> bool:
 		if int(current[i]) != int(required[i]): return int(current[i]) > int(required[i])
 	return true
 
-static func validate(value: Variant, origin: String) -> String:
+static func validate(value: Variant, origin: String, check_client_version: bool = true) -> String:
 	if not value is Dictionary or value.get("schema_version") != 1: return "Непідтримуваний формат курсу"
 	var course = value.get("course")
 	if not course is Dictionary or not valid_id(course.get("id")): return "Некоректний ID курсу"
-	if not version_supported(str(course.get("min_client_version", "3.0.0"))): return "Для цього курсу потрібно оновити гру"
+	if RegEx.create_from_string("^[0-9]+\\.[0-9]+\\.[0-9]+$").search(str(course.get("min_client_version", "3.0.0"))) == null: return "Некоректна версія гри"
+	if check_client_version and not version_supported(str(course.get("min_client_version", "3.0.0"))): return "Для цього курсу потрібно оновити гру"
 	var modules = course.get("modules")
 	if not modules is Array or modules.is_empty() or modules.size() > 100: return "Курс не містить доступних модулів"
 	if not value.get("modules") is Array or value.modules.size() != modules.size(): return "Неповний список пакетів курсу"
@@ -58,6 +59,9 @@ static func validate(value: Variant, origin: String) -> String:
 		seen[module.id] = true
 		if not module.get("words") is Array or module.words.size() < 4 or module.words.size() > 100: return "Модуль має містити від 4 до 100 слів"
 		if not descriptor(value.modules[i], origin) or value.modules[i].get("id") != module.id: return "Некоректний пакет модуля"
+		var module_revision = value.modules[i].get("revision", 0)
+		var required_revision = value.modules[i].get("required_revision", 0)
+		if not _revision(module_revision) or not _revision(required_revision) or required_revision > module_revision: return "Некоректна обов’язкова версія модуля"
 		if float(module.get("time_limit_seconds", 0)) < 10 or float(module.get("time_limit_seconds", 0)) > 7200: return "Некоректний час"
 		if float(module.get("max_points_cents", -1)) < 0 or float(module.get("max_points_cents", 0)) > 1000000: return "Некоректні очки"
 		if rules.quiz_multipliers.size() != module.words.size() + 1: return "Правила тесту не відповідають модулю"
@@ -89,3 +93,6 @@ static func validate(value: Variant, origin: String) -> String:
 		total += int(asset.size_bytes)
 	if total > MAX_COURSE_BYTES: return "Курс завеликий для завантаження"
 	return ""
+
+static func _revision(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value >= 0 and value == int(value)

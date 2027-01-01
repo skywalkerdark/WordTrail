@@ -34,6 +34,7 @@ func run() -> void:
 	check(rows()[0].get_child_count() == 2 and rows()[0].action_button == null and rows()[0].delete_button != null, "A current course has only its course and removal buttons, with no status or empty action slot.")
 	check(rows()[1].action_button.text == "Завантажити" and rows()[1].course_button.disabled, "Uninstalled courses have a distinct adjacent download action.")
 	check(rows()[0].course_button.icon.resource_path.ends_with("romania.svg") and rows()[1].course_button.icon.resource_path.ends_with("united_kingdom.svg"), "Romanian and English (including regional language tags) have national flags.")
+	check(rows()[0].delete_button.text.is_empty() and rows()[0].delete_button.tooltip_text == "Видалити курс", "Removal is an icon-only trash button with a meaningful tooltip.")
 	service.catalog_checked = false
 	browser._show_server_courses(false)
 	await frames()
@@ -43,7 +44,7 @@ func run() -> void:
 	service.available_revisions["uk-en"] = 2
 	browser._show_server_courses(false)
 	await frames()
-	check(rows()[0].get_meta("course_id") == "uk-en" and rows()[0].action_button.text == "Завантажити оновлення", "A newer published revision alone offers an update beside its course.")
+	check(rows()[0].get_meta("course_id") == "uk-en" and rows()[0].action_button.text == "Оновити", "A newer published revision alone offers an update beside its course.")
 	for child_mode in [true, false]:
 		root.get_node("GameSettings").set_option("child_mode", child_mode)
 		for viewport_size in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(793, 413)]:
@@ -51,6 +52,7 @@ func run() -> void:
 			root.content_scale_size = viewport_size
 			await frames(12)
 			for row in rows():
+				check(row.delete_button.icon_alignment == HORIZONTAL_ALIGNMENT_CENTER, "Icon-only trash remains centered after changing the child preference.")
 				var rect: Rect2 = row.get_global_rect()
 				check(rect.position.x >= 0 and rect.end.x <= viewport_size.x + 1, "Course rows must fit the phone viewport without horizontal clipping.")
 				check(absf(rect.get_center().x - viewport_size.x * 0.5) < 2, "Course/action groups remain centered at all tested sizes.")

@@ -24,7 +24,7 @@ def main():
     parser.add_argument("--ready", type=Path, required=True)
     args = parser.parse_args()
     origin = "http://127.0.0.1:" + str(args.port)
-    state = {"revision": 1, "bad": False, "requests": []}
+    state = {"revision": 1, "bad": False, "required_revision": 0, "manifest_unavailable": False, "future_client": False, "requests": []}
     objects = {}
 
     def descriptor(data, extension, kind=None):
@@ -51,13 +51,13 @@ def main():
                               "illustration_asset_id": "picture", "pronunciation_asset_id": "voice",
                               "bonus": {"prompt": "Sentence", "template": "Am un {word}.", "pronunciation_asset_id": "voice"}})
             modules.append({"id": "m%02d" % (i + 1), "title": "Module " + str(i + 1),
-                            "description": "Changed" if revision >= 2 and i == 0 else "Original",
+                            "description": ("Required" if revision >= 5 else "Changed") if revision >= 2 and i == 0 else "Original",
                             "words": words, "time_limit_seconds": 300, "max_points_cents": 500,
                             "unlock": "open", "bonus_enabled": True, "bonus_reward_id": "rabbit" if i == 0 else None,
                             "word_mesh_asset_id": None})
         rules = {"hint_delay_seconds": 20, "sniff_seconds": 10, "wrong_letter_penalty_cents": 0,
                  "quiz_multipliers": [0.5, 0.75, 1, 1.5, 2]}
-        course = {"id": course_id, "title": "Test course", "min_client_version": "3.0.0", "source_language": "uk",
+        course = {"id": course_id, "title": "Test course", "min_client_version": "99.0.0" if state["future_client"] else "3.0.0", "source_language": "uk",
                   "target_language": "ro", "rules": rules, "modules": modules}
         releases = []
         for module in modules:
@@ -65,7 +65,7 @@ def main():
             with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
                 entry = zipfile.ZipInfo("module.json", date_time=(1980, 1, 1, 0, 0, 0))
                 archive.writestr(entry, json.dumps({"schema_version": 1, "course_id": course_id, "module": module}, ensure_ascii=False).encode())
-            releases.append({"id": module["id"], "revision": revision, **descriptor(buffer.getvalue(), "zip")})
+            releases.append({"id": module["id"], "revision": revision, "required_revision": state["required_revision"] if module["id"] == "m01" else 0, **descriptor(buffer.getvalue(), "zip")})
         return {"schema_version": 1, "revision": revision, "course": course, "assets": assets, "modules": releases,
                 "alphabet": {"id": "ro", "revision": 1, "document": {"mesh_asset_id": "letters", "language": "ro",
                     "glyphs": [{"symbol": c, "kind": "vowel" if c in "AEIOUĂÂÎ" else "consonant"} for c in "AĂÂBCDEFGHIÎJKLMNOPQRSȘTȚUVWXYZ"]}}}
@@ -78,12 +78,24 @@ def main():
             if self.path.startswith("/__test/revision/"):
                 state["revision"] = int(self.path.rsplit("/", 1)[1])
                 body = b"{}"
+            elif self.path.startswith("/__test/mandatory/"):
+                state["revision"] = state["required_revision"] = int(self.path.rsplit("/", 1)[1])
+                state["bad"] = False
+                body = b"{}"
+            elif self.path.startswith("/__test/future-client/"):
+                state["future_client"] = self.path.endswith("/1")
+                body = b"{}"
+            elif self.path.startswith("/__test/manifest-unavailable/"):
+                state["manifest_unavailable"] = self.path.endswith("/1")
+                body = b"{}"
             elif self.path == "/__test/bad":
                 state["bad"] = True
                 state["revision"] = 3
                 body = b"{}"
             elif self.path == "/wordtrail/v1/courses":
                 body = json.dumps({"schema_version": 1, "items": [{"id": i, "title": i, "target_language": "ro"} for i in ["test-course", "other-course"]]}).encode()
+            elif self.path.endswith("/manifest") and state["manifest_unavailable"]:
+                code, body = 503, b"{}"
             elif self.path.endswith("/manifest"):
                 body = json.dumps(manifest(self.path.split("/")[-2]), ensure_ascii=False).encode()
             elif self.path in objects:

@@ -447,6 +447,17 @@ func _sync_location() -> void:
 
 
 func _continue_game() -> void:
+	if _transitioning or _changing_location or _changing_character or SceneLoader.active: return
+	if CONTENT_BANK.service().enabled and not _transitioning and not SceneLoader.active:
+		if not SceneLoader.begin("Перевіряємо оновлення курсу…"): return
+		await SceneLoader.paint()
+		while CONTENT_BANK.service().busy: await get_tree().process_frame
+		await CONTENT_BANK.service().check_course_update(CONTENT_BANK.service().active_id)
+		await SceneLoader.finish()
+		if CONTENT_BANK.service().required_update_pending(CONTENT_BANK.service().active_id):
+			_column.hide()
+			_course_menu.open()
+			return
 	if _transitioning or _changing_location or _changing_character or SceneLoader.active or not GameProgress.prepare_resume():
 		return
 	var saved_mode: int = GameProgress._latest.lesson.study_mode

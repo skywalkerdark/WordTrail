@@ -33,7 +33,7 @@ func _refresh_action() -> void:
 	icon = _action_icon if child or show_icon_with_text else null
 	tooltip_text = _action_hint
 	expand_icon = true
-	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if stack_icon else HORIZONTAL_ALIGNMENT_LEFT
+	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if stack_icon or _action_caption.is_empty() else HORIZONTAL_ALIGNMENT_LEFT
 	vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP if stack_icon else VERTICAL_ALIGNMENT_CENTER
 	# Keep compact controls equally padded in every visual state.
 	var padding: Vector2 = get_meta("action_padding", Vector2(24, 12))

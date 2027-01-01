@@ -138,6 +138,7 @@ func completed_count(index: int) -> int:
 
 
 func can_start(index: int, slot: int) -> bool:
+	if CONTENT_BANK.service().required_update_pending(CONTENT_BANK.service().active_id): return false
 	if not unlocked(index) or slot < 0 or slot >= BANK.word_count(index):
 		return false
 	return true
@@ -223,6 +224,7 @@ func _grant_bonus_companion(index: int) -> bool:
 
 
 func can_start_bonus(index: int) -> bool:
+	if CONTENT_BANK.service().required_update_pending(CONTENT_BANK.service().active_id): return false
 	return unlocked(index) and BANK.MODULES[index].get("bonus_enabled", true) and profile.modules[index].quiz.get("settled",false)
 
 
@@ -325,6 +327,7 @@ func _clear_snapshot(index: int) -> void:
 
 
 func begin_quiz(index: int) -> bool:
+	if CONTENT_BANK.service().required_update_pending(CONTENT_BANK.service().active_id): return false
 	if not unlocked(index) or completed_count(index) != BANK.word_count(index):
 		return false
 	var record: Dictionary = profile.modules[index]

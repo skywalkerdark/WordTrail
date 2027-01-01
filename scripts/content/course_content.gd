@@ -10,6 +10,8 @@ var cache_dir := "user://server_content"
 var catalog: Array = []
 var catalog_checked := false
 var available_revisions := {}
+var _required_revisions := {}
+var _policy_path := ""
 var active: Dictionary = {}
 var active_id := "uk-ro"
 var entries: Array = []
@@ -72,7 +74,62 @@ func _write_json(path: String, value: Dictionary) -> bool:
 func installed(id: String) -> Dictionary:
 	return read_json(cache_dir.path_join("installed").path_join(id + ".json")) if PACKAGE.valid_id(id) else {}
 
+func _load_update_policy() -> void:
+	var path := cache_dir.path_join("required_updates.json")
+	if _policy_path == path: return
+	_policy_path = path
+	_required_revisions = read_json(path)
+
+func required_update_pending(id: String) -> bool:
+	if not enabled: return false
+	_load_update_policy()
+	var required: Dictionary = _required_revisions.get(id, {}).get("modules", {})
+	if required.is_empty(): return false
+	var versions := {}
+	for module in installed(id).get("modules", []): versions[module.id] = int(module.get("revision", 0))
+	for module_id in required:
+		if int(versions.get(module_id, 0)) < int(required[module_id]): return true
+	return false
+
+func _remember_requirements(manifest: Dictionary) -> bool:
+	_load_update_policy()
+	var id: String = manifest.course.id
+	var previous: Dictionary = _required_revisions.get(id, {})
+	var revision := int(manifest.get("revision", 0))
+	if revision < int(previous.get("revision", 0)): return true
+	var required := {}
+	for module in manifest.modules:
+		var floor_revision := maxi(int(module.get("required_revision", 0)), int(previous.get("modules", {}).get(module.id, 0)))
+		if floor_revision > 0: required[module.id] = floor_revision
+	var policy := {"revision": revision, "modules": required}
+	if policy == previous: return true
+	# A removed module no longer blocks its course; a later reintroduction gets the server's floor.
+	_required_revisions[id] = policy
+	if not _write_json(_policy_path, _required_revisions):
+		last_error = "Не вдалося зберегти вимоги оновлення курсу."
+		return false
+	return true
+
+func check_course_update(id: String) -> bool:
+	if busy or not PACKAGE.valid_id(id): return false
+	busy = true
+	canceled = false
+	var success: bool = await _check_course_manifest(id)
+	busy = false
+	return success
+
+func _check_course_manifest(id: String) -> bool:
+	var response := await _http(base_url + "/wordtrail/v1/courses/" + id + "/manifest")
+	if canceled or not response.ok: return false
+	var manifest = JSON.parse_string(response.body.get_string_from_utf8())
+	# A required update can itself require a newer app; its floor still blocks old content.
+	if not PACKAGE.validate(manifest, base_url, false).is_empty() or manifest.course.id != id: return false
+	if not _remember_requirements(manifest): return false
+	if _valid_revision(manifest.get("revision", 0)): available_revisions[id] = int(manifest.revision)
+	return true
+
 func activate(id: String) -> bool:
+	if required_update_pending(id): return false
 	var manifest := installed(id)
 	if not PACKAGE.validate(manifest, base_url).is_empty(): return false
 	for descriptor in manifest.assets.values():
@@ -195,24 +252,14 @@ func refresh_catalog() -> bool:
 	for item in data.items:
 		if item is Dictionary and PACKAGE.valid_id(item.get("id")) and item.get("title") is String:
 			clean.append(item)
-	# The current API lists titles only. Check metadata for installed courses,
-	# never their resource files; a future catalog revision avoids this extra GET.
-	var revisions := {}
+	# Required module floors are checked even when a catalog includes a revision.
 	for item in clean:
 		if installed(item.id).is_empty(): continue
-		var revision = item.get("revision", 0)
-		if not _valid_revision(revision):
-			var response := await _http(base_url + "/wordtrail/v1/courses/" + item.id + "/manifest")
-			if canceled: break
-			if not response.ok: continue
-			var manifest = JSON.parse_string(response.body.get_string_from_utf8())
-			if not PACKAGE.validate(manifest, base_url).is_empty() or manifest.course.id != item.id: continue
-			revision = manifest.get("revision", 0)
-		if _valid_revision(revision): revisions[item.id] = int(revision)
+		await _check_course_manifest(item.id)
+		if canceled: break
 	busy = false
 	if canceled: return false
 	catalog = clean
-	available_revisions = revisions
 	catalog_checked = true
 	_write_json(cache_dir.path_join("catalog.json"), {"items": catalog})
 	catalog_changed.emit()
@@ -269,6 +316,17 @@ func install_course(id: String) -> bool:
 	if not last_error.is_empty():
 		busy = false
 		return false
+	if not _remember_requirements(manifest):
+		busy = false
+		return false
+	# A failed request must never fall back to a version below a known required floor.
+	var module_versions := {}
+	for module in manifest.modules: module_versions[module.id] = int(module.get("revision", 0))
+	for module_id in _required_revisions.get(id, {}).get("modules", {}):
+		if int(module_versions.get(module_id, 0)) < int(_required_revisions[id].modules[module_id]):
+			last_error = "Потрібне обов’язкове оновлення. Підключись до інтернету."
+			busy = false
+			return false
 	var files: Array = manifest.modules.duplicate()
 	files.append_array(manifest.assets.values())
 	var seen := {}
