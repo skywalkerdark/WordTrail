@@ -120,6 +120,8 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 
 
 func _clear(title: String, status: String) -> void:
+	_content.size_flags_vertical = Control.SIZE_FILL
+	_content.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_content.add_theme_constant_override("separation", 14)
 	_cancel_loading()
 	_shelf.hide()
@@ -409,6 +411,8 @@ func _show_quiz_result() -> void:
 	_screen = "result"
 	var quiz: Dictionary = CourseProgress.profile.modules[_module].quiz
 	_clear("Модуль завершено!", "Правильних відповідей: %d / %d" % [quiz.correct, BANK.word_count(_module)])
+	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.alignment = BoxContainer.ALIGNMENT_CENTER
 	var compact := get_viewport_rect().size.y < 650
 	_content.add_theme_constant_override("separation", 6 if compact else 8)
 	if CourseProgress.can_start_bonus(_module):

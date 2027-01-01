@@ -31,6 +31,8 @@ func check_fits(menu: Control, description: String) -> void:
 	check(menu._content.get_combined_minimum_size().y <= menu._scroll.size.y + 1, description + ": all result content must fit without vertical scrolling.")
 	check(not menu._scroll.get_v_scroll_bar().visible and not menu._scroll.get_h_scroll_bar().visible, description + ": neither scrollbar may be needed.")
 	var actions: HBoxContainer = menu._content.get_node("ResultActions")
+	var group_center: float = (menu._bonus_invitation.get_global_rect().position.y + actions.get_global_rect().end.y) * 0.5
+	check(absf(group_center - area.get_center().y) < 1, description + ": reward, summary and footer must be vertically centered as one group.")
 	for control in [menu._bonus_invitation, actions]:
 		var rect: Rect2 = control.get_global_rect()
 		check(area.encloses(rect.grow(-1)), description + ": reward and every action must stay inside the visible content area.")
@@ -100,6 +102,9 @@ func run() -> void:
 				DirAccess.make_dir_recursive_absolute("res://.godot/previews")
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("res://.godot/previews/bonus-%dx%d-%d.png" % [dimensions.x, dimensions.y, module])
+	menu._show_quiz_review()
+	await frames()
+	check(menu._content.alignment == BoxContainer.ALIGNMENT_BEGIN and menu._content.size_flags_vertical == Control.SIZE_FILL, "Review pages must restore top alignment for normal scrolling.")
 	var previous_modules: Array = BANK.MODULES
 	BANK.MODULES = BANK.MODULES.duplicate(true)
 	BANK.MODULES[7].bonus_enabled = false
