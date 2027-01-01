@@ -7,6 +7,7 @@ const UI = preload("res://scripts/ui/menu_theme.gd")
 const BANK = preload("res://data/words/course_bank.gd")
 const SHELF = preload("res://scripts/ui/course/course_shelf.gd")
 const LOADER = preload("res://scripts/ui/course/course_loading.gd")
+const BONUS_INVITATION = preload("res://scripts/ui/course/bonus_invitation.gd")
 var _server_loading := false
 var _server_token := 0
 var _loading: ColorRect
@@ -30,6 +31,7 @@ var _module_buttons: Array[Button] = []
 var _answer_buttons: Array[Button] = []
 var _quiz_button: Button
 var _review_button: Button
+var _bonus_invitation: PanelContainer
 var _review_cards: Array[PanelContainer] = []
 
 
@@ -130,6 +132,7 @@ func _clear(title: String, status: String) -> void:
 	_answer_buttons.clear()
 	_quiz_button = null
 	_review_button = null
+	_bonus_invitation = null
 	_review_cards.clear()
 	for child in _content.get_children():
 		_content.remove_child(child)
@@ -405,6 +408,12 @@ func _show_quiz_result() -> void:
 	_screen = "result"
 	var quiz: Dictionary = CourseProgress.profile.modules[_module].quiz
 	_clear("Модуль завершено!", "Правильних відповідей: %d / %d" % [quiz.correct, BANK.word_count(_module)])
+	if CourseProgress.can_start_bonus(_module):
+		_bonus_invitation = BONUS_INVITATION.new()
+		_content.add_child(_bonus_invitation)
+		UI.center_half_width(_bonus_invitation, true)
+		_bonus_invitation.configure(_module)
+		_bonus_invitation.requested.connect(_choose_bonus)
 	var summary := UI.label("Слова: %s ★ × %.1f = %s ★\nНа рахунок додано: +%s ★\nРахунок: %s ★" % [CourseProgress.money(CourseProgress.module_total(_module)), BANK.test_multiplier(quiz.correct, BANK.word_count(_module)), CourseProgress.money(quiz.award), CourseProgress.money(quiz.paid), CourseProgress.money(CourseProgress.profile.wallet)], 30, UI.GOLD)
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(summary)
@@ -412,9 +421,9 @@ func _show_quiz_result() -> void:
 	explanation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
-	if BANK.MODULES[_module].get("bonus_enabled", true): _button(_content,"Бонус · Речення",_choose_bonus,true,"next")
 	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
 	_button(_content, "До рівнів і тренування", _load_course.bind(_module), true, "modules")
+	if _bonus_invitation != null: _bonus_invitation._action.grab_focus()
 
 
 func _show_quiz_review() -> void:
