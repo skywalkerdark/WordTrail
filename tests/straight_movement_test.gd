@@ -23,6 +23,7 @@ func create_game(id: String, hills: float) -> Node3D:
 	var game = load("res://scenes/main.tscn").instantiate()
 	game.menu_preview = true
 	var world = game.get_node("World")
+	world.set_script(preload("res://tests/fixtures/procedural_preview_world.gd"))
 	world.generation_seed = 42
 	world.hill_height = hills
 	for parameter in ["tree_count", "bush_count", "rock_count", "grass_count", "flower_count"]: world.set(parameter, 0)

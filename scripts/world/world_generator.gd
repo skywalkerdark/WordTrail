@@ -50,6 +50,10 @@ var _rng := RandomNumberGenerator.new()
 var _noise := FastNoiseLite.new()
 var _detail_noise := FastNoiseLite.new()
 var _obstacles: Array[Vector3] = [] # x, z, collision radius
+const PLACEMENT_CELL_SIZE := 8.0
+# Temporary broad phase; gameplay keeps accepting direct obstacle-list edits.
+var _placement_bins := {}
+var _placement_max_radius := 0.0
 var _batches: Dictionary = {}
 var _heights := PackedFloat32Array()
 var _columns: int
@@ -85,7 +89,7 @@ func generate_async() -> void:
 	visible = false
 	await generate()
 	visible = was_visible
-	generation_stats = {"yields": _loading_budget.yields, "max_slice_usec": _loading_budget.max_slice_usec}
+	generation_stats.merge({"yields": _loading_budget.yields, "max_slice_usec": _loading_budget.max_slice_usec})
 	_loading_budget = null
 
 
@@ -103,12 +107,15 @@ func clear_generated_async() -> void:
 
 func generate() -> void:
 	generating = true
+	generation_stats.clear()
 	await _generation_step(true)
 	for child in get_children():
 		await _generation_step()
 		remove_child(child)
 		child.free()
 	_obstacles.clear()
+	_placement_bins.clear()
+	_placement_max_radius = 0.0
 	_batches.clear()
 	placed_counts.clear()
 	variant_counts.clear()
@@ -145,6 +152,7 @@ func generate() -> void:
 	await _bake_tree_shadows()
 	await _build_walkable_points()
 	_build_scent_obstacle_bins()
+	_placement_bins.clear()
 	print("Meadow seed: ", active_seed, " | objects: ", placed_counts)
 	generating = false
 
@@ -476,6 +484,17 @@ func _random_point(margin: float) -> Vector2:
 
 func _is_open(point: Vector2, radius: float, gap: float) -> bool:
 	if location_id == "tropical_forest" and not RIVER.is_dry(self,point,radius+gap+0.4): return false
+	if generating:
+		# Index centres, then expand the query by the largest registered radius.
+		# Keep the original exact distance predicate so seeded layouts do not change.
+		var extent := radius + gap + _placement_max_radius
+		var low := Vector2i(((point - Vector2.ONE * extent) / PLACEMENT_CELL_SIZE).floor())
+		var high := Vector2i(((point + Vector2.ONE * extent) / PLACEMENT_CELL_SIZE).floor())
+		for z in range(low.y, high.y + 1):
+			for x in range(low.x, high.x + 1):
+				for obstacle: Vector3 in _placement_bins.get(Vector2i(x, z), []):
+					if point.distance_to(Vector2(obstacle.x, obstacle.y)) < radius + obstacle.z + gap: return false
+		return true
 	for obstacle in _obstacles:
 		if point.distance_to(Vector2(obstacle.x, obstacle.y)) < radius + obstacle.z + gap:
 			return false
@@ -491,7 +510,12 @@ func _find_obstacle_position(radius: float) -> Vector3:
 		if absf(point.x - sin(point.y * 0.08) * 4.0) < 2.0 + radius:
 			continue
 		if _is_open(point, radius, maxf(obstacle_gap, 1.5)):
-			_obstacles.append(Vector3(point.x, point.y, radius))
+			var obstacle := Vector3(point.x, point.y, radius)
+			_obstacles.append(obstacle)
+			var cell := Vector2i((point / PLACEMENT_CELL_SIZE).floor())
+			if not _placement_bins.has(cell): _placement_bins[cell] = []
+			_placement_bins[cell].append(obstacle)
+			_placement_max_radius = maxf(_placement_max_radius, radius)
 			return Vector3(point.x, get_height_at(point.x, point.y), point.y)
 	return Vector3(INF, INF, INF)
 

@@ -100,12 +100,15 @@ func run() -> void:
 	var game = load("res://scenes/main.tscn").instantiate()
 	game.menu_preview = true
 	var world = game.get_node("World")
+	world.set_script(preload("res://tests/fixtures/procedural_preview_world.gd"))
 	world.generation_seed = 42
 	world.hill_height = 0.0
 	for parameter in ["tree_count", "bush_count", "rock_count", "grass_count", "flower_count"]:
 		world.set(parameter, 0)
 	root.add_child(game)
 	current_scene = game
+	await game.wait_for_loading()
+	check(world.hill_height == 0.0 and world._obstacles.is_empty() and world._heights.count(0.0) == world._heights.size(), "Locomotion measurements must run on the configured flat, obstacle-free arena.")
 	await frames(40)
 	var actor = game.player
 	var animator = actor.fox_animator

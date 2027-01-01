@@ -2,10 +2,14 @@ extends RefCounted
 ## Static colored geometry in spatial tiles: the GPU can reject off-screen plants.
 ## Logical batches, seeded positions and collisions remain untouched.
 const TILE_SIZE := 20.0
+const TILES_PER_JOB := 8
+const BAKE_JOB = preload("res://scripts/world/meadow_bake_job.gd")
 const VARIANTS = preload("res://scripts/world/meadow_variants.gd")
 
 static func flush(world: Node3D) -> void:
+	var started := Time.get_ticks_usec()
 	var groups := {}
+	var data := {}
 	var sources := {}
 	var materials := {}
 	var far_meshes := {}
@@ -23,34 +27,72 @@ static func flush(world: Node3D) -> void:
 			shared.albedo_color = Color.WHITE
 			shared.vertex_color_use_as_albedo = true
 			materials[family] = shared
+		# Source arrays are extracted once, before any worker starts. Jobs receive
+		# only immutable numeric data, never Mesh/Material resources or scene nodes.
+		var near_mesh: Mesh = batch.mesh
+		var distant_mesh: Mesh = far_mesh(key, batch, far_meshes)
+		if not sources.has(near_mesh): sources[near_mesh] = near_mesh.surface_get_arrays(0)
+		if not sources.has(distant_mesh): sources[distant_mesh] = distant_mesh.surface_get_arrays(0)
+		data[key] = {"near": sources[near_mesh], "far": sources[distant_mesh],
+			"transforms": batch.transforms.duplicate(), "colors": batch.colors.duplicate(), "albedo": material.albedo_color}
 		for i in range(batch.transforms.size()):
 			if i % 64 == 0: await world._generation_step()
 			var transform: Transform3D = batch.transforms[i]
 			var tile := Vector2i(floori(transform.origin.x / TILE_SIZE), floori(transform.origin.z / TILE_SIZE))
 			var id := "Meadow_%s_%d_%d" % [family, tile.x, tile.y]
 			if not groups.has(id): groups[id] = {"parts": [], "batches": {}, "family": family, "plants": plants}
-			groups[id].parts.append({"batch": batch, "index": i, "key": key})
+			groups[id].parts.append({"index": i, "key": key})
 			groups[id].batches[key] = groups[id].batches.get(key, 0) + 1
-	for id in groups:
-		await world._generation_step()
-		var record: Dictionary = groups[id]
-		var node := MeshInstance3D.new()
-		node.name = id
-		node.mesh = await bake(record.parts, sources, world)
-		node.material_override = materials[record.family]
-		node.set_meta("meadow_instances", record.parts.size())
-		node.set_meta("meadow_batches", record.batches)
-		if record.plants: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		world.add_child(node)
-		var far_node := MeshInstance3D.new()
-		far_node.name = id + "_LOD"
-		far_node.mesh = await bake(record.parts, sources, world, far_meshes, true)
-		far_node.material_override = node.material_override
-		far_node.cast_shadow = node.cast_shadow
-		far_node.set_meta("meadow_lod", true)
-		far_node.set_meta("meadow_lod_instances", record.parts.size())
-		world.add_child(far_node)
-		configure_pair(node, far_node, world.meadow_detail_distance)
+	world.generation_stats["meadow_prepare_ms"] = (Time.get_ticks_usec() - started) / 1000.0
+	var ids := groups.keys()
+	var tasks := 0
+	var worker_usec := 0
+	var upload_usec := 0
+	for first in range(0, ids.size(), TILES_PER_JOB):
+		var job := BAKE_JOB.new()
+		job.batches = data
+		var end := mini(first + TILES_PER_JOB, ids.size())
+		for i in range(first, end): job.tiles.append(groups[ids[i]].parts)
+		if world._loading_budget != null:
+			var task := WorkerThreadPool.add_task(job.compute)
+			tasks += 1
+			while not WorkerThreadPool.is_task_completed(task): await world._generation_step(true)
+			WorkerThreadPool.wait_for_task_completion(task)
+		else:
+			# Deterministic synchronous tools use the same numeric path.
+			job.compute()
+		worker_usec += job.build_usec
+		var upload_started := Time.get_ticks_usec()
+		for i in range(first, end):
+			await world._generation_step()
+			var id: String = ids[i]
+			var record: Dictionary = groups[id]
+			var pair: Array = job.surfaces[i - first]
+			var node := MeshInstance3D.new()
+			node.name = id
+			node.mesh = mesh_from_arrays(pair[0])
+			node.material_override = materials[record.family]
+			node.set_meta("meadow_instances", record.parts.size())
+			node.set_meta("meadow_batches", record.batches)
+			if record.plants: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			world.add_child(node)
+			await world._generation_step()
+			var far_node := MeshInstance3D.new()
+			far_node.name = id + "_LOD"
+			far_node.mesh = mesh_from_arrays(pair[1])
+			far_node.material_override = node.material_override
+			far_node.cast_shadow = node.cast_shadow
+			far_node.set_meta("meadow_lod", true)
+			far_node.set_meta("meadow_lod_instances", record.parts.size())
+			world.add_child(far_node)
+			configure_pair(node, far_node, world.meadow_detail_distance)
+		upload_usec += Time.get_ticks_usec() - upload_started
+	world.generation_stats.merge({"meadow_worker_tasks": tasks, "meadow_worker_ms": worker_usec / 1000.0, "meadow_upload_ms": upload_usec / 1000.0})
+
+static func mesh_from_arrays(arrays: Array) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return result
 
 static func configure_pair(near: MeshInstance3D, far: MeshInstance3D, distance: float) -> void:
 	var bounds := near.mesh.get_aabb().merge(far.mesh.get_aabb()).grow(0.1)
@@ -87,51 +129,3 @@ static func far_mesh(key: String, batch: Dictionary, meshes: Dictionary) -> Mesh
 	# Already minimal blades and irregular legacy rocks retain their silhouette.
 	meshes[key] = mesh
 	return mesh
-
-static func bake(parts: Array, sources: Dictionary, world: Node3D, meshes: Dictionary = {}, low_detail: bool = false) -> ArrayMesh:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var colors := PackedColorArray()
-	var indices := PackedInt32Array()
-	for part in parts:
-		await world._generation_step()
-		var batch: Dictionary = part.batch
-		var mesh: Mesh = far_mesh(part.key, batch, meshes) if low_detail else batch.mesh
-		if not sources.has(mesh): sources[mesh] = mesh.surface_get_arrays(0)
-		var source: Array = sources[mesh]
-		var transform: Transform3D = batch.transforms[part.index]
-		var offset := vertices.size()
-		var source_vertices: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
-		vertices.append_array(transform * source_vertices)
-		var uniform := transform.basis.is_conformal()
-		var normal_basis := transform.basis.orthonormalized() if uniform else transform.basis.inverse().transposed()
-		var transformed := Transform3D(normal_basis, Vector3.ZERO) * (source[Mesh.ARRAY_NORMAL] as PackedVector3Array)
-		if not uniform:
-			for i in range(transformed.size()): transformed[i] = transformed[i].normalized()
-		normals.append_array(transformed)
-		var tint: Color = batch.colors[part.index] * batch.material.albedo_color
-		var tinted := PackedColorArray()
-		tinted.resize(source_vertices.size())
-		if source[Mesh.ARRAY_COLOR] != null and not source[Mesh.ARRAY_COLOR].is_empty():
-			if tint == Color.WHITE: tinted = source[Mesh.ARRAY_COLOR]
-			else:
-				for i in range(tinted.size()): tinted[i] = source[Mesh.ARRAY_COLOR][i] * tint
-		else: tinted.fill(tint)
-		colors.append_array(tinted)
-		var shifted := PackedInt32Array()
-		if source[Mesh.ARRAY_INDEX] != null and not source[Mesh.ARRAY_INDEX].is_empty():
-			shifted = source[Mesh.ARRAY_INDEX].duplicate()
-			for i in range(shifted.size()): shifted[i] += offset
-		else:
-			shifted.resize(source_vertices.size())
-			for i in range(shifted.size()): shifted[i] = offset + i
-		indices.append_array(shifted)
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var result := ArrayMesh.new()
-	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return result
