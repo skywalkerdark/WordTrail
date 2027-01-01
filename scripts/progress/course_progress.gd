@@ -28,10 +28,16 @@ var _profile_migrated := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if CONTENT_BANK.service().enabled: storage_path = "user://server-course.save"
 	profile = _empty_profile()
 	if persist_enabled:
+		_adopt_experimental_profile()
 		reload_saved()
+
+
+func _adopt_experimental_profile(previous: String = "user://server-course.save") -> void:
+	if not CONTENT_BANK.service().enabled or FileAccess.file_exists(storage_path) or not FileAccess.file_exists(previous): return
+	DirAccess.make_dir_recursive_absolute(storage_path.get_base_dir())
+	DirAccess.copy_absolute(previous, storage_path)
 
 
 func _empty_profile() -> Dictionary:

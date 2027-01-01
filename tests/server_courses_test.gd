@@ -88,6 +88,16 @@ func run() -> void:
 	course.flush()
 	check(course.reload_saved() and course.completed_count(0) == 4 and course.profile.wallet == 2000, "Save and restore downloaded course progress atomically.")
 	course.persist_enabled = false
+	var previous_origin: String = service.base_url
+	var previous_path: String = service.asset_path("letters")
+	service.base_url = "https://api.webcam-security.online"
+	service._migrate_cached_origin(previous_origin)
+	check(course.select_server_course("test-course") and course.reload_saved(), "Saved progress must open after the local-to-production origin migration.")
+	check(course.completed_count(0) == 4 and course.profile.wallet == 2000, "Changing the API origin must preserve words, quiz and wallet.")
+	check(service.asset_path("letters") == previous_path and service.texture("egg") != null and service.speech("egg") != null, "Rebase cached URLs while retaining original verified binary objects.")
+	check(PACKAGE.validate(service.installed("test-course"), service.base_url).is_empty(), "The rebased manifest must pass the same strict origin validation.")
+	service.base_url = previous_origin
+	check(not service.activate("test-course"), "The old origin must no longer activate the migrated cache.")
 	finish()
 
 func finish() -> void:

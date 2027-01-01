@@ -25,7 +25,15 @@ func _ready() -> void:
 	if CONTENT_BANK.service().enabled:
 		storage_path = "user://server-sessions/" + CONTENT_BANK.service().active_id + ".save"
 	if persist_enabled:
+		_adopt_legacy_session()
 		reload_saved()
+
+
+func _adopt_legacy_session(previous: String = "user://progress.save") -> void:
+	if not CONTENT_BANK.service().enabled or CONTENT_BANK.service().active_id != "uk-ro": return
+	if FileAccess.file_exists(storage_path) or not FileAccess.file_exists(previous): return
+	DirAccess.make_dir_recursive_absolute(storage_path.get_base_dir())
+	DirAccess.copy_absolute(previous, storage_path)
 
 
 func _process(_delta: float) -> void:
@@ -239,4 +247,6 @@ func select_server_course(id: String) -> void:
 	storage_path = "user://server-sessions/" + id + ".save"
 	_latest = {}
 	_resume = {}
-	if persist_enabled: reload_saved()
+	if persist_enabled:
+		_adopt_legacy_session()
+		reload_saved()

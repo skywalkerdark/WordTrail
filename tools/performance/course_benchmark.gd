@@ -20,7 +20,7 @@ func run() -> void:
 	course.persist_enabled = false
 	course.shop_test_access_enabled = false
 	service.enabled = true
-	service.cache_dir = "user://live-course-probe"
+	service.cache_dir = "user://live-course-probe-" + service.base_url.sha256_text().left(8)
 	status = Label.new()
 	status.add_theme_font_size_override("font_size", 32)
 	status.position = Vector2(40, 60)

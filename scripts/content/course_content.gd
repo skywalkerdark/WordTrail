@@ -4,8 +4,8 @@ signal transfer_progress(completed: int, total: int, detail: String)
 signal catalog_changed
 const BANK = preload("res://data/words/course_bank.gd")
 const PACKAGE = preload("res://scripts/content/course_package.gd")
-var enabled := OS.has_feature("server_courses") or OS.get_cmdline_user_args().has("--server-courses")
-var base_url := "http://127.0.0.1:18080"
+var enabled := (not OS.get_cmdline_args().has("--script") or OS.get_cmdline_user_args().has("--server-courses")) and not OS.get_cmdline_user_args().has("--offline-courses")
+var base_url := "https://api.webcam-security.online"
 var cache_dir := "user://server_content"
 var catalog: Array = []
 var active: Dictionary = {}
@@ -23,14 +23,32 @@ var _libraries := {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--course-api="): base_url = argument.trim_prefix("--course-api=").trim_suffix("/")
 	BANK.bind(self)
 	if not enabled: return
 	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("objects"))
 	DirAccess.make_dir_recursive_absolute(cache_dir.path_join("installed"))
+	_migrate_cached_origin("http://127.0.0.1:18080")
 	var pointer := read_json(cache_dir.path_join("active.json"))
 	if PACKAGE.valid_id(pointer.get("id")): activate(pointer.id)
 	var saved := read_json(cache_dir.path_join("catalog.json"))
 	catalog = saved.get("items", [])
+
+
+func _migrate_cached_origin(previous: String) -> void:
+	if previous == base_url: return
+	# Only previously valid cached packages are rebased; file hashes stay unchanged.
+	for filename in DirAccess.get_files_at(cache_dir.path_join("installed")):
+		if not filename.ends_with(".json"): continue
+		var path := cache_dir.path_join("installed").path_join(filename)
+		var manifest := read_json(path)
+		if not PACKAGE.validate(manifest, previous).is_empty(): continue
+		var files: Array = manifest.modules.duplicate()
+		files.append_array(manifest.assets.values())
+		for descriptor in files:
+			descriptor.url = base_url + str(descriptor.url).trim_prefix(previous)
+		if PACKAGE.validate(manifest, base_url).is_empty(): _write_json(path, manifest)
 
 func read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path): return {}
