@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import struct
+import threading
 import zipfile
 import zlib
 
@@ -26,6 +27,8 @@ def main():
     origin = "http://127.0.0.1:" + str(args.port)
     state = {"revision": 1, "bad": False, "required_revision": 0, "manifest_unavailable": False, "future_client": False, "requests": []}
     objects = {}
+    held_request = Path(str(args.ready) + ".held")
+    manifest_gate = None
 
     def descriptor(data, extension, kind=None):
         digest = hashlib.sha256(data).hexdigest()
@@ -74,8 +77,18 @@ def main():
         def log_message(self, *args):
             pass
         def do_GET(self):
+            nonlocal manifest_gate
             code = 200
-            if self.path.startswith("/__test/revision/"):
+            if self.path == "/__test/hold-manifest":
+                held_request.unlink(missing_ok=True)
+                manifest_gate = threading.Event()
+                body = b"{}"
+            elif self.path == "/__test/release-manifest":
+                if manifest_gate is not None:
+                    manifest_gate.set()
+                    manifest_gate = None
+                body = b"{}"
+            elif self.path.startswith("/__test/revision/"):
                 state["revision"] = int(self.path.rsplit("/", 1)[1])
                 body = b"{}"
             elif self.path.startswith("/__test/mandatory/"):
@@ -97,16 +110,24 @@ def main():
             elif self.path.endswith("/manifest") and state["manifest_unavailable"]:
                 code, body = 503, b"{}"
             elif self.path.endswith("/manifest"):
+                # Hold this response until the test cancels the actual in-flight request.
+                # A bounded Event is independent of OS/network/frame scheduling speed.
+                gate = manifest_gate
+                if gate is not None:
+                    held_request.write_text(self.path)
+                    if not gate.wait(timeout=15):
+                        code = 503
                 body = json.dumps(manifest(self.path.split("/")[-2]), ensure_ascii=False).encode()
             elif self.path in objects:
                 state["requests"].append(self.path)
                 body = b"broken" if state["bad"] and self.path.endswith(".png") else objects[self.path]
             else:
                 code, body = 404, b"{}"
-            self.send_response(code)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
             try:
+                # Cancellation may close the connection before headers are sent.
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
                 self.wfile.write(body)
             except (BrokenPipeError, ConnectionResetError):
                 pass

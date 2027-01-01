@@ -125,13 +125,22 @@ func run() -> void:
 	var hostile: Dictionary = service.active.duplicate(true)
 	hostile.assets.letters.url = "http://elsewhere.invalid/file.res"
 	check(not PACKAGE.validate(hostile, service.base_url).is_empty(), "Reject resources outside the configured server.")
+	# The server holds the response: even a very fast CI runner cannot finish before cancel.
+	var installed_before_cancel: Dictionary = service.installed("test-course").duplicate(true)
+	check((await service._http(service.base_url + "/__test/hold-manifest")).ok, "Arm the deterministic cancellation fixture.")
 	var canceled_result: Array = [false, true]
 	_capture_install.call_deferred(canceled_result)
-	while service._request == null and not canceled_result[0]: await process_frame
+	deadline = Time.get_ticks_msec() + 5000
+	while not FileAccess.file_exists(ready + ".held") and not canceled_result[0] and Time.get_ticks_msec() < deadline:
+		await process_frame
+	check(FileAccess.file_exists(ready + ".held") and service._request != null and service.busy and not canceled_result[0], "The server must receive and hold the live install request before cancellation.")
 	service.cancel()
-	while not canceled_result[0]: await process_frame
-	check(not canceled_result[1] and not service.busy, "Cancel must end the live HTTP request and release the loader.")
+	deadline = Time.get_ticks_msec() + 5000
+	while not canceled_result[0] and Time.get_ticks_msec() < deadline: await process_frame
+	check(canceled_result[0] and not canceled_result[1] and not service.busy and service._request == null, "Cancel must end the live HTTP request and release the loader.")
+	check(service.last_error == "Завантаження скасовано" and service.installed("test-course") == installed_before_cancel, "Cancellation preserves the installed course and reports cancellation instead of success.")
 	service.canceled = false
+	check((await service._http(service.base_url + "/__test/release-manifest")).ok, "Release the held server response and accept a subsequent request.")
 	await service._http(service.base_url + "/__test/bad")
 	check(not await service.install_course("test-course"), "A corrupted download must fail integrity checks.")
 	check(service.installed("test-course").revision == 2, "Failed updates leave the installed revision intact.")
