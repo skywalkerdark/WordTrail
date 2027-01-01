@@ -71,6 +71,7 @@ func run() -> void:
 	var card = menu._bonus_invitation
 	check(card != null and card.is_visible_in_tree() and card.reward_id == "rabbit" and card._picture.texture != null, "Offer actual English bonus reward")
 	check(card._action.get_global_rect().end.y <= root.get_visible_rect().size.y, "Primary action stays visible")
+	check(not menu._scroll.get_v_scroll_bar().visible and menu._content.get_combined_minimum_size().y <= menu._scroll.size.y + 1, "Entire result including footer fits without scrolling")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://english-bonus-result.png")

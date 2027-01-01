@@ -26,6 +26,20 @@ func settle(course: Node, module: int, mistakes: int = 0) -> void:
 					answer = option
 					break
 		course.answer_quiz(module, answer)
+func check_fits(menu: Control, description: String) -> void:
+	var area: Rect2 = menu._scroll.get_global_rect()
+	check(menu._content.get_combined_minimum_size().y <= menu._scroll.size.y + 1, description + ": all result content must fit without vertical scrolling.")
+	check(not menu._scroll.get_v_scroll_bar().visible and not menu._scroll.get_h_scroll_bar().visible, description + ": neither scrollbar may be needed.")
+	var actions: HBoxContainer = menu._content.get_node("ResultActions")
+	for control in [menu._bonus_invitation, actions]:
+		var rect: Rect2 = control.get_global_rect()
+		check(area.encloses(rect.grow(-1)), description + ": reward and every action must stay inside the visible content area.")
+	for button in actions.get_children():
+		var font: Font = button.get_theme_font("font")
+		var text_width := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
+		check(button.size.x >= text_width + 66, description + ": footer captions and icons must fit on one line.")
+	check(absf(actions.get_global_rect().get_center().x - menu.get_viewport_rect().size.x * 0.5) < 1, description + ": footer must be centered.")
+
 func run() -> void:
 	root.size = Vector2i(1280, 720)
 	root.content_scale_size = root.size
@@ -44,6 +58,7 @@ func run() -> void:
 	menu._show_quiz_result()
 	await frames()
 	var card = menu._bonus_invitation
+	check_fits(menu, "New reward")
 	check(card != null and card.reward_id == "rabbit", "The result must prominently invite the newly unlocked bonus and its actual reward.")
 	check(card._picture.texture == load(course.COMPANIONS.portrait_path("rabbit")), "Use the static reward portrait instead of loading a 3D model.")
 	check(card._reward.text.begins_with("Нагорода:") and card._description.text.contains("стане твоїм"), "Clearly explain how an unowned animal is earned.")
@@ -72,6 +87,19 @@ func run() -> void:
 	card = menu._bonus_invitation
 	check(card.reward_id.is_empty() and card._picture.texture != null and not card._reward.text.contains("Нагорода"), "Modules without an animal must offer practice without inventing a reward.")
 	check(card._action.text == "Пройти бонус", "Perfect tests must still offer one random module word.")
+	for dimensions in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(1600, 720), Vector2i(1024, 768)]:
+		root.size = dimensions
+		root.content_scale_size = dimensions
+		await frames()
+		for module in [0, 5, 6, 7]:
+			menu._module = module
+			menu._show_quiz_result()
+			await frames(8)
+			check_fits(menu, "%s / module %d" % [dimensions, module])
+			if OS.get_cmdline_user_args().has("--capture-ui"):
+				DirAccess.make_dir_recursive_absolute("res://.godot/previews")
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("res://.godot/previews/bonus-%dx%d-%d.png" % [dimensions.x, dimensions.y, module])
 	var previous_modules: Array = BANK.MODULES
 	BANK.MODULES = BANK.MODULES.duplicate(true)
 	BANK.MODULES[7].bonus_enabled = false

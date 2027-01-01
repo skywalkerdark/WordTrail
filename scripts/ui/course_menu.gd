@@ -120,6 +120,7 @@ func open(module: int = -1, reset_only: bool = false) -> void:
 
 
 func _clear(title: String, status: String) -> void:
+	_content.add_theme_constant_override("separation", 14)
 	_cancel_loading()
 	_shelf.hide()
 	_scroll.show()
@@ -408,22 +409,42 @@ func _show_quiz_result() -> void:
 	_screen = "result"
 	var quiz: Dictionary = CourseProgress.profile.modules[_module].quiz
 	_clear("Модуль завершено!", "Правильних відповідей: %d / %d" % [quiz.correct, BANK.word_count(_module)])
+	var compact := get_viewport_rect().size.y < 650
+	_content.add_theme_constant_override("separation", 6 if compact else 8)
 	if CourseProgress.can_start_bonus(_module):
 		_bonus_invitation = BONUS_INVITATION.new()
 		_content.add_child(_bonus_invitation)
 		UI.center_half_width(_bonus_invitation, true)
-		_bonus_invitation.configure(_module)
+		_bonus_invitation.configure(_module, compact)
 		_bonus_invitation.requested.connect(_choose_bonus)
-	var summary := UI.label("Слова: %s ★ × %.1f = %s ★\nНа рахунок додано: +%s ★\nРахунок: %s ★" % [CourseProgress.money(CourseProgress.module_total(_module)), BANK.test_multiplier(quiz.correct, BANK.word_count(_module)), CourseProgress.money(quiz.award), CourseProgress.money(quiz.paid), CourseProgress.money(CourseProgress.profile.wallet)], 30, UI.GOLD)
+	var summary := UI.label("За модуль: %s ★ × %.1f = %s ★\nНа рахунок: +%s ★ · Разом: %s ★" % [CourseProgress.money(CourseProgress.module_total(_module)), BANK.test_multiplier(quiz.correct, BANK.word_count(_module)), CourseProgress.money(quiz.award), CourseProgress.money(quiz.paid), CourseProgress.money(CourseProgress.profile.wallet)], 20 if compact else 24, UI.GOLD)
 	summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_content.add_child(summary)
-	var explanation := UI.label("Повторне проходження приносить лише різницю з найкращою попередньою виплатою.", 19)
+	var explanation := UI.label("Повтор модуля додає лише різницю з попереднім рекордом.", 16 if compact else 18)
 	explanation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_content.add_child(explanation)
-	_review_button = _button(_content, "Переглянути всі відповіді", _show_quiz_review, false, "review")
-	_button(_content, "До рівнів і тренування", _load_course.bind(_module), true, "modules")
+	var actions := HBoxContainer.new()
+	actions.name = "ResultActions"
+	actions.add_theme_constant_override("separation", 12)
+	_content.add_child(actions)
+	UI.center_half_width(actions, true)
+	_review_button = _result_button(actions, "Відповіді тесту", _show_quiz_review, "review", compact)
+	_result_button(actions, "До рівнів", _load_course.bind(_module), "modules", compact)
 	if _bonus_invitation != null: _bonus_invitation._action.grab_focus()
+
+
+func _result_button(parent: HBoxContainer, caption: String, action: Callable, icon_name: String, compact: bool) -> Button:
+	var button := UI.button(caption, false, icon_name)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.y = 48 if compact else 56
+	button.add_theme_font_size_override("font_size", 20 if compact else 22)
+	button.add_theme_constant_override("icon_max_width", 30)
+	button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	UI.apply_button(button, false, 18, Vector2(12, 8))
+	parent.add_child(button)
+	button.pressed.connect(action)
+	return button
 
 
 func _show_quiz_review() -> void:
