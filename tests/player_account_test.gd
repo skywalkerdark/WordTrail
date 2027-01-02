@@ -65,19 +65,22 @@ func run() -> void:
 	account.responses = [{"ok":false,"code":401,"data":{}}]
 	await account.reconnect()
 	check(account.needs_new_guest, "Expired sessions need an explicit recovery action, never silent replacement.")
+	check(account.account_type({"kind":"parent"}) == "registered", "Existing provider-linked profiles must remain usable without declaring parenthood.")
+	check(account.account_type({"account_type":"registered"}) == "registered", "An adult player must be recognized by the general registered status.")
 	account.online = true
 	account.providers = ["google"]
 	account.responses = [{"ok":true,"code":200,"data":{"id":"33333333-3333-3333-3333-333333333333", "authorization_url":"https://accounts.google.com/o/oauth2/v2/auth?state=test", "expires_in":600}}]
 	var url: String = await account.start_login("google")
-	check(not url.is_empty() and account.login_status == "pending", "Only an approved provider URL may launch parent sign-in.")
+	check(not url.is_empty() and account.login_status == "pending", "Only an approved provider URL may launch account sign-in.")
 	account.responses = [{"ok":true,"code":200,"data":{"status":"verified"}}]
 	await account._poll_login()
 	check(account.profile.kind == "guest" and account.login_status == "verified", "Browser completion must wait for confirmation inside the game.")
 	var parent_profile := profile.duplicate()
 	parent_profile.kind = "parent"
+	parent_profile.account_type = "registered"
 	account.responses = [{"ok":true,"code":200,"data":parent_profile},{"ok":true,"code":200,"data":{"devices":[]}}]
 	await account.confirm_login()
-	check(account.profile.kind == "parent" and account.login_status.is_empty(), "Confirmation must complete the parent session.")
+	check(account.is_registered() and account.login_status.is_empty(), "Confirmation must complete the registered session.")
 	account._attempt = "expired"
 	account._attempt_expires_msec = 0
 	account.login_status = "pending"
@@ -99,12 +102,16 @@ func run() -> void:
 		root.content_scale_size = viewport
 		for parent in [false,true]:
 			var current = root.get_node("PlayerAccount")
-			current.profile = {"kind": "parent" if parent else "guest"}
+			current.profile = {"kind": "parent" if parent else "guest", "account_type": "registered" if parent else "guest"}
 			current.online = true
 			current.providers = ["google","apple"]
 			current.devices = [{"id":"one","label":"Android","current":true},{"id":"two","label":"Windows","current":false}]
 			menu._render()
 			await frames()
+			var captions := ""
+			for label in menu.find_children("*", "Label", true, false):
+				captions += label.text + "\n"
+			check(not captions.to_lower().contains("батьк"), "Account access must not label a signed-in adult player as a parent.")
 			for button in menu.find_children("*", "Button", true, false):
 				if not button.is_visible_in_tree(): continue
 				check(button.autowrap_mode == TextServer.AUTOWRAP_OFF, "Account buttons must keep a single-line caption.")

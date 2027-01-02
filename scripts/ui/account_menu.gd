@@ -79,7 +79,7 @@ func open() -> void:
 
 func _show_gate() -> void:
 	_clear()
-	_text("Для батьків", 32, UI.GOLD)
+	_text("Керування акаунтом", 32, UI.GOLD)
 	_text("Щоб відкрити цей розділ, розв'яжіть приклад.")
 	var first := randi_range(12, 29)
 	var second := randi_range(7, 18)
@@ -128,8 +128,8 @@ func _render() -> void:
 		_button("Так, видалити" if deleting else "Так, вийти", _perform_confirm, "check", true, PlayerAccount.busy)
 		_button("Скасувати", func(): _confirm_action = ""; _render(), "back")
 		return
-	var parent: bool = PlayerAccount.profile.get("kind") == "parent"
-	_text("Батьківський акаунт" if parent else "Гостьовий профіль", 26)
+	var signed_in: bool = PlayerAccount.is_registered()
+	_text("Ваш обліковий запис" if signed_in else "Гостьовий профіль", 26)
 	_text("Прогрес зберігається на цьому пристрої. Синхронізація ще не ввімкнена.", 18, Color("bfd5c0"))
 	if PlayerAccount.busy: _busy_label = _text("З'єднуємося…", 20, UI.GOLD)
 	if not PlayerAccount.last_error.is_empty(): _text(PlayerAccount.last_error, 19, Color("ffb9a2"))
@@ -145,12 +145,12 @@ func _render() -> void:
 			var caption := "Увійти через Google" if provider == "google" else "Увійти через Apple"
 			_button(caption, _sign_in.bind(provider), "check", true, PlayerAccount.busy)
 		if PlayerAccount.providers.is_empty() and PlayerAccount.online:
-			_text("Вхід для батьків стане доступним пізніше.", 20)
+			_text("Вхід через Google або Apple стане доступним пізніше.", 20)
 		if not PlayerAccount.online:
 			_button("Спробувати з'єднатися", PlayerAccount.reconnect, "restart", false, PlayerAccount.busy)
 		if PlayerAccount.needs_new_guest:
 			_button("Новий гостьовий профіль", _new_guest, "child", false, PlayerAccount.busy)
-		if parent and PlayerAccount.online:
+		if signed_in and PlayerAccount.online:
 			_text("Пристрої", 24, UI.GOLD)
 			for device in PlayerAccount.devices:
 				_text(str(device.get("label", "WordTrail")) + (" · цей пристрій" if device.get("current", false) else ""), 19)

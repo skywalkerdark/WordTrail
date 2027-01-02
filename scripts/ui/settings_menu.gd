@@ -107,7 +107,7 @@ func _ready() -> void:
 	add_child(_progress_panel)
 	progress_button.pressed.connect(func(): layout.hide(); _progress_panel.open(-1, true))
 	_progress_panel.closed.connect(func(): layout.show(); progress_button.grab_focus())
-	var account_button := UI.button("Для батьків: обліковий запис", false, "child")
+	var account_button := UI.button("Обліковий запис", false, "lock")
 	account_button.custom_minimum_size.y = 52
 	column.add_child(account_button)
 	_center_action(account_button)

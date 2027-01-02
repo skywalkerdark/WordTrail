@@ -133,8 +133,16 @@ func _remember_profile() -> void:
 	file.close()
 	DirAccess.rename_absolute(_vault_path() + ".profile.pending", _vault_path() + ".profile")
 
+func account_type(value: Dictionary) -> String:
+	# Older servers and cached profiles use kind=parent for every provider-linked user.
+	if value.has("account_type"): return str(value.account_type)
+	return "registered" if value.get("kind") == "parent" else str(value.get("kind", ""))
+
+func is_registered() -> bool:
+	return account_type(profile) == "registered"
+
 func _valid_profile(value: Dictionary) -> bool:
-	return value.get("kind") in ["guest", "parent"] and str(value.get("account_id", "")).length() == 36 and value.get("device_id") == _secret.get("device_id")
+	return account_type(value) in ["guest", "registered"] and str(value.get("account_id", "")).length() == 36 and value.get("device_id") == _secret.get("device_id")
 
 func _refresh_devices() -> void:
 	var response := await _http("/devices")
@@ -239,7 +247,7 @@ func leave_account(delete_everywhere: bool = false) -> void:
 
 func _message(response: Dictionary) -> String:
 	if response.code == 401: return "Сеанс завершено. Увійдіть знову через новий гостьовий профіль."
-	if response.code == 403: return "Для цієї дії підтвердьте вхід батьків ще раз. Якщо доступ призупинено, зверніться до підтримки."
+	if response.code == 403: return "Для цієї дії підтвердьте вхід до акаунта ще раз. Якщо доступ призупинено, зверніться до підтримки."
 	if response.code == 429: return "Забагато спроб входу. Спробуйте пізніше."
 	return "Сервер входу зараз недоступний. Гру можна продовжити."
 
