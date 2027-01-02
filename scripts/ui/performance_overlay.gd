@@ -1,10 +1,11 @@
 extends CanvasLayer
-## Half-second frame/time average, independent of game speed and pause.
+## Always-visible version; optional half-second FPS average, also during pause.
 const INTERVAL_USEC := 500000
 var _label: Label
 var _started := 0
 var _frames := 0
 var average_fps := 0.0
+var _fps_enabled := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -26,18 +27,21 @@ func _ready() -> void:
 	_sync()
 
 func _sync() -> void:
-	if visible == GameSettings.show_fps and is_processing() == GameSettings.show_fps: return
-	visible = GameSettings.show_fps
-	set_process(visible)
+	if not _label.text.is_empty() and _fps_enabled == GameSettings.show_fps: return
+	visible = true
+	_fps_enabled = GameSettings.show_fps
+	set_process(_fps_enabled)
 	_started = Time.get_ticks_usec()
 	_frames = 0
 	average_fps = 0.0
-	_label.text = "FPS: — · v" + str(ProjectSettings.get_setting("application/config/version"))
+	_label.text = "v" + str(ProjectSettings.get_setting("application/config/version"))
+	if _fps_enabled: _label.text = "FPS: — · " + _label.text
 
 func _process(_delta: float) -> void:
 	sample(Time.get_ticks_usec())
 
 func sample(now: int) -> void:
+	if not _fps_enabled: return
 	_frames += 1
 	var elapsed := now - _started
 	if elapsed < INTERVAL_USEC: return
